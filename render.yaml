@@ -1,0 +1,12 @@
+# Render lee este archivo y arma el servicio solo.
+services:
+  - type: web
+    name: la-ofi
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run start -w server
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"

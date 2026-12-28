@@ -1,0 +1,150 @@
+import { CORRIDOR, DESKS, MAP_H, SEATS, buildWalkable, floorAt } from './office';
+import { MAX } from './messages';
+import type { ClientMessage, Player, RoomCommand, RoomState } from './types';
+import { youtubeId } from './youtube';
+
+/** Un puesto por persona: entran tantos como escritorios. */
+export const MAX_PLAYERS = DESKS.length;
+const MAX_SONGS = 50, CHAT_LINES = 60, WAVE_MS = 1600;
+const START = { x: CORRIDOR.x + CORRIDOR.w - 1.5, y: 16.6 };
+/** Un mensaje largo queda más tiempo a la vista. */
+const bubbleMs = (text: string) => 3500 + text.length * 60;
+type Live = Player & { bubbleUntil: number; emoteUntil: number };
+export type SavedRoom = Pick<RoomState, 'code' | 'name' | 'desks' | 'playlist'>;
+type Action = Exclude<ClientMessage, { type: 'player.join' }>;
+
+/** Una oficina compartida: quién está, qué puesto tiene cada uno y qué suena. */
+export class Room {
+  private players = new Map<string, Live>();
+  private walk = buildWalkable();
+  private moved = false;
+  private changed = false;
+  private line = 0;
+  readonly state: RoomState;
+
+  constructor(saved: SavedRoom) { this.state = { ...structuredClone(saved), lounge: { track: null, video: null }, chat: [] }; }
+  static fresh(code: string, name: string): Room { return new Room({ code, name, desks: [], playlist: [] }); }
+  save(): SavedRoom { const { code, name, desks, playlist } = this.state; return structuredClone({ code, name, desks, playlist }); }
+
+  get size() { return this.players.size; }
+  has(id: string) { return this.players.has(id); }
+  list(): Player[] { return [...this.players.values()].map(({ bubbleUntil: _b, emoteUntil: _e, ...p }) => p); }
+  /** La lista completa si alguien cambió. */
+  drainPlayers(now: number): Player[] | null {
+    for (const p of this.players.values()) {
+      if (p.bubble && now > p.bubbleUntil) { p.bubble = null; this.moved = true; }
+      if (p.emote && now > p.emoteUntil) { p.emote = null; this.moved = true; }
+    }
+    if (!this.moved) return null;
+    this.moved = false;
+    return this.list();
+  }
+  drainState(): RoomState | null { if (!this.changed) return null; this.changed = false; return this.state; }
+
+  private free(x: number, y: number) { return y >= 0 && y < MAP_H && x >= 0 && !!this.walk[Math.floor(y)][Math.floor(x)]; }
+  private deskAt(owner: string) { return this.state.desks.find((d) => d.owner === owner); }
+
+  /** Devuelve el motivo si no se pudo. Volver a entrar sirve para cambiar de aspecto sin moverse. */
+  join(id: string, m: Extract<ClientMessage, { type: 'player.join' }>, owner: string, now: number): string | null {
+    const old = this.players.get(id);
+    if (!old && this.players.size >= MAX_PLAYERS) return 'La sala está llena';
+    if (old) Object.assign(old, { name: m.name, look: m.look });
+    else {
+      const at = m.x !== undefined && m.y !== undefined && this.free(m.x, m.y) ? { x: m.x, y: m.y } : START;
+      this.players.set(id, { id, name: m.name, look: m.look, owner, ...at, facing: 'down', moving: false, seat: null, emote: 'wave', bubble: null, bubbleUntil: 0, emoteUntil: now + WAVE_MS });
+    }
+    const mine = this.deskAt(owner);
+    if (mine && mine.name !== m.name) { mine.name = m.name; this.changed = true; }
+    this.moved = true;
+    return null;
+  }
+  leave(id: string) { if (this.players.delete(id)) this.moved = true; }
+
+  /** Aplica lo que hace alguien que ya entró. now es un reloj parejo; date, la hora real. */
+  handle(id: string, m: Action, now: number, date: number): string | null {
+    const p = this.players.get(id);
+    if (!p) return 'Primero entrá con tu muñeco';
+    if (!m.type.startsWith('player.')) return this.command(p, m as RoomCommand, date);
+    switch (m.type) {
+      case 'player.move': {
+        // Un salto grande solo vale por el ascensor, y nunca a través de una pared.
+        const jump = Math.hypot(m.x - p.x, m.y - p.y), lift = floorAt(m.x) !== floorAt(p.x) && m.y < 20 && p.y < 20;
+        if (!this.free(m.x, m.y) || (jump > 4 && !lift)) return null;
+        Object.assign(p, { x: m.x, y: m.y, facing: m.facing, moving: m.moving, seat: null });
+        if (m.moving) p.emote = null;
+        break;
+      }
+      case 'player.sit': {
+        const s = SEATS[m.seat];
+        if (Math.hypot(s.tile.x + 0.5 - p.x, s.tile.y + 0.8 - p.y) > 4) return null;
+        if ([...this.players.values()].some((q) => q !== p && q.seat === m.seat)) return 'Ese lugar está ocupado';
+        const claim = s.desk && this.state.desks.find((d) => d.desk === s.desk);
+        if (claim && claim.owner !== p.owner) return `Ese es el puesto de ${claim.name}`;
+        Object.assign(p, { x: s.tile.x + 0.5, y: s.tile.y + 0.8, facing: s.facing, moving: false, seat: m.seat, emote: null });
+        break;
+      }
+      case 'player.emote':
+        if (p.seat !== null && m.emote === 'dance') return null;
+        p.emote = m.emote; p.emoteUntil = m.emote === 'dance' ? Infinity : now + WAVE_MS * (m.emote === 'sip' ? 2 : 1); break;
+      case 'player.say':
+        p.bubble = m.text; p.bubbleUntil = now + bubbleMs(m.text);
+        this.state.chat = [...this.state.chat, { id: ++this.line, name: p.name, text: m.text, at: date }].slice(-CHAT_LINES); this.changed = true; break;
+    }
+    this.moved = true;
+    return null;
+  }
+
+  private command(p: Live, c: RoomCommand, date: number): string | null {
+    const s = this.state;
+    switch (c.type) {
+      case 'room.rename': s.name = c.name; break;
+      case 'desk.claim': {
+        const taken = s.desks.find((d) => d.desk === c.desk);
+        if (taken && taken.owner !== p.owner) return `Ese es el puesto de ${taken.name}`;
+        const seat = SEATS.findIndex((x) => x.desk === c.desk);
+        if ([...this.players.values()].some((q) => q !== p && q.seat === seat)) return 'Hay alguien sentado ahí';
+        s.desks = [...s.desks.filter((d) => d.owner !== p.owner), { desk: c.desk, owner: p.owner, name: p.name, title: c.title || `Puesto de ${p.name}`.slice(0, MAX.title) }];
+        break;
+      }
+      case 'desk.leave': if (!this.deskAt(p.owner)) return null; s.desks = s.desks.filter((d) => d.owner !== p.owner); break;
+      case 'playlist.add': {
+        const id = youtubeId(c.url), old = id && s.playlist.find((x) => x.id === id);
+        if (!id) return 'Ese link no es de un video de YouTube';
+        if (old && !old.broken) return 'Ese video ya está en la lista';
+        if (!old && s.playlist.length >= MAX_SONGS) return `La lista está llena: entran ${MAX_SONGS} videos`;
+        s.playlist = [...s.playlist.filter((x) => x.id !== id), { id, title: `YouTube ${id}` }];
+        break;
+      }
+      case 'playlist.remove':
+        if (s.lounge.video?.id === c.id) this.next(c.id, date);
+        s.playlist = s.playlist.filter((x) => x.id !== c.id);
+        if (s.lounge.video?.id === c.id) s.lounge = { track: null, video: null };
+        break;
+      case 'music.set': s.lounge = { track: c.track, video: null }; break;
+      case 'music.video':
+        if (!s.playlist.some((x) => x.id === c.id)) return 'Ese video no está en la lista';
+        s.lounge = { track: null, video: { id: c.id, startedAt: date } }; break;
+      case 'music.next':
+        if (s.lounge.video?.id !== c.id || s.lounge.video.startedAt !== c.startedAt) return null;
+        this.next(c.id, date); break;
+      case 'music.failed':
+        if (s.lounge.video?.id !== c.id) return null;
+        s.playlist = s.playlist.map((x) => (x.id === c.id ? { ...x, broken: true } : x));
+        this.next(c.id, date); break;
+    }
+    this.changed = true;
+    return null;
+  }
+  /** Sigue con el próximo video de la lista; si ninguno sirve, para. */
+  private next(after: string, date: number) {
+    const all = this.state.playlist, from = all.findIndex((x) => x.id === after);
+    const n = [...all.slice(from + 1), ...all.slice(0, from + 1)].find((x) => !x.broken);
+    this.state.lounge = { track: null, video: n ? { id: n.id, startedAt: date } : null };
+  }
+  /** El título llega después, cuando el servidor lo averigua. */
+  renameSong(id: string, title: string) {
+    const clean = title.replace(/\s+/g, ' ').trim().slice(0, 100);
+    if (!clean) return;
+    this.state.playlist = this.state.playlist.map((x) => (x.id === id ? { ...x, title: clean } : x)); this.changed = true;
+  }
+}
