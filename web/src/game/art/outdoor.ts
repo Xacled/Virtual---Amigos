@@ -1,6 +1,7 @@
 import { C } from './palette';
 import { Iso, shade } from './isopx';
 import { Px } from './pixels';
+import { drawText, textWidth } from './font';
 
 /** Muebles de la ciudad. Los de `POLES` son redondos y se dibujan de frente; los de `BUILT` tienen volumen. */
 interface Pole { w: number; h: number; tiles?: number; frames?: number; draw: (p: Px, f: number) => void }
@@ -13,6 +14,7 @@ export const POLES: Record<string, Pole> = {
     for (const [x, y, w, h] of rows) for (let i = 0; i < w; i++) p.r(x + i, y, 1, h, Math.floor(((i - w / 2) / w) * 6 + 30) % 2 ? C.sky : C.white);
     p.r(1, 13, 36, 1, C.blue).r(18, -1, 2, 2, C.gold);
   } },
+  parada: { w: 30, h: 44, draw: (p) => { p.r(14, 12, 2, 31, C.coal).r(12, 41, 6, 2, C.ink).r(0, 0, 30, 14, C.ink).r(1, 1, 28, 12, C.gold); drawText(p, 'REMIS', 15 - Math.floor(textWidth('REMIS') / 2), 4, C.ink); } },
   flag: { w: 14, h: 24, frames: 2, draw: (p, f) => { p.r(3, 0, 2, 23, C.white).r(5, 1 + f, 8, 5, C.coral).r(5, 1, 4, 5, C.coral).r(5, 5, 4, 1, C.red); } },
   statue: { w: 18, h: 44, draw: (p) => {
     p.r(1, 28, 16, 15, C.grey).r(1, 28, 16, 2, C.silver).r(0, 40, 18, 3, C.slate).r(5, 33, 8, 4, C.gold);
@@ -35,13 +37,15 @@ const reposera = (a: string): Built => ({ w: 16, h: 24, draw: (g) => {
 } });
 const lona = (a: string, b: string): Built => ({ w: 16, d: 32, h: 4, draw: (g) => { g.box(2, 2, 0, 12, 28, 1, { top: a, south: shade(a, 0.75), east: shade(a, 0.6) }); for (let y = 5; y < 28; y += 6) g.top(2, y, 1, 12, 2, b); } });
 const bin = (g: Iso, x: number, y: number, z: number, c: string) => g.box(x, y, z, 3, 3, 5, c);
-const cart = (roof: [string, string], body: string, sign: string): Built => ({ w: 32, h: 40, draw: (g) => {
-  const f = new Px(28, 12); f.r(0, 0, 28, 12, body).r(0, 0, 28, 2, C.cream).r(4, 4, 20, 5, C.ink).r(6, 5, 16, 3, sign).r(0, 10, 28, 2, shade(body, 0.75));
-  g.box(4, 2, 0, 5, 12, 5, C.ink).box(23, 2, 0, 5, 12, 5, C.ink).box(2, 2, 4, 28, 12, 12, { top: C.silver, south: f.canvas, east: shade(body, 0.7) });
-  for (const [x, c] of [[5, C.red], [10, C.gold], [24, C.leaf]] as const) bin(g, x, 8, 16, c);
-  g.box(15, 7, 16, 7, 4, 2, C.wood).box(15, 8, 18, 7, 2, 2, C.coral);
-  for (const x of [2, 28]) g.box(x, 2, 16, 2, 2, 14, C.slate);
-  for (let i = 0; i < 8; i++) g.box(i * 4, 0, 30, 4, 16, 4, roof[i % 2]);
+/** Puesto abierto de dos filas: atrás se para quien atiende y adelante va el mostrador. */
+const cart = (roof: [string, string], body: string, sign: string): Built => ({ w: 32, d: 32, h: 62, draw: (g) => {
+  const f = new Px(30, 12); f.r(0, 0, 30, 12, body).r(0, 0, 30, 2, C.cream).r(5, 4, 20, 5, C.ink).r(7, 5, 16, 3, sign).r(0, 10, 30, 2, shade(body, 0.75));
+  g.box(29, 3, 0, 2, 2, 49, C.slate);
+  g.box(4, 17, 0, 5, 9, 4, C.ink).box(23, 17, 0, 5, 9, 4, C.ink).box(1, 17, 3, 30, 10, 11, { top: C.silver, south: f.canvas, east: shade(body, 0.7) });
+  for (const [x, c] of [[19, C.red], [23, C.gold], [27, C.leaf]] as const) bin(g, x, 21, 14, c);
+  g.box(3, 21, 14, 7, 4, 2, C.wood).box(3, 22, 16, 7, 2, 2, C.coral);
+  g.box(0, 27, 0, 2, 2, 49, C.slate);
+  for (let i = 0; i < 8; i++) g.box(i * 4, 1, 49, 4, 28, 4, roof[i % 2]);
 } });
 
 export const BUILT: Record<string, Built> = {
@@ -61,12 +65,14 @@ export const BUILT: Record<string, Built> = {
   reposeraA: reposera(C.coral), reposeraB: reposera(C.sky), lonaA: lona(C.gold, C.coral), lonaB: lona(C.sky, C.white),
   voley: { w: 80, h: 34, draw: (g) => { const n = new Px(74, 13); for (let x = 0; x < 74; x += 4) n.r(x, 0, 1, 13, 'rgba(255,250,240,.75)'); for (let y = 0; y < 13; y += 4) n.r(0, y, 74, 1, 'rgba(255,250,240,.75)'); n.r(0, 0, 74, 2, C.white).r(0, 12, 74, 1, C.white); g.box(1, 7, 0, 2, 2, 30, C.red).south(3, 8, 15, 74, 13, n.canvas).box(77, 7, 0, 2, 2, 30, C.red); } },
   lifeguard: { w: 16, h: 48, draw: (g) => { for (const [x, y] of [[1, 1], [13, 1], [1, 13], [13, 13]]) g.box(x, y, 0, 2, 2, 24, C.bone); for (const z of [6, 12, 18]) g.box(3, 13, z, 10, 1, 2, C.wood); g.box(0, 0, 24, 16, 16, 2, C.red).box(2, 2, 26, 12, 3, 13, { top: C.white, south: C.coral, east: C.red }).box(2, 5, 26, 12, 8, 4, C.white); } },
-  beachBar: { w: 64, h: 44, draw: (g) => {
+  beachBar: { w: 64, d: 32, h: 64, draw: (g) => {
     const f = new Px(64, 14); for (let x = 0; x < 64; x += 4) f.r(x, 0, 3, 14, C.tan).r(x + 3, 0, 1, 14, C.wood); f.r(0, 4, 64, 1, C.brown).r(0, 11, 64, 1, C.brown);
-    g.box(2, 1, 0, 2, 2, 30, C.brown).box(60, 1, 0, 2, 2, 30, C.brown).box(0, 6, 0, 64, 9, 14, { top: C.sand, south: f.canvas, east: C.brown });
-    for (const [x, c] of [[8, C.lime], [18, C.coral], [30, C.gold], [44, C.pink], [54, C.sky]] as const) g.box(x, 9, 14, 3, 3, 5, c).box(x + 1, 10, 19, 1, 1, 3, C.white);
-    g.box(-1, -1, 30, 66, 17, 3, { top: C.gold, south: C.amber, east: C.wood }).box(4, 2, 33, 56, 10, 3, { top: C.cream, south: C.gold, east: C.amber }); for (let x = 0; x < 64; x += 4) g.south(x, 16, 27, 2, 4, C.amber);
+    g.box(2, 3, 0, 2, 2, 50, C.brown).box(60, 3, 0, 2, 2, 50, C.brown).box(0, 17, 0, 64, 10, 14, { top: C.sand, south: f.canvas, east: C.brown });
+    for (const [x, c] of [[6, C.lime], [14, C.coral], [44, C.gold], [51, C.pink], [58, C.sky]] as const) g.box(x, 21, 14, 3, 3, 5, c).box(x + 1, 22, 19, 1, 1, 3, C.white);
+    g.box(1, 26, 0, 2, 2, 50, C.brown).box(61, 26, 0, 2, 2, 50, C.brown);
+    g.box(-1, 1, 50, 66, 28, 3, { top: C.gold, south: C.amber, east: C.wood }).box(5, 6, 53, 54, 18, 3, { top: C.cream, south: C.gold, east: C.amber }); for (let x = 0; x < 64; x += 4) g.south(x, 29, 47, 2, 4, C.amber);
   } },
+  cana: { w: 16, h: 38, draw: (g) => { const { ox, oy } = g; for (let i = 0; i <= 23; i++) g.px.r(ox - 14 + i, oy - 9 - Math.round(i * 1.05), 1, 2, i < 7 ? C.wood : C.tan); g.px.r(ox + 9, oy - 32, 1, 42, 'rgba(255,250,240,.8)').r(ox + 8, oy + 9, 3, 2, C.red).r(ox + 8, oy + 11, 3, 1, C.white); } },
   choripan: cart([C.red, C.cream], C.coral, C.gold), iceCream: cart([C.pink, C.white], C.sky, C.pink),
   board: { w: 16, h: 24, draw: (g) => { const f = new Px(12, 15); f.r(0, 0, 12, 15, C.wood).r(1, 1, 10, 12, C.night).r(3, 3, 6, 1, C.gold).r(3, 5, 5, 1, C.bone).r(3, 7, 6, 1, C.bone).r(3, 9, 4, 1, C.coral); g.box(2, 7, 0, 12, 3, 15, { top: C.tan, south: f.canvas, east: C.brown }); } },
   planter: { w: 16, h: 24, draw: (g) => { g.box(2, 3, 0, 12, 11, 7, { top: C.brown, south: C.bone, east: C.silver }); const p = new Px(16, 13); p.blob(0, 3, 16, 9, C.green).blob(3, 0, 10, 8, C.leaf).d(C.pink, 4, 3, 10, 5, 13, 7).d(C.gold, 7, 2, 2, 7, 11, 9).d(C.white, 7, 7, 5, 9).r(1, 10, 14, 1, C.pine); g.stand(p.canvas, 8, 8, 6); } },

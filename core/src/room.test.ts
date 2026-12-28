@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ALL_ROOMS, AVATAR_OPTIONS, Ball, CITY, ENTRANCE, NPCS, PITCH, PROPS, CORRIDOR, DESKS, F2, FLOORS, MAX_PLAYERS, Room, SEATS, THINGS, buildWalkable, findPath, hearing, isCode, parseMessage, youtubeId } from './index';
+import { ALL_ROOMS, AVATAR_OPTIONS, Ball, CITY, CITY_GATE, ENTRANCE, NPCS, PITCH, PROPS, CORRIDOR, DESKS, F2, FLOORS, MAX_PLAYERS, Room, SEATS, THINGS, buildWalkable, findPath, hearing, isCode, parseMessage, youtubeId } from './index';
 
 const look = { skin: 0, hair: 0, style: 0, outfit: 0, color: 0 }, token = 'a'.repeat(20);
 const make = () => Room.fresh('ABC234', 'Prueba');
@@ -104,10 +104,10 @@ test('por voz solo se conectan quienes la prendieron', () => {
   assert.ok(parseMessage({ type: 'voice.signal', to, data: ok })); assert.equal(parseMessage({ type: 'voice.signal', to, data: { ...ok, sdp: 'x'.repeat(13_000) } }), null);
   assert.equal(parseMessage({ type: 'voice.signal', to, data: { n: 'x1', kind: 'otra' } }), null); assert.equal(parseMessage({ type: 'player.emote', emote: 'five' }), null);
 });
-test('a la ciudad se va solo por la puerta', () => {
+test('a la ciudad se va solo por la puerta, y se vuelve en remis', () => {
   const r = make(); enter(r, 'a', { x: ENTRANCE.x - 0.5, y: 16 });
   const move = (x: number, y: number) => { r.handle('a', { type: 'player.move', x, y, facing: 'right', moving: true }, 0, 0); return r.list()[0].x; };
-  assert.equal(move(CITY + 30, 14), ENTRANCE.x - 0.5); assert.equal(move(CITY + 1.5, 14.5), CITY + 1.5); assert.equal(move(20.5, 16), CITY + 1.5); assert.equal(move(ENTRANCE.x + 0.5, 16), ENTRANCE.x + 0.5);
+  assert.equal(move(CITY + 30, 14), ENTRANCE.x - 0.5); assert.equal(move(CITY_GATE.x + 0.5, 14.5), CITY_GATE.x + 0.5); assert.equal(move(20.5, 16), CITY_GATE.x + 0.5); assert.equal(move(ENTRANCE.x + 0.5, 16), ENTRANCE.x + 0.5);
 });
 test('la pelota rebota, entra al arco y vuelve al medio', () => {
   const b = new Ball(), run = (s: number) => { for (let i = 0; i < s / 0.08; i++) { b.step(0.08); const { x, y } = b.state; assert.ok(x > PITCH.x - 1.5 && x < PITCH.x + PITCH.w + 1.5 && y > PITCH.y && y < PITCH.y + PITCH.h); } };

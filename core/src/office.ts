@@ -23,7 +23,7 @@ export interface Portal extends Tile { street: boolean }
 const PORTALS = new Map<string, Portal>();
 const link = (a: Tile, b: Tile, street: boolean) => { PORTALS.set(`${a.x},${a.y}`, { ...b, street }); PORTALS.set(`${b.x},${b.y}`, { ...a, street }); };
 for (const i of [0, 1]) link({ x: LIFT.x, y: LIFT.y + i }, { x: LIFT.x + F2, y: LIFT.y + i }, false);
-for (let i = 0; i < ENTRANCE.h; i++) link({ x: ENTRANCE.x, y: ENTRANCE.y + i }, { x: CITY_GATE.x, y: CITY_GATE.y + i }, true);
+for (let i = 0; i < ENTRANCE.h; i++) link({ x: ENTRANCE.x, y: ENTRANCE.y + i }, { x: CITY_GATE.x + i, y: CITY_GATE.y }, true);
 /** Si se puede pasar de un punto a otro por un ascensor o una puerta. */
 export const throughPortal = (a: Tile, b: Tile) => [...PORTALS].some(([k, to]) => { const [x, y] = k.split(',').map(Number); return Math.hypot(x + 0.5 - a.x, y + 0.5 - a.y) < 2.5 && Math.hypot(to.x + 0.5 - b.x, to.y + 0.5 - b.y) < 2.5; });
 export const portalFrom = (x: number, y: number) => PORTALS.get(`${x},${y}`);
@@ -140,12 +140,12 @@ export const SEATS: Seat[] = [
 /** Las pantallas donde se ve YouTube: esquina sobre la pared, alto desde el piso (px) y medidas. */
 export interface Screen { id: 'fiestas' | 'disco' | 'cine'; x: number; y: number; top: number; w: number; h: number }
 export const SCREENS: Screen[] = [
-  { id: 'fiestas', x: F2 + 31.5, y: 7, top: 72, w: 5, h: 2.8125 }, { id: 'disco', x: CITY + 59.5, y: 3, top: 72, w: 5, h: 2.8125 }, { id: 'cine', x: CITY + 38.5, y: 3, top: 98, w: 9, h: 5.0625 },
+  { id: 'fiestas', x: F2 + 31.5, y: 7, top: 72, w: 5, h: 2.8125 }, { id: 'disco', x: CITY + 88.5, y: 3, top: 72, w: 5, h: 2.8125 }, { id: 'cine', x: CITY + 67.5, y: 3, top: 98, w: 9, h: 5.0625 },
 ];
 export const DANCE_FLOOR = { x: F2 + 29, y: 9, w: 10, h: 4 };
 
 /** Cosas que un avatar puede usar. De says se elige una frase al azar. */
-export type ThingKind = 'coffee' | 'water' | 'snack' | 'arcade' | 'music' | 'bar' | 'grill' | 'look' | 'film' | 'fireworks' | 'score';
+export type ThingKind = 'coffee' | 'water' | 'snack' | 'arcade' | 'music' | 'bar' | 'grill' | 'look' | 'film' | 'fireworks' | 'score' | 'ride';
 export interface Thing { kind: ThingKind; x: number; y: number; label: string; says: string[] }
 const thing = (kind: ThingKind, x: number, y: number, label: string, ...says: string[]): Thing => ({ kind, x, y, label, says });
 const COFFEE = ['¡Qué rico café!', 'Ahora sí arranco', 'Uh, me quemé'], WATER = ['Glup', 'A hidratarse'], SNACK = ['¡Alfajor!', 'Se trabó la máquina...', 'Triple de chocolate, obvio'], TUNE = ['¡Temazo!', 'Esta la bailo'];

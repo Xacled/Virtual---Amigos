@@ -34,9 +34,12 @@ La sala manda. El navegador solo adelanta el movimiento propio para que se sient
 | --- | --- |
 | Mover muebles, salas, puertas o escritorios | `core/src/office.ts` |
 | Agregar algo que se pueda usar con E | `THINGS` en `core/src/office.ts` y `onUse` en `web/src/ui/App.tsx` |
-| Cambiar la ciudad: locales, muebles, personajes | `core/src/city.ts` |
+| Cambiar la ciudad: calles, zonas, locales, muebles, personajes | `core/src/city.ts` |
 | Dibujar un mueble nuevo | `web/src/game/art/furniture.ts`, o `outdoor.ts` si es de la ciudad |
-| Cambiar calles, edificios y carteles | `web/src/game/art/city.ts` |
+| Cambiar el suelo de la ciudad, las torres y los carteles | `web/src/game/art/city.ts` |
+| Dibujar casas, negocios y otros edificios | `web/src/game/art/buildings.ts` |
+| Dibujar autos y colectivos | `web/src/game/art/vehicles.ts` |
+| Cambiar por dónde van los autos y el remis | `web/src/game/routes.ts` |
 | Cambiar autos, palomas, pelota y fuegos | `web/src/game/CityLife.ts` y `core/src/ball.ts` |
 | Cambiar la voz | `core/src/voice.ts` (quién escucha a quién) y `web/src/net/voice.ts` |
 | Cambiar pisos, paredes y colores de las salas | `web/src/game/art/world.ts` |
@@ -51,7 +54,8 @@ Todo el arte se dibuja con código: no hay imágenes que editar. Si movés algo 
 ## Cosas que conviene saber
 
 - El mapa usa coordenadas de baldosas vistas desde arriba. `web/src/game/iso.ts` las pasa a la vista inclinada.
-- Los dos pisos y la ciudad comparten una sola grilla: el segundo piso está corrido 200 baldosas (`F2`) y la ciudad 400 (`CITY`). Los unen el ascensor y la puerta de calle.
+- Los dos pisos y la ciudad comparten una sola grilla: el segundo piso está corrido 200 baldosas (`F2`) y la ciudad 400 (`CITY`). Los unen el ascensor y la puerta de calle, que en la ciudad da a la parada del remis (`CITY_GATE`).
+- Quien atiende un puesto (`kiosk`, `choripan`, `iceCream`, `beachBar`) va en la fila de atrás del mueble, así queda detrás del mostrador.
 - La pelota la mueve el servidor. Autos, palomas y mascotas los anima cada navegador por su cuenta, así que no todos los ven en el mismo lugar.
 - El video de YouTube va detrás del mapa, que le abre un hueco con forma de pantalla (`web/src/game/wallScreen.ts`).
 - En desarrollo, la consola del navegador tiene `__store`, `__scene` y `__ui` para mirar qué está pasando.

@@ -1,6 +1,7 @@
 import type { ScreenKind } from '@la-ofi/core';
 import { C } from './palette';
 import { Iso, cut, shade } from './isopx';
+import { BUILDINGS } from './buildings';
 import { BUILT, POLES } from './outdoor';
 import { Px } from './pixels';
 
@@ -177,7 +178,7 @@ const plate = (g: Iso, x: number, y: number, z: number, c: string) => g.box(x, y
 const cup = (g: Iso, x: number, y: number, z: number, c: string) => g.box(x, y, z, 2, 2, 4, c);
 
 const SOLIDS: Record<string, Solid> = {
-  ...BUILT, ...Object.fromEntries(Object.entries(POLES).map(([k, p]) => [k, round(k, p.tiles)])),
+  ...BUILT, ...BUILDINGS, ...Object.fromEntries(Object.entries(POLES).map(([k, p]) => [k, round(k, p.tiles)])),
   plant: round('plant'), globe: round('globe'), lamp: round('lamp'), beanbagA: round('beanbagA'), beanbagB: round('beanbagB'), telescope: round('telescope'),
   stool: round('stool'), water: round('water'), flipchart: round('flipchart'), core: round('core', 2), parasol: round('parasol', 3),
   bookshelf: block('bookshelf', [0, 0, 32, 33], 9, C.wood, C.bark), rack: block('rack', [0, 0, 16, 35], 13, C.slate, C.night),
@@ -211,9 +212,13 @@ const SOLIDS: Record<string, Solid> = {
   goalW: goal(true), goalE: goal(false),
   score: { w: 48, h: 48, draw: (g) => { g.box(6, 6, 0, 3, 3, 22, C.slate).box(39, 6, 0, 3, 3, 22, C.slate).box(1, 5, 20, 46, 5, 25, { top: C.slate, south: C.night, east: C.ink }); } },
   busStop: { w: 64, h: 40, draw: (g) => { g.box(3, 2, 0, 58, 2, 28, { top: C.sky, south: '#8fc6d8', east: C.blue }).box(8, 6, 6, 48, 6, 2, C.wood).box(12, 7, 0, 2, 4, 6, C.coal).box(50, 7, 0, 2, 4, 6, C.coal).box(0, 0, 28, 64, 14, 3, { top: C.coral, south: C.red, east: C.wine }); } },
-  kiosk: { w: 48, h: 46, draw: (g) => {
-    const f = new Px(46, 28); f.r(0, 0, 46, 28, C.green).r(4, 3, 38, 14, C.night); for (let i = 0; i < 9; i++) f.r(6 + i * 4, 5 + (i % 2) * 6, 3, 5, [C.coral, C.gold, C.sky, C.lime, C.pink][i % 5]); f.r(2, 17, 42, 2, C.sand).r(4, 21, 38, 5, C.pine);
-    g.box(1, 1, 0, 46, 12, 28, { top: C.pine, south: f.canvas, east: C.pine }); for (let i = 0; i < 6; i++) g.box(i * 8, 0, 28, 8, 16, 5, i % 2 ? C.bone : C.coral);
+  kiosk: { w: 48, d: 32, h: 63, draw: (g) => {
+    const f = new Px(46, 14), hang = new Px(9, 29); f.r(0, 0, 46, 14, C.green).r(2, 2, 42, 9, C.night); for (let i = 0; i < 9; i++) f.r(4 + i * 4 + (i > 4 ? 2 : 0), 4, 3, 6, [C.coral, C.gold, C.sky, C.lime, C.pink][i % 5]); f.r(0, 12, 46, 2, C.pine);
+    hang.r(0, 0, 9, 29, C.pine); for (let i = 0; i < 6; i++) hang.r(1 + (i % 2) * 4, 1 + Math.floor(i / 2) * 8, 3, 6, [C.sky, C.gold, C.pink, C.lime, C.coral, C.lilac][i]);
+    g.box(1, 3, 0, 2, 2, 49, C.pine).box(45, 3, 0, 2, 2, 49, C.pine).box(1, 17, 0, 46, 10, 14, { top: C.sand, south: f.canvas, east: C.pine });
+    for (const [x, c] of [[5, C.gold], [9, C.coral], [36, C.pink], [40, C.lime]] as const) g.box(x, 21, 14, 3, 3, 5, c);
+    g.box(1, 25, 20, 9, 2, 29, { top: C.pine, south: hang.canvas, east: C.pine });
+    for (let i = 0; i < 6; i++) g.box(i * 8, 1, 49, 8, 28, 5, i % 2 ? C.bone : C.coral);
   } },
   fountain: { w: 64, d: 64, h: 44, frames: 2, draw: (g, f) => {
     g.box(2, 2, 0, 60, 60, 9, { top: C.silver, south: C.grey, east: C.slate }).top(6, 6, 9, 52, 52, C.blue).top(8, 8, 9, 48, 48, C.sky);
@@ -243,6 +248,8 @@ export interface Sprite { canvas: HTMLCanvasElement; ox: number; oy: number; w: 
 const render = (s: Solid, f: number): Sprite => { const g = new Iso(s.w, s.d ?? 16, s.h); s.draw(g, f); g.outline(); return { canvas: g.canvas, ox: g.ox, oy: g.oy, w: s.w, d: s.d ?? 16 }; };
 /** Un cuadro por animación. */
 export const pieceFrames = (kind: string): Sprite[] => { const s = SOLIDS[kind]; if (!s) throw new Error(`Sin dibujo: ${kind}`); return Array.from({ length: s.frames ?? 1 }, (_, f) => render(s, f)); };
+/** Las ventanas prendidas de un edificio, o null si no tiene. */
+export function litPiece(kind: string): Sprite | null { const b = BUILDINGS[kind]; if (!b?.lit) return null; const g = new Iso(b.w, b.d, b.h); b.lit(g); return { canvas: g.canvas, ox: g.ox, oy: g.oy, w: b.w, d: b.d }; }
 /** Caja suelta, para tabiques y marcos. */
 export function boxSprite(w: number, d: number, h: number, faces: Parameters<Iso['box']>[6]): Sprite { const g = new Iso(w, d, h); g.box(0, 0, 0, w, d, h, faces); return { canvas: g.canvas, ox: g.ox, oy: g.oy, w, d }; }
 

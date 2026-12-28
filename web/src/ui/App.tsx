@@ -145,7 +145,6 @@ function Hud({ onZoom, onAll, onFloor, onEmote, onUse, onTravel }: { onTravel: (
       <Button aria-label={`${FLOORS[u.floor - 1].name}. Mirar el siguiente mapa`} title="Mirar el siguiente mapa" onClick={() => onFloor(next(u.floor))}>{u.floor === 3 ? 'Ciudad' : `P${u.floor}`}</Button>
       <Button className="chip" aria-label="Cambiar mi muñeco" title="Cambiar mi muñeco" onClick={() => ui.open('avatar')}><Face look={u.avatar.look} scale={1} /></Button>
       {mic(true)}
-      {u.target && <Button tone="main" className="use" onClick={onUse}><kbd>E</kbd> {u.target.label}</Button>}
     </div></div> : <div className="hud-col">
       <div className="hud box">
         <div className="plate"><strong>{room.name}</strong>{fold}</div>
@@ -155,14 +154,13 @@ function Hud({ onZoom, onAll, onFloor, onEmote, onUse, onTravel }: { onTravel: (
       </div>
       <div className="avatar-bar box">
         <button type="button" className="me" onClick={() => ui.open('avatar')} aria-label="Cambiar mi muñeco"><span className="face"><Face look={u.avatar.look} /></span><span><b>{u.avatar.name}</b><small>{desk?.title ?? 'Sin puesto todavía'}</small></span></button>
-        <Button tone="main" className="use" disabled={!u.target} onClick={onUse}>{u.target ? <><kbd>E</kbd> {u.target.label}</> : 'Acercate a alguien o a algo'}</Button>
-        {freeDesk && <Button onClick={() => ui.openDesk(freeDesk)}>Elegir este puesto</Button>}
         {mic()}
         <div className="acts"><Button disabled={seated} onClick={() => onEmote('dance')}>Bailar</Button><Button onClick={() => onEmote('wave')}>Saludar</Button><Button title="Tirar un dado (G)" onClick={() => roll(store)}>Dado</Button></div>
         <div className="acts four">{REACTIONS.map((r, i) => <Button key={r.id} aria-label={r.name} title={`${r.name} (${'7890'[i]})`} onClick={() => onEmote(r.id)}>{r.icon}</Button>)}</div>
         <form onSubmit={say}><input id="say" aria-label="Decir algo" value={text} maxLength={MAX.say} onChange={(e) => setText(e.target.value)} placeholder="Decir algo (Enter)" autoComplete="off" /></form>
       </div>
     </div>}
+    {u.target && <div className={`prompt box ${u.panel ? 'beside' : ''}`}><Button tone="main" onClick={onUse}><kbd>E</kbd><span>{u.target.label}</span></Button>{freeDesk && <Button onClick={() => ui.openDesk(freeDesk)}>Elegir este puesto</Button>}</div>}
     <nav className="hotbar box" aria-label="Menú">
       <button type="button" className={!u.panel ? 'active' : ''} onClick={() => { play('click'); ui.close(); }}><Icon name="map" /><span>Mapa</span></button>
       {MENU.map((m, i) => (

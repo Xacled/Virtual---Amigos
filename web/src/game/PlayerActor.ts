@@ -38,6 +38,8 @@ export class PlayerActor {
   sx = 0; sy = 0;
   /** Hasta dónde llegan sus carteles. */
   topY = 0;
+  /** Va adentro de un auto: queda solo su nombre. */
+  hidden = false;
   private body: Phaser.GameObjects.Sprite;
   private shadow: Phaser.GameObjects.Image;
   private tag: Label;
@@ -68,10 +70,10 @@ export class PlayerActor {
     const cycle = (f: readonly number[], fps: number) => f[Math.floor(this.t * fps) % f.length];
     const frame = this.moving ? cycle(ANIM.walk[dir], 8) : this.seated ? (emote === 'five' ? ANIM.type[dir][1] : emote || bubble ? cycle(ANIM.type[dir], 5) : ANIM.sit[dir][0])
       : emote === 'dance' ? cycle(ANIM.dance, 5) : emote === 'wave' ? cycle(ANIM.wave, 5) : emote === 'sip' ? cycle(ANIM.sip, 1.6) : emote === 'five' ? ANIM.celebrate[0] : emote === 'clap' || emote === 'wow' ? cycle(ANIM.celebrate, 6) : emote === 'laugh' || emote === 'love' ? cycle(ANIM.talk.down, 6) : bubble ? cycle(ANIM.talk[dir], 4) : cycle(ANIM.idle[dir], 1.5);
-    this.body.setFrame(frame).setFlipX(flip).setPosition(x, y + 2).setDepth(depth);
-    this.shadow.setPosition(x, y).setDepth(depth - 0.5).setVisible(!this.seated);
+    this.body.setFrame(frame).setFlipX(flip).setPosition(x, y + 2).setDepth(depth).setVisible(!this.hidden);
+    this.shadow.setPosition(x, y).setDepth(depth - 0.5).setVisible(!this.seated && !this.hidden);
     const px = 1 / this.scene.cameras.main.zoom; // Un píxel de pantalla, en píxeles del mapa.
-    this.tag.set(`${mark}|${name}`); this.bubble.set(bubble ?? '');
+    this.tag.set(name && (mark !== 'npc' || px <= 1.2) ? `${mark}|${name}` : ''); this.bubble.set(bubble ?? '');
     const top = y - 29 + (this.seated ? 3 : 0);
     this.bubble.img.setScale(px).setPosition(x, top).setDepth(9600 + y);
     const above = top - (bubble ? (this.bubble.img.height + 2) * px : 1);

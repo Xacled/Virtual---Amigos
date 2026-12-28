@@ -29,7 +29,7 @@ Con `localhost` solo entrás vos. Para que entren tus amigos desde su casa:
 ## Qué hay
 
 - **La oficina:** dos pisos con escritorios propios, comedor, terraza y Salón de Fiestas.
-- **La ciudad:** se llega por la puerta de calle. Tiene restaurante, biblioteca, cine, discoteca, plaza, playa y una cancha con pelota y marcador compartidos.
+- **La ciudad:** se va por la puerta de calle y se viaja en remis. Tiene avenidas, una rotonda, tránsito y varias zonas: barrio, plaza, municipalidad y terminal, centro comercial, zona industrial, playa, restaurante, biblioteca, cine, discoteca y una cancha con pelota y marcador compartidos.
 - **Videos:** la discoteca y el Salón de Fiestas comparten la música. El cine tiene su propia lista de películas, que solo ven y escuchan los que están adentro (se eligen hablando con Rulo, en la boletería); con «Modo cine» se ve en grande.
 - **Voz por cercanía:** se prende con el botón Voz. Cuanto más lejos está alguien, más bajito se escucha. Lo que se habla en Reuniones y en el cine no sale de ahí.
 

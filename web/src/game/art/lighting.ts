@@ -11,12 +11,14 @@ const WARM: RGB = [1, 0.78, 0.48], COOL: RGB = [0.45, 0.72, 1], GREEN: RGB = [0.
 /** Lámparas de un piso, calculadas sobre el plano. */
 function lampsOf(floor: Floor): Float32Array {
   const [W, H] = sizeOf(floor), lamps = new Float32Array(W * H * 3);
+  // En la ciudad la luz se apaga de a poco contra el borde del mapa, que no tiene pared.
+  const edge = (x: number, y: number) => (floor.id === 3 ? Math.min(1, Math.max(0, W - 3 - x) / 14, Math.max(0, H - 5 - y) / 14, Math.max(0, x - 3) / 8) : 1);
   const light = (tx: number, ty: number, r: number, color: RGB, power: number, area: number[]) => {
     const cx = tx * C, cy = ty * C, rr = r * C;
     for (let y = Math.max(area[1] * C, Math.floor(cy - rr)); y < Math.min((area[1] + area[3]) * C, cy + rr); y++)
       for (let x = Math.max(area[0] * C, Math.floor(cx - rr)); x < Math.min((area[0] + area[2]) * C, cx + rr); x++) {
         const v = 1 - Math.hypot(x + 0.5 - cx, y + 0.5 - cy) / rr;
-        if (v > 0) for (let k = 0; k < 3; k++) lamps[(y * W + x) * 3 + k] += color[k] * power * Math.min(1, v * 1.3);
+        if (v > 0) for (let k = 0; k < 3; k++) lamps[(y * W + x) * 3 + k] += color[k] * power * Math.min(1, v * 1.3) * edge(x, y);
       }
   };
   for (const r of ALL_ROOMS) {
@@ -48,9 +50,13 @@ function lampsOf(floor: Floor): Float32Array {
       const x = p.x - floor.x;
       if (p.kind === 'farol') light(x + 0.5, p.y + 0.5, 7, WARM, 1, all);
       if (p.kind === 'fountain') light(x + 2, p.y + 2, 6, COOL, 0.8, all);
+      if (/^(casa|local|municipal|terminal|galpon|fabrica)/.test(p.kind)) light(x + p.w / 2, p.y + p.h + 0.8, 4.5, WARM, 0.75, all);
+      if (p.kind === 'faro') light(x + 1.5, p.y + 1.5, 11, WARM, 1, all);
+      if (p.kind === 'noria') light(x + 3, p.y + 2, 8, VIOLET, 0.9, all);
+      if (p.kind === 'obelisco') light(x + 1.5, p.y + 1.5, 6, COOL, 0.9, all);
       if (p.kind === 'kiosk' || p.kind === 'iceCream' || p.kind === 'score' || p.kind === 'busStop') light(x + p.w / 2, p.y + 1, 4.5, WARM, 0.8, all);
     }
-    for (const r of CITY_ROOMS) light(r.door.x - floor.x + 1, 13.5, 5, WARM, 0.8, all);
+    for (const r of CITY_ROOMS) light(r.door.x - floor.x + 1, r.door.y + 1.5, 5, WARM, 0.8, all);
     return lamps;
   }
   const k = [CORRIDOR.x, CORRIDOR.y - 0.5, CORRIDOR.w + 0.5, CORRIDOR.h + 1];
@@ -81,11 +87,11 @@ export class Lighting {
     this.lamps = lampsOf(floor);
     this.canvas.width = GW; this.canvas.height = GH;
     for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
-      const px = GROUND.x + shift(floor.id) + (i + 0.5) * CELL, py = GROUND.y + (j + 0.5) * CELL, at = pick(px, py) ?? this.wallAt(px, py);
+      const px = GROUND.x + shift(floor.id) + (i + 0.5) * CELL, py = GROUND.y + (j + 0.5) * CELL, at = (floor.id === 3 && this.shopWall(px, py)) || (pick(px, py) ?? this.wallAt(px, py));
       if (!at) continue;
       const x = at.x - floor.x;
       this.source[j * GW + i] = Math.floor(at.y * C) * W + Math.floor(x * C);
-      this.open[j * GW + i] = floor.id === 3 ? (at.y < 12.6 && roomAt(at.x, at.y) ? 0 : 1) : floor.id === 2 && x > 25.5 && at.y > 18.5 ? 1 : 0;
+      this.open[j * GW + i] = floor.id === 3 ? (roomAt(at.x, at.y) ? 0 : 1) : floor.id === 2 && x > 25.5 && at.y > 18.5 ? 1 : 0;
     }
     if (floor.id === 3) return;
     // Ventanas encendidas de la fachada y farol de la entrada
@@ -98,10 +104,16 @@ export class Lighting {
   /** Las paredes del fondo toman la luz del piso que tienen al pie. */
   private wallAt(px: number, py: number) {
     const f = this.floor, o = iso(f.x, 0), u = (px - o.x) / T, base = (s: number) => o.y + (s * T) / 2;
-    if (f.id === 3) { const x = u + 3; return roomAt(f.x + x, 3) && py > base(x + 3) - WALL - 6 && py <= base(x + 3) + 4 ? { x: f.x + x, y: 3.1 } : null; }
+    if (f.id === 3) return null;
     const x = u + 7, y = 5 - u;
     if (x >= 5 && x < EDGE.x2 && py > base(x + 7) - WALL - 6 && py <= base(x + 7) + 4) return { x: f.x + x, y: 7.1 };
     if (y >= 6.8 && y < EDGE.y2 && py > base(5 + y) - WALL - 6 && py <= base(5 + y) + 4) return { x: f.x + 5.1, y };
+    return null;
+  }
+  /** Lo mismo para los locales de la ciudad, que están en distintas manzanas. */
+  private shopWall(px: number, py: number) {
+    const o = iso(this.floor.x, 0);
+    for (const { floor: r } of CITY_ROOMS) { const x = (px - o.x) / T + r.y, foot = o.y + ((x + r.y) * T) / 2; if (x >= r.x - this.floor.x && x < r.x - this.floor.x + r.w && py > foot - WALL - 6 && py <= foot + 4) return { x: this.floor.x + x, y: r.y + 0.1 }; }
     return null;
   }
   private halo(p: { x: number; y: number }, r: number, power: number) {
