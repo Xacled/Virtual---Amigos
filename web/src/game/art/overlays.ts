@@ -1,42 +1,43 @@
 import { C } from './palette';
 import { Px } from './pixels';
-import { drawText, plain, textWidth } from './font';
+import { drawText } from './font';
+
+/* Los textos de la gente no son parte del mapa: miden siempre lo mismo en pantalla, con cualquier zoom. */
+const SIZE = 16, LINE = 15, FONT = `${SIZE}px VT323, 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', monospace`;
+/** Hay que esperarla antes de dibujar: un cartel ya hecho no cambia de letra solo. */
+export const loadFont = () => Promise.race([document.fonts.load(`${SIZE}px VT323`), new Promise((r) => setTimeout(r, 3000))]).catch(() => {});
+const pen = document.createElement('canvas').getContext('2d')!;
+const width = (t: string) => { pen.font = FONT; return Math.ceil(pen.measureText(t).width); };
 
 /** Parte un texto en renglones; una palabra más larga que el renglón se corta. */
 function wrap(text: string, max: number): string[] {
   const out: string[] = []; let line = '';
-  for (let word of plain(text).split(' ')) {
-    if (line && textWidth(`${line} ${word}`) <= max) { line += ` ${word}`; continue; }
+  for (const word of text.split(' ')) {
+    if (line && width(`${line} ${word}`) <= max) { line += ` ${word}`; continue; }
     if (line) out.push(line);
-    while (textWidth(word) > max) { let n = word.length; while (textWidth(word.slice(0, n)) > max) n--; out.push(word.slice(0, n)); word = word.slice(n); }
-    line = word;
+    line = '';
+    for (const ch of word) { if (line && width(line + ch) > max) { out.push(line); line = ''; } line += ch; }
   }
   return [...out, line];
 }
-
+/** Una caja con renglones centrados. El ancho es par, para que al centrarla caiga justo en los píxeles de la pantalla. */
+function box(lines: { text: string; color: string }[], o: { bg: string; padX: number; padY: number; tail?: boolean; line?: string }) {
+  const inner = Math.max(...lines.map((l) => width(l.text))), w = (inner + o.padX * 2 + 1) & ~1, h = lines.length * LINE + o.padY * 2;
+  const canvas = document.createElement('canvas'), g = canvas.getContext('2d')!; canvas.width = w; canvas.height = h + (o.tail ? 5 : 0);
+  const r = (x: number, y: number, a: number, b: number, c: string) => { g.fillStyle = c; g.fillRect(x, y, a, b); };
+  if (o.tail) {
+    r(2, 0, w - 4, h, C.ink); r(0, 2, w, h - 4, C.ink); r(2, 2, w - 4, h - 4, o.bg);
+    const m = w / 2; r(m - 5, h - 2, 10, 3, C.ink); r(m - 3, h + 1, 6, 2, C.ink); r(m - 1, h + 3, 2, 2, C.ink); r(m - 3, h - 2, 6, 2, o.bg); r(m - 1, h, 2, 2, o.bg);
+  } else { r(0, 0, w, h, C.ink); if (o.line) r(1, h - 1, w - 2, 1, o.line); }
+  g.font = FONT; g.textBaseline = 'alphabetic';
+  lines.forEach((l, i) => { g.fillStyle = l.color; g.fillText(l.text, Math.round((w - width(l.text)) / 2), o.padY + i * LINE + 12); });
+  return canvas;
+}
 /** Globo de diálogo, de varios renglones si hace falta. */
-export function bubbleCanvas(text: string): HTMLCanvasElement {
-  const lines = wrap(text, 116), w = Math.max(...lines.map(textWidth)) + 9, h = 4 + lines.length * 10, p = new Px(w + 2, h + 6);
-  p.ox = 1; p.oy = 1;
-  p.blob(0, 0, w, h, C.white).r((w >> 1) - 2, h, 4, 1, C.white).r((w >> 1) - 1, h + 1, 2, 1, C.white);
-  p.outline();
-  lines.forEach((l, i) => drawText(p, l, 5, 4 + i * 10, C.ink));
-  return p.canvas;
-}
+export const bubbleCanvas = (text: string) => box(wrap(text, 170).map((t) => ({ text: t, color: C.ink })), { bg: C.white, padX: 7, padY: 4, tail: true });
+export const tagCanvas = (name: string) => box([{ text: name, color: C.bone }], { bg: C.ink, padX: 4, padY: 0, line: C.gold });
 /** Cartel de un puesto: cómo se llama y de quién es. */
-export function deskCanvas(title: string, name: string): HTMLCanvasElement {
-  const a = plain(title), b = plain(name), w = Math.max(textWidth(a), textWidth(b)) + 8, p = new Px(w, 25);
-  p.r(0, 0, w, 25, C.ink).r(1, 1, w - 2, 23, C.night).r(1, 1, w - 2, 1, C.gold);
-  drawText(p, a, (w - textWidth(a)) >> 1, 5, C.gold); drawText(p, b, (w - textWidth(b)) >> 1, 15, C.bone);
-  return p.canvas;
-}
-export function tagCanvas(name: string): HTMLCanvasElement {
-  const text = plain(name);
-  const w = textWidth(text) + 6, p = new Px(w, 13);
-  p.r(0, 0, w, 13, C.ink).r(1, 12, w - 2, 1, C.gold);
-  drawText(p, text, 3, 4, C.bone);
-  return p.canvas;
-}
+export const deskCanvas = (title: string, name: string) => box([{ text: title, color: C.gold }, { text: name, color: C.bone }], { bg: C.ink, padX: 5, padY: 1 });
 /** Tecla de acción sobre lo que se puede usar. */
 export function keyCanvas(): HTMLCanvasElement {
   const p = new Px(15, 16);

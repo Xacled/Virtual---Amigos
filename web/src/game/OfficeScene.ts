@@ -476,11 +476,10 @@ export class OfficeScene extends Phaser.Scene {
     this.claims = claims;
     for (const i of this.signs) { const k = i.texture.key; i.destroy(); this.textures.remove(k); }
     this.signs = claims.map((c) => {
-      const d = DESKS.find((k) => k.id === c.desk)!, key = `sign-${c.desk}-${this.signCount++}`, p = iso(d.x + 1.5, d.y + 0.5, d.facing === 'up' ? 34 : -20);
+      const d = DESKS.find((k) => k.id === c.desk)!, key = `label-${c.desk}-${this.signCount++}`, p = iso(d.x + 1.5, d.y + 0.5, d.facing === 'up' ? 34 : -20);
       this.textures.addCanvas(key, deskCanvas(c.title, c.name));
       return this.add.image(Math.round(p.x), Math.round(p.y), key).setOrigin(0.5, 1).setDepth(8450);
     });
-    this.smooth = !this.smooth; // Los carteles nuevos también toman el suavizado actual.
   }
   private signCount = 0;
   private typing() { return document.activeElement instanceof HTMLElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName); }
@@ -508,6 +507,7 @@ export class OfficeScene extends Phaser.Scene {
     this.arrow.setVisible(!!this.mark);
     if (m) this.arrow.setPosition(Math.round(m.x), Math.round(m.y - (Math.floor(now / 250) % 2) * 2));
     this.moveCamera(dt, now, v);
+    for (const i of this.signs) i.setScale(1 / this.cameras.main.zoom);
     this.placeScreen(v);
   }
 
@@ -540,7 +540,7 @@ export class OfficeScene extends Phaser.Scene {
     if (this.smooth !== smooth) {
       this.smooth = smooth;
       const mode = this.smooth ? Phaser.Textures.FilterMode.LINEAR : Phaser.Textures.FilterMode.NEAREST;
-      this.textures.each((t: Phaser.Textures.Texture) => { if (!t.key.startsWith('light-')) t.setFilter(mode); }, this);
+      this.textures.each((t: Phaser.Textures.Texture) => { if (!/^(light|label)-/.test(t.key)) t.setFilter(mode); }, this);
     }
   }
   private hadAvatar = false;

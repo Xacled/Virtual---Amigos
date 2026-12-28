@@ -30,10 +30,3 @@ export function drawText(p: Px, s: string, x: number, y: number, color: string) 
     x += g.length + 1;
   }
 }
-
-/** Deja solo lo que esta tipografía sabe dibujar: sin emojis, y con las letras raras en su versión simple. */
-export function plain(s: string): string {
-  const known = (c: string) => c === ' ' || c in G || c in BASE;
-  const out = [...s.toUpperCase()].map((c) => (known(c) ? c : [...c.normalize('NFKD')].filter(known).join(''))).join('').replace(/ +/g, ' ').trim();
-  return out || '...';
-}

@@ -36,6 +36,8 @@ export class PlayerActor {
   x: number; y: number; facing: Facing; moving = false; seated = false;
   /** Pies ya dibujados, en píxeles del mundo. */
   sx = 0; sy = 0;
+  /** Hasta dónde llegan sus carteles. */
+  topY = 0;
   private body: Phaser.GameObjects.Sprite;
   private shadow: Phaser.GameObjects.Image;
   private tag: Label;
@@ -65,12 +67,14 @@ export class PlayerActor {
       : emote === 'dance' ? cycle(ANIM.dance, 5) : emote === 'wave' ? cycle(ANIM.wave, 5) : emote === 'sip' ? cycle(ANIM.sip, 1.6) : bubble ? cycle(ANIM.talk[dir], 4) : cycle(ANIM.idle[dir], 1.5);
     this.body.setFrame(frame).setFlipX(flip).setPosition(x, y + 2).setDepth(depth);
     this.shadow.setPosition(x, y).setDepth(depth - 0.5).setVisible(!this.seated);
+    const px = 1 / this.scene.cameras.main.zoom; // Un píxel de pantalla, en píxeles del mapa.
     this.tag.set(name); this.bubble.set(bubble ?? '');
     const top = y - 29 + (this.seated ? 3 : 0);
-    this.bubble.img.setPosition(x, top).setDepth(9600 + y);
-    this.tag.img.setPosition(x, top - 1 - (bubble ? this.bubble.img.height : 0)).setDepth(9550 + y);
+    this.bubble.img.setScale(px).setPosition(x, top).setDepth(9600 + y);
+    const above = top - (bubble ? (this.bubble.img.height + 2) * px : 1);
+    this.tag.img.setScale(px).setPosition(x, above).setDepth(9550 + y);
+    this.topY = above - this.tag.img.height * px;
   }
   hit(wx: number, wy: number) { return Math.abs(wx - this.sx) <= FRAME_W / 2 - 1 && wy <= this.sy + 2 && wy >= this.sy - 29; }
-  get topY() { return this.sy - 44; }
   destroy() { for (const o of [this.body, this.shadow, this.tag, this.bubble]) o.destroy(); }
 }
