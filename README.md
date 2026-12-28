@@ -47,3 +47,7 @@ Con `localhost` solo entrás vos. Para que entren tus amigos desde su casa:
 | `npm start` | Compila y sirve todo junto en http://localhost:8790 |
 | `npm test` | Pruebas de las reglas y del servidor |
 | `npm run typecheck` | Revisión de tipos |
+
+## Licencia
+
+[MIT](LICENSE): podés usarlo, cambiarlo y compartirlo, manteniendo el aviso de autoría.
