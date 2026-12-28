@@ -1,4 +1,4 @@
-import { ALL_ROOMS, CORRIDOR, DANCE_FLOOR, ENTRANCE, type Floor, LIFT, MAP_H, MAP_W, PARTY_SCREEN, type Place, type RoomId, floorAt } from '@la-ofi/core';
+import { ALL_ROOMS, CORRIDOR, DANCE_FLOOR, ENTRANCE, type Floor, LIFT, MAP_H, MAP_W, type Place, type Screen, type RoomId, floorAt } from '@la-ofi/core';
 import { EDGE, GROUND, LOW, RISE, T, WALL, iso } from '../iso';
 import { type Sprite, boxSprite } from './furniture';
 import { Iso, lay, lean, shade } from './isopx';
@@ -44,22 +44,26 @@ export const THEMES: Record<RoomId, Theme> = {
   reuniones: { floor: planks('#8f6a4e', '#9d785a', '#73533e'), wall: '#3f5a86', wallDark: '#2e4468', wallLight: '#5673a3', dado: C.bark, color: C.sky },
   fiestas: { floor: planks('#4a3260', '#573c70', '#38264c'), wall: '#6a3a80', wallDark: '#4e2a62', wallLight: '#84509c', color: C.gold },
   comedor: { floor: checker('#efe0c0', '#a9cbb0', 16, '#93b39b'), wall: '#5f9a86', wallDark: '#477a6c', wallLight: '#79b39c', dado: C.bone, color: C.gold },
+  resto: { floor: checker('#f0dcb8', '#c9604f', 16, '#a94c40'), wall: '#d98f5a', wallDark: '#b0683f', wallLight: '#eeb07a', dado: C.brown, color: C.coral },
+  libros: { floor: parquet('#b98050', '#ad7547', '#8f5d39'), wall: '#5d8a6c', wallDark: '#446a54', wallLight: '#78a584', dado: C.wood, color: C.leaf },
+  cine: { floor: carpet('#4a2438', '#5b2c44', '#6d3a52'), wall: '#6a2439', wallDark: '#4e1a2c', wallLight: '#8c3448', color: C.gold },
+  disco: { floor: checker('#2e2148', '#3a2a5a', 16, '#4d3a75'), wall: '#3b2566', wallDark: '#2a194c', wallLight: '#54368a', color: C.pink },
   terraza: { floor: planks('#b89a78', '#c6aa88', '#957a5e'), wall: '#b0604c', wallDark: '#8c4640', wallLight: '#c27058', color: C.leaf },
 };
 const CAP = '#3a2c50', CAP_HI = '#584470', BRICK = '#b0604c', PLINTH = 5;
-const HALLS: Record<1 | 2, Pick<Theme, 'wall' | 'wallDark' | 'wallLight' | 'dado'>> = {
+const HALLS: Record<number, Pick<Theme, 'wall' | 'wallDark' | 'wallLight' | 'dado'>> = {
   1: { wall: '#c9a87c', wallDark: '#a07f5c', wallLight: '#dcc095', dado: C.pine }, 2: { wall: '#7fa3a0', wallDark: '#5f827f', wallLight: '#9abdb6', dado: C.bark },
 };
 
 /** Empapelado de una pared del fondo, visto de frente. */
-function wallFace(p: Px, x: number, w: number, t: Pick<Theme, 'wall' | 'wallDark' | 'wallLight' | 'dado'>) {
+export function wallFace(p: Px, x: number, w: number, t: Pick<Theme, 'wall' | 'wallDark' | 'wallLight' | 'dado'>) {
   p.r(x, 0, w, WALL, t.wall);
   for (let i = 4; i < w; i += 8) p.r(x + i, 0, 1, WALL, t.wallLight);
   p.r(x, 0, w, 3, t.wallDark);
   if (t.dado) { p.r(x, WALL - 13, w, 13, t.dado).r(x, WALL - 13, w, 1, C.sand); for (let i = 3; i < w - 6; i += 12) p.r(x + i, WALL - 9, 8, 1, C.bark); }
   p.r(x, WALL - 4, w, 4, C.bark).r(x, WALL - 4, w, 1, C.brown);
 }
-function windowOn(p: Px, x: number, y: number, w = 24) {
+export function windowOn(p: Px, x: number, y: number, w = 24) {
   p.r(x - 1, y - 1, w + 2, 20, C.ink).r(x, y, w, 18, C.bone).r(x + 2, y + 2, w - 4, 14, C.sky).r(x + 2, y + 10, w - 4, 6, C.ice);
   p.r(x + 5, y + 4, 6, 2, C.white).r(x + w - 9, y + 6, 5, 2, C.white).r(x + (w >> 1) - 1, y + 2, 2, 14, C.bone).r(x + 2, y + 8, w - 4, 1, C.bone).r(x - 2, y + 18, w + 4, 2, C.sand);
 }
@@ -120,7 +124,7 @@ export function plaque(room: Place): HTMLCanvasElement {
   return p.canvas;
 }
 
-function tree(p: Px, x: number, y: number, v: number) {
+export function tree(p: Px, x: number, y: number, v: number) {
   const [a, b, c] = v % 3 === 0 ? [C.green, C.leaf, C.pine] : v % 3 === 1 ? ['#3d8a58', C.lime, C.pine] : [C.amber, C.gold, C.wood];
   p.r(x - 11, y - 2, 22, 5, 'rgba(26,20,35,.25)');
   const s = new Px(34, 46); s.r(14, 30, 6, 14, C.brown).r(14, 30, 2, 14, C.wood).blob(4, 14, 26, 18, a).blob(8, 5, 18, 14, a).blob(1, 18, 32, 10, a);
@@ -285,22 +289,22 @@ export function liftDoors(): Sprite[] {
 
 /** Pantalla del salón. El centro lo ocupa el video o, si no hay, estos cuadros: 0 apagada, 1 a 4 ecualizador. */
 export const SCREEN_EDGE = 3;
-const SW = PARTY_SCREEN.w * T, SH = PARTY_SCREEN.h * T;
-export function partyScreenFrames(): HTMLCanvasElement[] {
-  const w = SW, h = SH, E = SCREEN_EDGE;
+export function partyScreenFrames({ id, w: tw, h: th }: Screen): HTMLCanvasElement[] {
+  const w = tw * T, h = th * T, E = SCREEN_EDGE;
   return [0, 1, 2, 3, 4].map((f) => {
     const p = new Px(w + E * 2, h + E * 2);
     p.r(0, 0, p.w, p.h, C.ink).r(1, 1, p.w - 2, p.h - 2, C.coal).r(1, 1, p.w - 2, 1, C.slate).r(E - 1, E - 1, w + 2, h + 2, C.ink);
     p.ox = p.oy = E;
     p.r(0, 0, w, h, '#1d1530');
-    if (f === 0) { for (let i = 0; i < 12; i++) p.r(14 - i, 4 + i, 3, 1, '#2a2042').r(22 - i, 4 + i, 1, 1, '#2a2042'); }
+    if (id === 'cine') { if (f === 0) p.r(0, 0, w, h, C.silver).r(3, 3, w - 6, h - 6, C.bone); else { p.r(0, 0, w, h, C.navy).r(0, h - 26, w, 26, C.pine).blob(20 + f * 18, 12, 18, 18, C.gold); for (let i = 0; i < 9; i++) p.r(((i * 23 + f * 6) % (w - 12)), h - 38 + (i % 3) * 5, 9, 38 - (i % 3) * 5, i % 2 ? C.plum : C.night); } }
+    else if (f === 0) { for (let i = 0; i < 12; i++) p.r(14 - i, 4 + i, 3, 1, '#2a2042').r(22 - i, 4 + i, 1, 1, '#2a2042'); }
     else for (let i = 0; i < 10; i++) { const n = 2 + ((i * 7 + f * 5 + ((i * f) % 4) * 3) % 9); for (let j = 0; j < n; j++) p.r(5 + i * 7, h - 7 - j * 4, 6, 3, j > 7 ? C.coral : j > 4 ? C.gold : C.lime); }
     return lean(p.canvas);
   });
 }
 /** Forma del hueco por el que se ve el video, y las líneas de monitor que van encima. */
-export function screenHole(): HTMLCanvasElement { const p = new Px(SW, SH); p.r(0, 0, SW, SH, '#ffffff'); return lean(p.canvas); }
-export function scanlines(): HTMLCanvasElement { const p = new Px(SW, SH); for (let y = 0; y < SH; y += 2) p.r(0, y, SW, 1, 'rgba(26,20,35,.2)'); return lean(p.canvas); }
+export function screenHole({ w, h }: Screen): HTMLCanvasElement { const SW = w * T, SH = h * T, p = new Px(SW, SH); p.r(0, 0, SW, SH, '#ffffff'); return lean(p.canvas); }
+export function scanlines({ w, h }: Screen): HTMLCanvasElement { const SW = w * T, SH = h * T, p = new Px(SW, SH); for (let y = 0; y < SH; y += 2) p.r(0, y, SW, 1, 'rgba(26,20,35,.2)'); return lean(p.canvas); }
 
 /** Cartel sobre el ascensor. */
 export function liftSign(floor: Floor): HTMLCanvasElement {

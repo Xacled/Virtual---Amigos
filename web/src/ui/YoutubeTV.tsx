@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { PLAYER_H, PLAYER_W, wallScreen } from '../game/wallScreen';
 import { useRoom, useStore, useUi } from './hooks';
 import { Button } from './kit';
+import { loudness, ui } from './state';
 
 interface YTPlayer { loadVideoById(o: { videoId: string; startSeconds: number }): void; setVolume(v: number): void; seekTo(s: number, ahead: boolean): void; getCurrentTime(): number; getDuration(): number; getVideoData?(): { isLive?: boolean }; destroy(): void }
 interface YTApi { Player: new (el: HTMLElement, o: object) => YTPlayer }
@@ -32,16 +33,23 @@ const Mosaic = () => (
 );
 
 /**
- * El video que ven todos. Se ve en la pantalla del salón, detrás del DJ; si esa pantalla no está a la vista
- * o se pide en grande, pasa a una ventana, porque YouTube pide que el video se vea mientras suena.
+ * El video que ven todos. Se ve en las pantallas del mapa; mientras no hay ninguna a la vista queda detrás
+ * del mapa y solo se escucha. Adentro del cine, el «Modo cine» lo muestra grande en el medio.
  */
-export function YoutubeTV() {
+export function YoutubeTV({ channel, video }: { channel: 'lounge' | 'cine'; video: { id: string; startedAt: number } }) {
   const s = useRoom(), store = useStore(), u = useUi();
-  const video = s.lounge.video!, host = useRef<HTMLDivElement>(null), player = useRef<YTPlayer | null>(null), current = useRef(video);
+  const cine = channel === 'cine', where = useRef(channel); where.current = channel;
+  const host = useRef<HTMLDivElement>(null), player = useRef<YTPlayer | null>(null), current = useRef(video);
   const [ready, setReady] = useState(false), [offline, setOffline] = useState(false);
-  const docked = useSyncExternalStore(wallScreen.subscribe, () => wallScreen.docked), [big, setBig] = useState(false), frame = useRef<HTMLDivElement>(null);
+  const docked = useSyncExternalStore(wallScreen.subscribe, () => wallScreen.docked), [wide, setBig] = useState(false), big = wide && cine, frame = useRef<HTMLDivElement>(null);
   current.current = video;
   useEffect(() => { wallScreen.attach(frame.current); return () => wallScreen.attach(null); }, []);
+  useEffect(() => { if (!cine) setBig(false); }, [cine]);
+  useEffect(() => {
+    if (!big) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setBig(false); } };
+    addEventListener('keydown', esc, true); return () => removeEventListener('keydown', esc, true);
+  }, [big]);
   useEffect(() => { wallScreen.wanted = !big && !offline; }, [big, offline]);
   const offset = () => Math.max(0, (store.now() - current.current.startedAt) / 1000);
 
@@ -57,12 +65,12 @@ export function YoutubeTV() {
         events: {
           onReady: () => { if (alive) { player.current = p; setReady(true); } },
           onStateChange: (e: { data: number }) => {
-            if (e.data === ENDED) store.act({ type: 'music.next', ...current.current });
+            if (e.data === ENDED) store.act(where.current === 'cine' ? { type: 'cinema.stop', startedAt: current.current.startedAt } : { type: 'music.next', ...current.current });
             // Si tardó en cargar quedó atrasado: se pone a la par de los demás.
             const now = performance.now(), at = offset();
             if (e.data === PLAYING && now - synced > 8000 && !p.getVideoData?.().isLive && Math.abs(p.getCurrentTime() - at) > 2 && at < p.getDuration() - 1) { synced = now; p.seekTo(at, true); }
           },
-          onError: (e: { data: number }) => { if (UNPLAYABLE.includes(e.data)) store.act({ type: 'music.failed', id: current.current.id }); },
+          onError: (e: { data: number }) => { if (UNPLAYABLE.includes(e.data)) store.act({ type: where.current === 'cine' ? 'cinema.failed' : 'music.failed', id: current.current.id }); },
         },
       });
     }).catch(() => { if (alive) setOffline(true); });
@@ -70,20 +78,20 @@ export function YoutubeTV() {
   }, [store]);
 
   useEffect(() => { if (ready) player.current!.loadVideoById({ videoId: video.id, startSeconds: offset() > 3 ? offset() : 0 }); }, [ready, video.id, video.startedAt]);
-  // Desde el otro piso se escucha bajito.
-  useEffect(() => { if (ready) player.current!.setVolume(u.floor === 2 ? 80 : 22); }, [ready, u.floor]);
+  // Lejos de la fiesta se escucha bajito.
+  const volume = Math.round(80 * (cine ? 1 : loudness(u.place)));
+  useEffect(() => { if (ready) player.current!.setVolume(volume); }, [ready, volume]);
 
-  const title = s.playlist.find((x) => x.id === video.id)?.title ?? 'YouTube';
-  const beside = u.panel ? 'beside' : '';
+  const title = (cine ? s.films : s.playlist).find((x) => x.id === video.id)?.title ?? 'YouTube';
   // El reproductor nunca se desmonta al cambiar de lugar: si no, el video empezaría de nuevo.
   return <>
     <Mosaic />
-    <section className={`tv box ${beside} ${docked ? 'mini' : ''}`} aria-label="Música de YouTube">
-      {!docked && <div className="screen">{offline && <p className="note">No se pudo conectar con YouTube. Revisá tu conexión.</p>}</div>}
-      <div className="bar-row"><b title={title}>{title}</b>
-        {(docked || big) && <Button aria-pressed={big} onClick={() => setBig(!big)}>{big ? 'Achicar' : 'Agrandar'}</Button>}
-        <Button onClick={() => store.act({ type: 'music.next', ...video })}>Siguiente</Button></div>
-    </section>
-    <div className={`yt ${beside} ${docked ? 'docked' : ''}`} ref={frame} hidden={offline}><div className="yt-in" ref={host} /><div className="mosaic" /></div>
+    {big && <div className="cine-dark" onClick={() => setBig(false)} />}
+    {(cine || offline) && <section className={`tv box ${big ? 'cine' : ''} ${u.panel ? 'beside' : ''}`} aria-label={cine ? 'Película' : 'Música de YouTube'}>
+      <div className="bar-row"><b title={title}>{offline ? 'Sin conexión con YouTube' : title}</b>
+        {!offline && <Button tone={big ? undefined : 'main'} onClick={() => setBig(!big)}>{big ? 'Cerrar' : 'Modo cine'}</Button>}
+        {cine && !big && <Button onClick={() => ui.open('cine')}>Cambiar</Button>}</div>
+    </section>}
+    <div className={`yt ${docked ? 'docked' : ''} ${big ? 'cine' : ''}`} ref={frame} hidden={offline}><div className="yt-in" ref={host} /><div className="mosaic" /></div>
   </>;
 }

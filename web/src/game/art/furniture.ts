@@ -1,6 +1,7 @@
 import type { ScreenKind } from '@la-ofi/core';
 import { C } from './palette';
 import { Iso, cut, shade } from './isopx';
+import { BUILT, POLES } from './outdoor';
 import { Px } from './pixels';
 
 /** Dibujo de frente de cada mueble. Después se le da volumen. */
@@ -21,6 +22,7 @@ const vending = (body: string, dark: string, light: string): Piece => ({
 });
 
 const FRONT: Record<string, Piece> = {
+  ...POLES,
   plant: { w: 14, h: 26, draw: (p) => { leaves(p, 1, 3); p.r(6, 13, 2, 4, C.brown).r(3, 16, 8, 9, C.coral).r(2, 15, 10, 3, C.peach).r(8, 18, 3, 7, C.red); } },
   bookshelf: { w: 32, h: 34, draw: (p) => {
     p.r(0, 0, 32, 33, C.brown).r(0, 0, 32, 2, C.wood);
@@ -105,6 +107,15 @@ const FRONT: Record<string, Piece> = {
     p.r(7, 19, 24, 12, C.ink).r(9, 26, 20, 4, f ? C.coral : C.amber).d(C.gold, 11 + f * 3, 25, 18 - f, 24, 24 + f, 25).r(6, 11, 26, 2, C.coal);
     p.r(9, 8, 8, 4, C.brown).r(10, 8, 5, 1, C.coral).r(19, 9, 6, 3, C.wine).r(27, 9, 3, 3, C.amber).r(38, 7, 6, 5, C.leaf).r(37, 11, 8, 1, C.white).d(C.silver, 12, 5 - f, 14, 3 - f, 21, 6 - f, 23, 4 - f);
   } },
+  farol: { w: 14, h: 50, draw: (p) => { p.r(5, 12, 3, 36, C.coal).r(3, 46, 7, 3, C.ink).r(2, 1, 9, 2, C.coal).r(3, 3, 7, 9, C.cream).r(3, 3, 1, 9, C.gold).r(9, 3, 1, 9, C.gold).r(5, 5, 3, 5, C.white).r(3, 12, 7, 1, C.coal); } },
+  ...Object.fromEntries((['A', 'B', 'C'] as const).map((k, i): [string, Piece] => [`tree${k}`, { w: 34, h: 46, draw: (p) => {
+    const [a, b, c] = [[C.green, C.leaf, C.pine], ['#3d8a58', C.lime, C.pine], ['#b8487c', C.pink, C.wine]][i];
+    p.r(14, 30, 6, 14, C.brown).r(14, 30, 2, 14, C.wood).blob(4, 14, 26, 18, a).blob(8, 5, 18, 14, a).blob(1, 18, 32, 10, a).d(b, 10, 8, 11, 8, 14, 7, 9, 11, 17, 10, 6, 18, 7, 18, 12, 16, 20, 15, 5, 22, 15, 21, 24, 19, 10, 25, 22, 24).r(10, 7, 6, 2, b).r(6, 17, 5, 2, b).r(17, 14, 4, 1, b).r(6, 29, 22, 3, c);
+  } }])),
+  palm: { w: 34, h: 54, draw: (p) => { for (let i = 0; i < 32; i++) p.r(15 + Math.round(Math.sin(i / 14) * 3), 20 + i, 4, 1, i % 4 ? C.wood : C.brown); for (const [x, y, w] of [[1, 10, 15], [18, 10, 15], [4, 5, 13], [17, 5, 13], [2, 16, 8], [25, 16, 8]]) p.blob(x, y, w, 5, C.green).r(x + 2, y + 1, w - 4, 1, C.lime); p.blob(12, 2, 10, 12, C.green).r(14, 3, 5, 2, C.lime).r(14, 14, 3, 3, C.brown).r(18, 15, 3, 3, C.brown); } },
+  hydrant: { w: 12, h: 18, draw: (p) => { p.blob(3, 0, 6, 4, C.coral).r(2, 4, 8, 11, C.red).r(3, 4, 2, 11, C.coral).r(0, 7, 12, 3, C.red).d(C.gold, 5, 8, 6, 8).r(1, 15, 10, 2, C.wine); } },
+  trash: { w: 12, h: 18, draw: (p) => { p.r(1, 1, 10, 3, C.slate).r(2, 4, 8, 12, C.green).r(4, 5, 1, 10, C.pine).r(7, 5, 1, 10, C.pine); } },
+  popcorn: { w: 16, h: 34, draw: (p) => { p.r(1, 0, 14, 5, C.red).r(3, 1, 2, 3, C.white).r(8, 1, 2, 3, C.white).r(12, 1, 2, 3, C.white).r(2, 5, 12, 12, C.ice).blob(3, 10, 10, 7, C.cream).d(C.gold, 5, 11, 8, 13, 11, 12, 6, 15).r(1, 17, 14, 14, C.red).r(3, 19, 10, 8, C.gold).d(C.ink, 3, 31, 4, 31, 11, 31, 12, 31); } },
   parasol: { w: 48, h: 48, draw: (p) => {
     p.r(23, 8, 2, 38, C.bone).blob(10, 34, 28, 8, C.wood).blob(10, 32, 28, 8, C.tan).r(14, 33, 18, 1, C.sand).r(16, 29, 4, 5, C.gold).r(29, 30, 4, 4, C.coral).r(18, 44, 12, 3, C.slate);
     p.r(20, 0, 8, 3, C.coral).r(13, 3, 22, 4, C.coral).r(6, 7, 36, 5, C.coral).r(2, 12, 44, 5, C.coral).r(16, 3, 5, 4, C.white).r(27, 3, 5, 4, C.white).r(12, 7, 7, 5, C.white).r(29, 7, 7, 5, C.white).r(9, 12, 8, 5, C.white).r(31, 12, 8, 5, C.white).r(2, 17, 7, 2, C.red).r(17, 17, 14, 2, C.red).r(39, 17, 7, 2, C.red);
@@ -146,6 +157,18 @@ const sofa = (w: number, a: string, b: string, hi: string): Solid => ({ w, h: 20
   const n = Math.round((w - 8) / 14); for (let i = 1; i < n; i++) g.top(4 + Math.round((i * (w - 8)) / n), 5, 7, 1, 10, b);
   g.box(w - 4, 5, 0, 3, 10, 11, { top: hi, south: a, east: b });
 } });
+/** El mismo sofá mirando para el otro lado. El respaldo, más bajo, queda adelante y va aparte, para tapar a quien se sienta. */
+const sofaUp = (w: number, a: string, b: string, hi: string): Solid => ({ w, h: 20, draw: (g) => {
+  g.box(1, 1, 0, 3, 10, 11, { top: hi, south: a, east: b }).box(4, 1, 0, w - 8, 10, 7, { top: a, south: b, east: b });
+  const n = Math.round((w - 8) / 14); for (let i = 1; i < n; i++) g.top(4 + Math.round((i * (w - 8)) / n), 1, 7, 1, 10, b);
+  g.box(w - 4, 1, 0, 3, 10, 11, { top: hi, south: a, east: b });
+} });
+const sofaBack = (w: number, a: string, b: string, hi: string): Solid => ({ w, h: 20, draw: (g) => { g.box(1, 11, 0, w - 2, 4, 13, { top: hi, south: a, east: b }); } });
+const goal = (west: boolean): Solid => ({ w: 16, d: 64, h: 26, draw: (g) => {
+  const net = (w: number, h: number) => { const p = new Px(w, h); for (let i = 0; i < w; i += 4) p.r(i, 0, 1, h, 'rgba(255,255,255,.55)'); for (let j = 0; j < h; j += 4) p.r(0, j, w, 1, 'rgba(255,255,255,.55)'); return p.canvas; }, mouth = west ? 14 : 0;
+  if (!west) g.east(16, 0, 0, 64, 22, net(64, 22)); else g.east(1, 0, 0, 64, 22, net(64, 22));
+  g.south(0, 1, 0, 16, 22, net(16, 22)).box(mouth, 0, 0, 2, 2, 22, C.white).box(mouth, 0, 22, 2, 64, 2, C.white).box(mouth, 62, 0, 2, 2, 22, C.white).south(0, 64, 0, 16, 22, net(16, 22));
+} });
 const TOP = C.tan, table = (g: Iso, w: number, d: number, h = 12, c: string = TOP) => {
   for (const [x, y] of [[2, 2], [2, d - 4], [w - 4, 2], [w - 4, d - 4]]) g.box(x, y, 0, 2, 2, h - 2, C.brown);
   g.box(0, 0, h - 2, w, d, 2, { top: c, south: C.wood, east: C.brown });
@@ -154,6 +177,7 @@ const plate = (g: Iso, x: number, y: number, z: number, c: string) => g.box(x, y
 const cup = (g: Iso, x: number, y: number, z: number, c: string) => g.box(x, y, z, 2, 2, 4, c);
 
 const SOLIDS: Record<string, Solid> = {
+  ...BUILT, ...Object.fromEntries(Object.entries(POLES).map(([k, p]) => [k, round(k, p.tiles)])),
   plant: round('plant'), globe: round('globe'), lamp: round('lamp'), beanbagA: round('beanbagA'), beanbagB: round('beanbagB'), telescope: round('telescope'),
   stool: round('stool'), water: round('water'), flipchart: round('flipchart'), core: round('core', 2), parasol: round('parasol', 3),
   bookshelf: block('bookshelf', [0, 0, 32, 33], 9, C.wood, C.bark), rack: block('rack', [0, 0, 16, 35], 13, C.slate, C.night),
@@ -179,6 +203,24 @@ const SOLIDS: Record<string, Solid> = {
     for (const [x, y, w, h] of [[12, 18, 4, 7], [26, 20, 5, 5], [47, 18, 5, 7], [62, 20, 4, 5]]) g.stand(cut(a, x, y, w, h), x + 2, 11, 18);
   } },
   sofaRed: sofa(48, C.red, C.wine, C.coral), sofaTeal: sofa(48, C.green, C.pine, C.leaf), bench: sofa(32, C.blue, C.navy, C.sky),
+  sofaRedUp: sofaUp(48, C.red, C.wine, C.coral), sofaRedUpBack: sofaBack(48, C.red, C.wine, C.coral), sofaTealUp: sofaUp(48, C.green, C.pine, C.leaf), sofaTealUpBack: sofaBack(48, C.green, C.pine, C.leaf),
+  farol: round('farol'), treeA: round('treeA', 2), treeB: round('treeB', 2), treeC: round('treeC', 2), palm: round('palm', 2), hydrant: round('hydrant'), trash: round('trash'), popcorn: round('popcorn'),
+  cineUp: sofaUp(64, C.red, C.wine, C.coral), cineUpBack: sofaBack(64, C.red, C.wine, C.coral),
+  mailbox: { w: 16, h: 24, draw: (g) => g.box(5, 5, 0, 6, 6, 8, C.navy).box(3, 3, 8, 10, 10, 12, { top: C.sky, south: C.blue, east: C.navy }).south(5, 13, 15, 6, 2, C.ink) },
+  fireworks: { w: 16, h: 24, draw: (g) => { g.box(1, 2, 0, 14, 12, 8, { top: C.brown, south: C.red, east: C.wine }); for (const [x, y, c] of [[3, 4, C.gold], [8, 5, C.sky], [11, 9, C.pink], [5, 9, C.lime]] as const) g.box(x, y, 8, 3, 3, 11, c); } },
+  goalW: goal(true), goalE: goal(false),
+  score: { w: 48, h: 48, draw: (g) => { g.box(6, 6, 0, 3, 3, 22, C.slate).box(39, 6, 0, 3, 3, 22, C.slate).box(1, 5, 20, 46, 5, 25, { top: C.slate, south: C.night, east: C.ink }); } },
+  busStop: { w: 64, h: 40, draw: (g) => { g.box(3, 2, 0, 58, 2, 28, { top: C.sky, south: '#8fc6d8', east: C.blue }).box(8, 6, 6, 48, 6, 2, C.wood).box(12, 7, 0, 2, 4, 6, C.coal).box(50, 7, 0, 2, 4, 6, C.coal).box(0, 0, 28, 64, 14, 3, { top: C.coral, south: C.red, east: C.wine }); } },
+  kiosk: { w: 48, h: 46, draw: (g) => {
+    const f = new Px(46, 28); f.r(0, 0, 46, 28, C.green).r(4, 3, 38, 14, C.night); for (let i = 0; i < 9; i++) f.r(6 + i * 4, 5 + (i % 2) * 6, 3, 5, [C.coral, C.gold, C.sky, C.lime, C.pink][i % 5]); f.r(2, 17, 42, 2, C.sand).r(4, 21, 38, 5, C.pine);
+    g.box(1, 1, 0, 46, 12, 28, { top: C.pine, south: f.canvas, east: C.pine }); for (let i = 0; i < 6; i++) g.box(i * 8, 0, 28, 8, 16, 5, i % 2 ? C.bone : C.coral);
+  } },
+  fountain: { w: 64, d: 64, h: 44, frames: 2, draw: (g, f) => {
+    g.box(2, 2, 0, 60, 60, 9, { top: C.silver, south: C.grey, east: C.slate }).top(6, 6, 9, 52, 52, C.blue).top(8, 8, 9, 48, 48, C.sky);
+    for (const [x, y] of f ? [[14, 40], [44, 16], [40, 46]] : [[18, 46], [48, 22], [34, 50]]) g.top(x, y, 9, 8, 3, C.ice);
+    g.box(27, 27, 9, 10, 10, 13, C.silver).box(21, 21, 21, 22, 22, 4, { top: C.sky, south: C.silver, east: C.grey }).box(29, 29, 25, 6, 6, 7, C.silver);
+    for (const [dx, h] of [[-9, 8], [-6, 13], [-2, 17], [2, 17], [6, 13], [9, 8]]) g.px.r(g.ox + dx - (f ? 0 : 1), g.oy + 32 - 26 - h, 2, h - 1, f ? C.ice : C.white);
+  } },
   boxes: { w: 16, h: 22, draw: (g) => { g.box(1, 2, 0, 14, 12, 10, C.tan).top(7, 2, 10, 2, 12, C.sand).box(3, 4, 10, 9, 8, 8, C.sand).top(7, 4, 18, 2, 8, C.tan); } },
   workbench: { w: 64, h: 24, draw: (g) => {
     table(g, 64, 15, 13, C.sand);

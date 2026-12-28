@@ -1,4 +1,4 @@
-import { BUILDING, F2, FLOORS, type Floor, LIFT, floorAt } from '@la-ofi/core';
+import { BUILDING, F2, FLOORS, type Floor, type FloorId, LIFT, floorAt } from '@la-ofi/core';
 
 /**
  * Vista isométrica 2:1. La simulación sigue en tiles vistos desde arriba; acá se pasa a píxeles del mundo.
@@ -7,7 +7,7 @@ import { BUILDING, F2, FLOORS, type Floor, LIFT, floorAt } from '@la-ofi/core';
 export const T = 16;
 /** Se ve un piso por vez: cada uno está en su propia copia del terreno, tan lejos que nunca entran juntos en pantalla. */
 export const FAR = 8192;
-export const shift = (floor: 1 | 2) => (floor === 2 ? FAR : 0);
+export const shift = (floor: FloorId) => (floor - 1) * FAR;
 /** Lo que el piso 2 está levantado del suelo. */
 export const RISE = 56;
 /** Alto de las paredes del fondo y de los tabiques recortados, en píxeles. */
@@ -23,9 +23,9 @@ export function iso(gx: number, gy: number, z = 0): Point {
 }
 /** Tile del piso que está bajo un punto del mundo, o null si es afuera. */
 export function pick(px: number, py: number): Point | null {
-  const f: Floor = FLOORS[px > FAR / 2 ? 1 : 0], a = (px - shift(f.id)) / T, b = ((py + (f.id === 2 ? RISE : 0)) * 2) / T;
+  const f: Floor = FLOORS[Math.max(0, Math.min(2, Math.round(px / FAR)))], { edge } = siteOf(f.id), a = (px - shift(f.id)) / T, b = ((py + (f.id === 2 ? RISE : 0)) * 2) / T;
   const x = (a + b) / 2, y = (b - a) / 2;
-  return x >= EDGE.x1 && x < EDGE.x2 && y >= EDGE.y1 && y < EDGE.y2 ? { x: x + f.x, y } : null;
+  return x >= edge.x1 && x < edge.x2 && y >= edge.y1 && y < edge.y2 ? { x: x + f.x, y } : null;
 }
 /** Orden de dibujo de algo apoyado en ese punto. */
 export const depthAt = (gx: number, gy: number) => (((gx % F2) + gy) * T) / 2;
@@ -33,7 +33,7 @@ export const depthAt = (gx: number, gy: number) => (((gx % F2) + gy) * T) / 2;
 /** Dónde se dibujan los pies. En la cabina del ascensor todos se acomodan contra la puerta, para que no los tape la pared. */
 export function feet(gx: number, gy: number): Point & { depth: number } {
   const f = floorAt(gx), lx = gx - f.x, door = LIFT.x + 1.6;
-  if (lx < door + 0.9 && Math.abs(gy - LIFT.y - 1) < 1.2) {
+  if (f.id !== 3 && lx < door + 0.9 && Math.abs(gy - LIFT.y - 1) < 1.2) {
     const k = Math.max(0, (lx - door) / 0.9), y = LIFT.y + 0.6 + (gy - LIFT.y - 0.6) * k;
     gx = f.x + Math.max(lx, door); gy = y;
   }
@@ -43,3 +43,7 @@ export function feet(gx: number, gy: number): Point & { depth: number } {
 /** Lo que ocupa un piso, y el terreno que lo rodea (sin el corrimiento del piso 2). */
 export const VIEW = { x: -350, y: -36, w: 956, h: 600 };
 export const GROUND = { x: -1104, y: -726, w: 2816, h: 1792 };
+export interface Rect { x: number; y: number; w: number; h: number }
+/** Medidas propias de cada mapa: la oficina y la ciudad. */
+const OFFICE = { edge: EDGE, view: VIEW as Rect, ground: GROUND as Rect }, TOWN: typeof OFFICE = { edge: { x1: 1, y1: 2.625, x2: 71.4, y2: 43 }, view: { x: -700, y: -50, w: 1850, h: 980 }, ground: { x: -1376, y: -640, w: 3200, h: 2240 } };
+export function siteOf(id: FloorId) { return id === 3 ? TOWN : OFFICE; }

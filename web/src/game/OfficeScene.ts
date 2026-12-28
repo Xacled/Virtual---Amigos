@@ -1,20 +1,24 @@
 import Phaser from 'phaser';
-import { ALL_ROOMS, DANCE_FLOOR, DESKS, type DeskClaim, type Emote, FLOORS, type Facing, LIFT, PARTY_SCREEN, PROPS, SEATS, THINGS, type Tile, buildWalkable, findPath, floorAt, portalFrom } from '@la-ofi/core';
+import { ALL_ROOMS, CITY, CITY_DANCE, CITY_ROOMS, DANCE_FLOOR, DESKS, type DeskClaim, type Emote, ENTRANCE, FLOORS, type Facing, type FloorId, LIFT, PROPS, type Portal, type Prop, REACTIONS, type RoomId, SCREENS, SEATS, type Screen, THINGS, type Tile, buildWalkable, findPath, floorAt, portalFrom, roomAt } from '@la-ofi/core';
+import { CityLife } from './CityLife';
+import { Pet } from './Pet';
 import { PlayerActor } from './PlayerActor';
 import type { Target } from '../ui/state';
+import { FRONT, cityWalls, neonSign, paintCity } from './art/city';
+import { C } from './art/palette';
 import { type Sprite, deskFrames, pieceFrames } from './art/furniture';
 import { CELL, Lighting } from './art/lighting';
-import { arrowCanvas, deskCanvas, keyCanvas, shadowCanvas } from './art/overlays';
+import { type VoiceMark, arrowCanvas, deskCanvas, bubbleCanvas, emojiCanvas, keyCanvas, shadowCanvas } from './art/overlays';
 import { LIFT_STEPS, SCREEN_EDGE, danceFloorFrames, liftDoors, liftSign, lowWalls, mirrorBall, paintFloor, paintGround, partyScreenFrames, plaque, scanlines, screenHole, spotCanvas } from './art/world';
-import { GROUND, LOW, T, VIEW, WALL, depthAt, iso, pick, shift } from './iso';
+import { GROUND, LOW, T, WALL, depthAt, iso, pick, shift, siteOf } from './iso';
 import { wallScreen } from './wallScreen';
 import type { RoomStore } from '../net/store';
 
-const RIDE_MS = 1900, STRIP = 16;
+const RIDE_MS = 1900, STREET_MS = 800, STRIP = 16;
 export const ZOOMS = [0.5, 0.75, 1, 2, 3, 4, 5];
 /** Alto que ocupa la barra de abajo. */
 const BAR = 100;
-const MIDDLE = { x: VIEW.x + VIEW.w / 2, y: VIEW.y + VIEW.h / 2 };
+const middleOf = (f: FloorId) => { const { view: v } = siteOf(f); return { x: v.x + v.w / 2, y: v.y + v.h / 2 }; }, MIDDLE = middleOf(1);
 /** Lo que está dibujado en tiras, cada una con su profundidad, para que la gente pase por detrás y por delante. */
 const strips = (s: Sprite, originX: number): [x: number, w: number][] => {
   // Todos los cortes caen en las mismas columnas del mundo: así dos cosas pegadas se comparan siempre en el mismo punto.
@@ -24,15 +28,20 @@ const strips = (s: Sprite, originX: number): [x: number, w: number][] => {
 };
 type Strips = { imgs: Phaser.GameObjects.Image[]; key: string };
 
-/** Borde de arriba de la pantalla del salón, en píxeles desde el piso. */
-const SCREEN_TOP = 72;
-
 /** Lo que la interfaz le pide a la escena, y viceversa. La escena no conoce React. */
 export interface SceneBridge {
   store: RoomStore;
   /** Lo que tapan los paneles: a la derecha, a la izquierda y arriba. */
-  view(): { started: boolean; floor: 1 | 2; light: 'cycle' | 'day' | 'night'; inset: number; insetLeft: number; insetTop: number };
-  onFloor(id: 1 | 2): void;
+  view(): { started: boolean; floor: FloorId; light: 'cycle' | 'day' | 'night'; inset: number; insetLeft: number; insetTop: number };
+  voice(id: string): VoiceMark;
+  /** Qué video le toca ver a esta persona: el del cine si está adentro, o el de la música. */
+  channel(): 'lounge' | 'cine' | null;
+  onPlace(floor: FloorId, room: RoomId | null): void;
+  onGoal(score: [number, number]): void;
+  onBoom(): void;
+  /** Le habló a un personaje del lugar. */
+  onTalk(id: string): void;
+  onFloor(id: FloorId): void;
   onTarget(t: Target | null): void;
   onUse(t: Target): void;
   onSit(): void;
@@ -44,9 +53,13 @@ export class OfficeScene extends Phaser.Scene {
   private desks = new Map<string, Strips>();
   private animated: (Strips & { n: number; fps: number })[] = [];
   private shades: { map: Lighting; tex: Phaser.Textures.CanvasTexture }[] = [];
-  private dance!: Phaser.GameObjects.Image;
-  private dim!: Phaser.GameObjects.Graphics;
-  private spots: Phaser.GameObjects.Image[] = [];
+  private parties: { floor: { x: number; y: number; w: number; h: number }; dance: Phaser.GameObjects.Image; dim: Phaser.GameObjects.Graphics; spots: Phaser.GameObjects.Image[]; nextSpark: number }[] = [];
+  /** La ciudad es grande: se dibuja recién cuando alguien la mira. */
+  private city: CityLife | null = null;
+  private cityGlow: Phaser.GameObjects.Image | null = null;
+  private cineDim: Phaser.GameObjects.Graphics | null = null;
+  private pets: { pet: Pet; floor: FloorId }[] = [];
+  private place_ = '';
   private players = new Map<string, PlayerActor>();
   private walk = buildWalkable();
   /** Recorrido pendiente de tu muñeco y qué hacer al llegar. */
@@ -62,17 +75,14 @@ export class OfficeScene extends Phaser.Scene {
   private mark: { x: number; y: number; until: number } | null = null;
   private aim: Target | null = null;
   /** Viaje de tu muñeco en ascensor: cuándo empezó y a dónde va. */
-  private ride: { at: number; to: Tile; moved: boolean } | null = null;
+  private ride: { at: number; to: Portal; moved: boolean } | null = null;
   /** Recién llegado: no vuelve a viajar hasta salir de la cabina. */
   private justRode = false;
   private lifts: { x: number; y: number; open: number; doors: Phaser.GameObjects.Image }[] = [];
-  private screen!: Phaser.GameObjects.Image;
-  /** Hueco por el que se ve el video, y las líneas que lleva encima. */
-  private screenHole!: Phaser.GameObjects.Image;
-  private screenLines!: Phaser.GameObjects.Image;
+  /** hole = hueco por el que se ve el video; lines = las líneas que lleva encima. */
+  private screens: { def: Screen; img: Phaser.GameObjects.Image; hole: Phaser.GameObjects.Image; lines: Phaser.GameObjects.Image }[] = [];
   private sent = { at: 0, moving: false };
   private keyTag!: Phaser.GameObjects.Image;
-  private nextSpark = 0;
   private arrow!: Phaser.GameObjects.Image;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private center = { ...MIDDLE };
@@ -81,7 +91,7 @@ export class OfficeScene extends Phaser.Scene {
   private smooth = false;
   /** Encuadre automático: el piso entero, aunque cambie el tamaño de la ventana. Se corta al mover o acercar. */
   private whole = true;
-  private shown: 1 | 2 = 1;
+  private shown: FloorId = 1;
   private drag: { x: number; y: number; cx: number; cy: number; moved: boolean } | null = null;
   private pinch = 0;
   private wasStarted = false;
@@ -94,7 +104,7 @@ export class OfficeScene extends Phaser.Scene {
     const add = (key: string, c: HTMLCanvasElement) => { if (!tex.exists(key)) tex.addCanvas(key, c); };
     add('ground', paintGround());
     liftDoors().forEach((d, i) => this.register(`lift-${i}`, d));
-    for (const f of FLOORS) {
+    for (const f of FLOORS.filter((f) => f.id !== 3)) {
       this.add.image(GROUND.x + shift(f.id), GROUND.y, 'ground').setOrigin(0).setDepth(-20);
       const o = iso(f.x, 0), b = paintFloor(f), key = `floor-${f.id}`;
       add(key, b.canvas); add(`sign-${f.id}`, liftSign(f));
@@ -106,53 +116,94 @@ export class OfficeScene extends Phaser.Scene {
       this.add.image(sign.x, sign.y, `sign-${f.id}`).setOrigin(0.5, 1).setDepth(8400);
       this.lifts.push({ x, y, open: 0, doors });
     }
-    for (const r of ALL_ROOMS) {
+    for (const r of ALL_ROOMS.filter((r) => floorAt(r.floor.x).id !== 3)) {
       add(`plaque-${r.id}`, plaque(r));
       const top = r.floor.y === 7, at = iso(r.floor.x + r.floor.w * (r.id === 'fiestas' ? 0.2 : 0.5), top ? 7 : 18.5, top ? WALL + 3 : LOW + 2);
       this.add.image(Math.round(at.x), Math.round(at.y), `plaque-${r.id}`).setOrigin(0.5, 1).setDepth(8400);
     }
 
-    // Pantalla del salón
-    const ps = PARTY_SCREEN, at = iso(ps.x, 7, SCREEN_TOP);
-    add('scanlines', scanlines()); add('hole', screenHole()); partyScreenFrames().forEach((c, i) => add(`screen-${i}`, c));
-    this.screen = this.add.image(at.x - SCREEN_EDGE, at.y - SCREEN_EDGE - Math.floor(SCREEN_EDGE / 2), 'screen-0').setOrigin(0).setDepth(-6);
-    this.screenHole = this.add.image(at.x, at.y, 'hole').setOrigin(0).setDepth(-5.5).setBlendMode(Phaser.BlendModes.ERASE).setVisible(false);
-    this.screenLines = this.add.image(at.x, at.y, 'scanlines').setOrigin(0).setDepth(-5.4).setVisible(false);
-    // Pista de baile
-    danceFloorFrames().forEach((c, i) => add(`dance-${i}`, c)); add('spot', spotCanvas()); add('ball', mirrorBall());
-    const df = DANCE_FLOOR, dat = iso(df.x, df.y), ball = iso(df.x + df.w / 2, df.y + df.h / 2, 78);
-    this.dance = this.add.image(dat.x - df.h * T, dat.y, 'dance-0').setOrigin(0).setDepth(-4);
-    const pf = ALL_ROOMS.find((r) => r.id === 'fiestas')!.floor;
-    this.dim = this.add.graphics().setDepth(-5).setVisible(false);
-    this.dim.fillStyle(0x1c0f3c, 0.4).fillPoints(this.outline(pf), true);
-    this.add.image(ball.x, ball.y, 'ball').setOrigin(0.5, 0).setDepth(8200);
-    [0xf5bf45, 0xe8685a, 0x55a0cf, 0xa7d46a, 0xd98aff, 0xffffff].forEach((c) => this.spots.push(this.add.image(0, 0, 'spot').setTint(c).setBlendMode(Phaser.BlendModes.ADD).setDepth(8100).setAlpha(0.6).setVisible(false)));
-
-    for (const p of PROPS) {
-      const key = `p-${p.kind}`, frames = pieceFrames(p.kind);
-      frames.forEach((c, i) => this.register(`${key}-${i}`, c));
-      const strips = this.place(`${key}-0`, frames[0], p.x, p.y);
-      if (frames.length > 1) this.animated.push({ ...strips, key, n: frames.length, fps: p.kind === 'rack' ? 3 + (p.x % 3) : 3 });
-    }
+    add('spot', spotCanvas()); add('ball', mirrorBall());
+    this.addScreen(SCREENS[0]); this.addParty('fiestas', DANCE_FLOOR);
+    this.furnish(PROPS.filter((p) => floorAt(p.x).id !== 3));
     for (const d of DESKS) {
       const frames = deskFrames(d.screen, d.facing);
       frames.forEach((c, i) => this.register(`d-${d.id}-${i}`, c));
       this.desks.set(d.id, { ...this.place(`d-${d.id}-0`, frames[0], d.x, d.y), key: `d-${d.id}` });
     }
-    for (const s of SEATS) this.chair(s.tile, s.facing, s.desk === 'ceo');
+    for (const s of SEATS) if (!s.on && floorAt(s.tile.x).id !== 3) this.chair(s.tile, s.facing, s.desk === 'ceo');
     add('key', keyCanvas()); add('shadow', shadowCanvas()); add('arrow', arrowCanvas());
+    for (const r of REACTIONS) add(`label-r-${r.id}`, emojiCanvas(r.icon));
+    add('label-r-five', emojiCanvas('✋')); add('label-honk', bubbleCanvas('¡Piii!'));
 
-    for (const f of FLOORS) {
-      const map = new Lighting(f), key = `light-${f.id}`;
-      this.shades.push({ map, tex: tex.createCanvas(key, map.canvas.width, map.canvas.height)! });
-      this.add.image(GROUND.x + shift(f.id), GROUND.y, key).setOrigin(0).setScale(CELL).setDepth(8000).setBlendMode(Phaser.BlendModes.MULTIPLY);
-    }
+    for (const f of FLOORS) if (f.id !== 3) this.shadeFloor(f);
     this.keyTag = this.add.image(0, 0, 'key').setOrigin(0.5, 1).setDepth(9995).setVisible(false);
     this.arrow = this.add.image(0, 0, 'arrow').setDepth(9990).setVisible(false);
 
+    this.pets.push({ floor: 1, pet: new Pet(this, 'michi', 'Michi', this.walk, [[20, 16], [10, 16], [30, 16], [38, 17], [40, 15]].map(([x, y]) => ({ x, y })), true) });
     this.cameras.main.setRoundPixels(true);
     this.overview();
     this.controls();
+  }
+
+  private shadeFloor(f: (typeof FLOORS)[number]) {
+    const map = new Lighting(f), key = `light-${f.id}`, { ground } = siteOf(f.id);
+    this.shades.push({ map, tex: this.textures.createCanvas(key, map.canvas.width, map.canvas.height)! });
+    this.add.image(ground.x + shift(f.id), ground.y, key).setOrigin(0).setScale(CELL).setDepth(8000).setBlendMode(Phaser.BlendModes.MULTIPLY);
+    return map;
+  }
+  /** Pone los muebles. */
+  private furnish(props: Prop[]) {
+    const soft = new Set(SEATS.filter((s) => s.on).map((s) => `${s.tile.x},${s.tile.y}`));
+    for (const p of props) {
+      const key = `p-${p.kind}`, frames = pieceFrames(p.kind);
+      frames.forEach((c, i) => this.register(`${key}-${i}`, c));
+      const strips = this.place(`${key}-0`, frames[0], p.x, p.y);
+      // Donde uno se sienta, el mueble va detrás de la persona; el respaldo de los que miran al fondo, adelante.
+      if (soft.has(`${p.x},${p.y + p.h - 1}`)) for (const i of strips.imgs) i.setDepth(i.depth - 10);
+      if (p.kind.endsWith('Up')) this.place(this.register(`${key}Back-0`, pieceFrames(`${p.kind}Back`)[0]), this.sprites.get(`${key}Back-0`)!, p.x, p.y);
+      if (frames.length > 1) this.animated.push({ ...strips, key, n: frames.length, fps: p.kind === 'rack' ? 3 + (p.x % 3) : 3 });
+    }
+  }
+  /** Pantalla sobre una pared del fondo. */
+  private addScreen(def: Screen) {
+    const at = iso(def.x, def.y, def.top), key = (k: string | number) => `screen-${def.id}-${k}`;
+    partyScreenFrames(def).forEach((c, i) => this.textures.addCanvas(key(i), c)); this.textures.addCanvas(key('hole'), screenHole(def)); this.textures.addCanvas(key('lines'), scanlines(def));
+    this.screens.push({ def,
+      img: this.add.image(at.x - SCREEN_EDGE, at.y - SCREEN_EDGE - Math.floor(SCREEN_EDGE / 2), key(0)).setOrigin(0).setDepth(-6),
+      hole: this.add.image(at.x, at.y, key('hole')).setOrigin(0).setDepth(-5.5).setBlendMode(Phaser.BlendModes.ERASE).setVisible(false),
+      lines: this.add.image(at.x, at.y, key('lines')).setOrigin(0).setDepth(-5.4).setVisible(false) });
+  }
+  /** Pista con luces y bola de espejos. */
+  private addParty(room: RoomId, df: { x: number; y: number; w: number; h: number }) {
+    danceFloorFrames().forEach((c, i) => { if (!this.textures.exists(`dance-${i}`)) this.textures.addCanvas(`dance-${i}`, c); });
+    const dat = iso(df.x, df.y), ball = iso(df.x + df.w / 2, df.y + df.h / 2, 78);
+    this.add.image(ball.x, ball.y, 'ball').setOrigin(0.5, 0).setDepth(8200);
+    this.parties.push({ floor: df, nextSpark: 0, dance: this.add.image(dat.x - df.h * T, dat.y, 'dance-0').setOrigin(0).setDepth(-4), dim: this.dark(room, 0.4),
+      spots: [0xf5bf45, 0xe8685a, 0x55a0cf, 0xa7d46a, 0xd98aff, 0xffffff].map((c) => this.add.image(0, 0, 'spot').setTint(c).setBlendMode(Phaser.BlendModes.ADD).setDepth(8100).setAlpha(0.6).setVisible(false)) });
+  }
+  private dark(room: RoomId, alpha: number, depth = -5) { return this.add.graphics().setDepth(depth).setVisible(false).fillStyle(0x1c0f3c, alpha).fillPoints(this.outline(ALL_ROOMS.find((r) => r.id === room)!.floor), true); }
+
+  private buildCity() {
+    const f = FLOORS[2], { ground } = siteOf(3), art = paintCity();
+    this.textures.addCanvas('city', art.ground); this.textures.addCanvas('city-glow', art.glow); this.textures.addCanvas('city-front', art.front);
+    this.add.image(FRONT.x + shift(3), FRONT.y, 'city-front').setOrigin(0).setDepth(7900);
+    this.add.image(ground.x + shift(3), ground.y, 'city').setOrigin(0).setDepth(-20);
+    this.cityGlow = this.add.image(ground.x + shift(3), ground.y, 'city-glow').setOrigin(0).setDepth(8001).setAlpha(0);
+    cityWalls().forEach((w, i) => this.place(this.register(`wall-3-${i}`, w.sprite, Math.round(iso(w.x, w.y).x)), w.sprite, w.x, w.y));
+    const colors: Record<string, string> = { resto: C.coral, libros: C.lime, cine: C.gold, disco: C.pink };
+    for (const r of CITY_ROOMS) {
+      this.textures.addCanvas(`neon-${r.id}`, neonSign(r.name, colors[r.id]));
+      // Apoyado sobre la pared, o arriba de la pantalla si hay una.
+      const w = this.textures.get(`neon-${r.id}`).getSourceImage().width, over = SCREENS.find((q) => q.id === r.id), at = iso((over ? over.x + over.w / 2 : r.floor.x + r.floor.w / 2) - w / 32, 3, (over?.top ?? WALL) + 34);
+      this.add.image(Math.round(at.x), Math.round(at.y), `neon-${r.id}`).setOrigin(0).setDepth(8400);
+    }
+    this.addScreen(SCREENS[1]); this.addScreen(SCREENS[2]); this.addParty('disco', CITY_DANCE); this.cineDim = this.dark('cine', 0.45, 7990);
+    this.furnish(PROPS.filter((p) => floorAt(p.x).id === 3));
+    for (const s of SEATS) if (!s.on && floorAt(s.tile.x).id === 3) this.chair(s.tile, s.facing, false, s.chair === 'wood');
+    this.shadeFloor(f);
+    this.city = new CityLife(this, this.bridge.store, (score) => this.bridge.onGoal(score), () => this.bridge.onBoom());
+    this.pets.push({ floor: 3, pet: new Pet(this, 'pancho', 'Pancho', this.walk, [[33, 28], [25, 32], [44, 32], [36, 38], [12, 39], [30, 14], [52, 27], [10, 24], [59, 40]].map(([x, y]) => ({ x: CITY + x, y })), false) });
+    this.smooth = false; // Las texturas nuevas también toman el suavizado actual.
   }
 
   private sprites = new Map<string, Sprite>();
@@ -174,12 +225,12 @@ export class OfficeScene extends Phaser.Scene {
     }
     return { imgs, key };
   }
-  private chair(t: Tile, facing: 'up' | 'down', ceo = false) {
+  private chair(t: Tile, facing: 'up' | 'down', ceo = false, wood = false) {
     const o = iso(t.x, t.y), mid = depthAt(t.x + 0.5, t.y + 0.5);
     const put = (kind: string, dz: number) => { const s = pieceFrames(kind)[0], k = this.register(`p-${kind}-0`, s); this.add.image(o.x - s.ox, o.y - s.oy, k, '__BASE').setOrigin(0).setDepth(mid + dz); };
-    if (facing === 'down') put(ceo ? 'backCeo' : 'backNorth', -3);
-    put('seat', -2);
-    if (facing === 'up') put('backSouth', 2);
+    if (facing === 'down') put(ceo ? 'backCeo' : wood ? 'woodNorth' : 'backNorth', -3);
+    put(wood ? 'seatWood' : 'seat', -2);
+    if (facing === 'up') put(wood ? 'woodSouth' : 'backSouth', 2);
   }
   /** Esquinas de un rectángulo del piso, en píxeles del mundo. */
   private outline(f: { x: number; y: number; w: number; h: number }) {
@@ -188,17 +239,20 @@ export class OfficeScene extends Phaser.Scene {
 
   /** Ajusta el zoom para que entre el piso entero. */
   overview() {
-    const v = this.bridge.view(), fit = Math.min((this.scale.width - v.inset) / VIEW.w, (this.scale.height - BAR) / VIEW.h);
+    const v = this.bridge.view(), { view } = siteOf(this.shown), mid = middleOf(this.shown), fit = Math.min((this.scale.width - v.inset) / view.w, (this.scale.height - BAR) / view.h);
     // Cerca de un número entero se redondea, que es donde los píxeles quedan nítidos.
     const n = Math.max(1, Math.floor(fit + 0.05));
-    this.zoom = fit >= n - 0.05 && fit < n + 0.12 ? n : Math.max(0.28, fit);
+    this.zoom = fit >= n - 0.05 && fit < n + 0.12 ? n : Math.max(0.16, fit);
     this.browsing = this.whole = true;
-    this.target = { x: MIDDLE.x + shift(this.shown) + v.inset / 2 / this.zoom, y: MIDDLE.y + BAR / 2 / this.zoom };
+    this.target = { x: mid.x + shift(this.shown) + v.inset / 2 / this.zoom, y: mid.y + BAR / 2 / this.zoom };
   }
+  /** Manda a tu muñeco al mapa que estás mirando. */
+  travel() { const me = this.avatar; if (!me || this.ride) return; this.go({ 1: { x: ENTRANCE.x - 4, y: 16 }, 2: { x: LIFT.x + 203, y: 16 }, 3: { x: CITY + 10, y: 14 } }[this.shown], null); this.browsing = false; }
   /** Pasa a mirar el otro piso, en el mismo lugar y con el mismo zoom. */
-  showFloor(id: 1 | 2) { this.browsing = true; this.enter(id); }
-  private enter(id: 1 | 2) {
+  showFloor(id: FloorId) { this.browsing = true; this.enter(id); }
+  private enter(id: FloorId) {
     if (id === this.shown) return;
+    if (id === 3 && !this.city) this.buildCity();
     const dx = shift(id) - shift(this.shown);
     this.shown = id;
     this.center = { x: this.center.x + dx, y: this.center.y }; this.target = { x: this.target.x + dx, y: this.target.y };
@@ -268,14 +322,19 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   /* ───────── Salón de fiestas ───────── */
-  private party(now: number, music: boolean, confetti: boolean) {
-    this.dance.setTexture(`dance-${music ? 1 + (Math.floor(now / 480) % 4) : 0}`);
-    this.dim.setVisible(music);
-    this.screen.setTexture(`screen-${music ? 1 + (Math.floor(now / 160) % 4) : 0}`);
-    const f = DANCE_FLOOR;
-    this.spots.forEach((s, i) => { const p = iso(f.x + f.w / 2 + Math.cos(now / (900 + i * 130) + i * 1.7) * (f.w / 2), f.y + f.h / 2 + Math.sin(now / (700 + i * 90) + i) * (f.h / 2)); s.setVisible(music).setPosition(Math.round(p.x), Math.round(p.y)); });
-    if (confetti && now > this.nextSpark) {
-      this.nextSpark = now + 260;
+  private party(now: number, music: boolean) {
+    const cinema = !!this.bridge.store.state?.cinema;
+    for (const { def, img } of this.screens) { const on = def.id === 'cine' ? cinema : music; img.setTexture(`screen-${def.id}-${on ? 1 + (Math.floor(now / (def.id === 'cine' ? 700 : 160)) % 4) : 0}`); }
+    this.cineDim?.setVisible(cinema);
+    for (const p of this.parties) this.dancing(p, now, music, music && this.bridge.store.players.some((q) => q.emote === 'dance' && Math.abs(q.x - p.floor.x) < 30));
+  }
+  private dancing(party: OfficeScene['parties'][number], now: number, music: boolean, confetti: boolean) {
+    party.dance.setTexture(`dance-${music ? 1 + (Math.floor(now / 480) % 4) : 0}`);
+    party.dim.setVisible(music);
+    const f = party.floor;
+    party.spots.forEach((s, i) => { const p = iso(f.x + f.w / 2 + Math.cos(now / (900 + i * 130) + i * 1.7) * (f.w / 2), f.y + f.h / 2 + Math.sin(now / (700 + i * 90) + i) * (f.h / 2)); s.setVisible(music).setPosition(Math.round(p.x), Math.round(p.y)); });
+    if (confetti && now > party.nextSpark) {
+      party.nextSpark = now + 260;
       const { x, y } = iso(f.x + Math.random() * f.w, f.y + Math.random() * f.h, 70);
       const r = this.add.rectangle(x, y, 2, 2, Phaser.Utils.Array.GetRandom([0xf5bf45, 0xe8685a, 0x55a0cf, 0xa7d46a, 0xee8fb0])).setDepth(8300);
       this.tweens.add({ targets: r, y: y + 70, x: x + Phaser.Math.Between(-14, 14), duration: 1700, onComplete: () => r.destroy() });
@@ -284,13 +343,17 @@ export class OfficeScene extends Phaser.Scene {
 
   /** Lleva el video hasta la pantalla del salón. Va después de mover la cámara, para que no se despegue. */
   private placeScreen(v: ReturnType<SceneBridge['view']>) {
-    const cam = this.cameras.main, z = cam.zoom, ps = PARTY_SCREEN, p = iso(ps.x, 7, SCREEN_TOP), vw = this.scale.width, vh = this.scale.height;
+    const cam = this.cameras.main, z = cam.zoom, vw = this.scale.width, vh = this.scale.height, channel = this.bridge.channel();
+    const pick = this.screens.find(({ def }) => floorAt(def.x).id === this.shown && (def.id === 'cine') === (channel === 'cine'));
+    for (const q of this.screens) if (q !== pick) { q.hole.setVisible(false); q.lines.setVisible(false); }
+    if (!pick || !channel) { wallScreen.place(null); pick?.hole.setVisible(false); pick?.lines.setVisible(false); return; }
+    const ps = pick.def, p = iso(ps.x, ps.y, ps.top);
     // Mismo redondeo que hace Phaser al dibujar con roundPixels.
     const at = (v: number, scroll: number, size: number) => (v - Math.floor(scroll) - size / 2) * z + Math.floor(size / 2 + 0.5);
     const x = at(p.x, cam.scrollX, cam.width), y = at(p.y, cam.scrollY, cam.height), w = ps.w * T * z, h = ps.h * T * z;
     const inside = (a: number, n: number, max: number) => Math.max(0, Math.min(a + n, max) - Math.max(a, 0)) / n;
     const on = wallScreen.place(v.started ? { x, y, w, h, seen: inside(x, w, vw - v.inset) * inside(y, h + w / 2, vh) } : null);
-    this.screenHole.setVisible(on); this.screenLines.setVisible(on);
+    pick.hole.setVisible(on); pick.lines.setVisible(on);
   }
 
   /** Las puertas abren para quien se acerca, sale o recién sube; cerradas durante el viaje. */
@@ -298,12 +361,12 @@ export class OfficeScene extends Phaser.Scene {
     for (const d of this.lifts) {
       const near = (x: number, y: number) => x > d.x - 3 && x < d.x + 1.6 && Math.abs(y - d.y) < 1.6;
       const boarding = (f: number | null) => f === null || f < 0.12 || f > 0.8;
-      const open = [...this.players].some(([id, a]) => near(a.x, a.y) && boarding(id === this.meId ? this.rideProgress : null));
+      const open = [...this.players].some(([id, a]) => near(a.x, a.y) && boarding(id === this.meId && !this.ride?.to.street ? this.rideProgress : null));
       d.open = Phaser.Math.Clamp(d.open + (open ? dt : -dt) * 5, 0, 1);
       d.doors.setTexture(`lift-${Math.round(d.open * LIFT_STEPS)}`, '__BASE');
     }
   }
-  private get rideProgress() { return this.ride ? Math.min(1, (performance.now() - this.ride.at) / RIDE_MS) : null; }
+  private get rideProgress() { return this.ride ? Math.min(1, (performance.now() - this.ride.at) / (this.ride.to.street ? STREET_MS : RIDE_MS)) : null; }
 
   /* ───────── Muñecos ───────── */
   private free(x: number, y: number) { return [[-0.3, 0], [0.3, 0], [-0.3, -0.25], [0.3, -0.25]].every(([a, b]) => this.walk[Math.floor(y + b)]?.[Math.floor(x + a)]); }
@@ -316,13 +379,15 @@ export class OfficeScene extends Phaser.Scene {
     // Un clic en la parte alta de un mueble cae, en el plano, detrás de él: también vale el punto de más abajo.
     const spots = this.open(at.x, at.y) ? [at] : [at, below], hit = (f: (p: { x: number; y: number }) => boolean) => spots.some((p) => p && f(p));
     const index = THINGS.findIndex((t) => [at, below].some((p) => p && Math.abs(p.x - t.x - 0.5) < 0.9 && Math.abs(p.y - t.y - 0.5) < 0.9));
+    const npc = [...(this.city?.npcs.values() ?? [])].find(({ npc: n }) => [at, below].some((p) => p && Math.abs(p.x - n.x - 0.5) < 0.9 && Math.abs(p.y - n.y - 0.5) < 0.9));
+    if (npc) { const to = this.beside(npc.npc); if (to) this.go(to, { type: 'npc', id: npc.npc.id, label: `Hablar con ${npc.npc.name}` }); return; }
     if (index >= 0) { const t = THINGS[index], to = this.beside(t); if (to) this.go(to, { type: 'thing', index, label: t.label }); return; }
     const desk = DESKS.find((d) => hit((p) => p.x >= d.x && p.x < d.x + 3 && p.y >= d.y && p.y < d.y + 1));
     const seat = SEATS.findIndex((s) => (desk ? s.desk === desk.id : hit((p) => Math.floor(p.x) === s.tile.x && Math.floor(p.y) === s.tile.y)));
     if (seat >= 0) { if (seat !== this.seat) this.go(SEATS[seat].tile, this.seatTarget(seat)); return; }
     if (this.open(at.x, at.y)) this.go({ x: Math.floor(at.x), y: Math.floor(at.y) }, null);
   }
-  private approach(a: PlayerActor) { const to = this.beside({ x: a.x, y: a.y }); if (to && this.avatar) this.go(to, { type: 'player', id: a.data.id, label: `Saludar a ${a.data.name}` }); }
+  private approach(a: PlayerActor) { const to = this.beside({ x: a.x, y: a.y }); if (to && this.avatar) this.go(to, { type: 'player', id: a.data.id, label: `Chocar los cinco con ${a.data.name}` }); }
   private beside(t: Tile): Tile | null {
     const x = Math.floor(t.x), y = Math.floor(t.y);
     return [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2]].map(([a, b]) => ({ x: x + a, y: y + b })).find((q) => this.open(q.x, q.y)) ?? null;
@@ -345,6 +410,8 @@ export class OfficeScene extends Phaser.Scene {
   /** Se levanta hacia el lado libre que mejor coincide con la dirección pedida. */
   private stand(dx = 0, dy = 0) {
     const me = this.avatar!, x = Math.floor(me.x), y = Math.floor(me.y);
+    // Ya está en un tile libre, pero rozando el mueble: alcanza con ir al centro.
+    if (this.open(x, y)) { this.leaveSeat(); this.route = [{ x, y }]; this.arrival = null; return; }
     const side = [[0, 1], [1, 0], [-1, 0], [0, -1]].filter(([a, b]) => this.open(x + a, y + b)).sort((p, q) => q[0] * dx + q[1] * dy - (p[0] * dx + p[1] * dy))[0];
     if (!side) return;
     this.leaveSeat(); this.route = [{ x: x + side[0], y: y + side[1] }]; this.arrival = null;
@@ -354,6 +421,9 @@ export class OfficeScene extends Phaser.Scene {
     if (!t || !this.avatar || this.ride) return;
     if (t.type === 'stand') this.stand();
     else if (t.type === 'seat') { this.route = []; this.seat = t.index; this.seatAt = performance.now(); this.avatar.sit(t.index); this.sent.moving = false; this.bridge.store.act({ type: 'player.sit', seat: t.index }); this.bridge.onSit(); }
+    else if (t.type === 'npc') { this.city?.talk(t.id); this.bridge.onSit(); this.bridge.onTalk(t.id); }
+    else if (t.type === 'pet') { this.pets.find(({ pet }) => pet.id === t.id)?.pet.pet(); this.bridge.onSit(); }
+    else if (t.type === 'ball') this.bridge.store.act({ type: 'player.kick' });
     else this.bridge.onUse(t);
   }
 
@@ -367,9 +437,20 @@ export class OfficeScene extends Phaser.Scene {
       this.seat = me.data.seat;
       if (this.seat === null) { me.x = me.data.x; me.y = me.data.y; me.seated = false; }
     }
-    for (const a of this.players.values()) { if (a === me) this.control(a, dt, v); else a.glide(dt); a.render(dt); }
+    for (const a of this.players.values()) { if (a === me) this.control(a, dt, v); else a.glide(dt); a.render(dt, this.bridge.voice(a.data.id)); this.react(a); }
     if (!me) this.setTarget(null);
   }
+
+  /** Mientras dura una reacción, suelta dibujitos que suben. */
+  private react(a: PlayerActor) {
+    const { emote, id } = a.data, key = `label-r-${emote}`, now = performance.now();
+    if (!emote || !this.textures.exists(key)) { this.puffs.delete(id); return; }
+    if (now < (this.puffs.get(id) ?? 0)) return;
+    this.puffs.set(id, emote === 'five' ? Infinity : now + 420);
+    const px = 1 / this.cameras.main.zoom, i = this.add.image(a.sx + (emote === 'five' ? 0 : Phaser.Math.Between(-7, 7)), a.topY, key).setDepth(9700).setScale(px);
+    this.tweens.add({ targets: i, y: a.topY - 46 * px, alpha: { from: 1, to: 0 }, ease: 'Quad.easeOut', duration: 1100, onComplete: () => i.destroy() });
+  }
+  private puffs = new Map<string, number>();
 
   private control(me: PlayerActor, dt: number, v: ReturnType<SceneBridge['view']>) {
     if (this.ride) { this.rideLift(me, v); return; }
@@ -380,8 +461,8 @@ export class OfficeScene extends Phaser.Scene {
       const h = +(k.D.isDown || k.RIGHT.isDown) - +(k.A.isDown || k.LEFT.isDown), v2 = +(k.S.isDown || k.DOWN.isDown) - +(k.W.isDown || k.UP.isDown);
       dx = h + v2; dy = v2 - h;
     }
-    // Todavía está saliendo de una silla: primero termina ese paso.
-    if ((dx || dy) && !this.open(me.x, me.y)) { if (!this.route.length) this.stand(dx, dy); dx = dy = 0; }
+    // Mientras el cuerpo toca un mueble las teclas no pueden moverlo: primero termina de salir.
+    if ((dx || dy) && !this.free(me.x, me.y)) { if (!this.route.length) this.stand(dx, dy); dx = dy = 0; }
     if (this.seat !== null) { me.sit(this.seat); this.findTarget(me); return; }
     const step = 5.2 * dt;
     if (dx || dy) { this.route = []; this.arrival = null; }
@@ -405,7 +486,11 @@ export class OfficeScene extends Phaser.Scene {
     const portal = portalFrom(Math.floor(me.x), Math.floor(me.y));
     if (!portal) this.justRode = false;
     const board = !!portal && !this.justRode;
-    if (board) { this.ride = { at: performance.now(), to: portal, moved: false }; me.x = LIFT.x + floorAt(me.x).x + 0.5; me.y = LIFT.y + 1.3; me.facing = 'right'; me.moving = false; }
+    if (board) {
+      this.ride = { at: performance.now(), to: portal, moved: false }; me.moving = false;
+      if (portal.street) this.cameras.main.fadeOut(STREET_MS * 0.45, 26, 20, 35); else { me.x = LIFT.x + floorAt(me.x).x + 0.5; me.y = LIFT.y + 1.3; me.facing = 'right'; }
+    }
+    if (!me.moving && me.data.emote === 'five') me.facing = me.data.facing;
     const now = performance.now();
     if (board || me.moving !== this.sent.moving || (me.moving && now - this.sent.at > 90)) {
       this.sent = { at: now, moving: me.moving };
@@ -418,26 +503,28 @@ export class OfficeScene extends Phaser.Scene {
   }
   private rideLift(me: PlayerActor, v: ReturnType<SceneBridge['view']>) {
     const r = this.ride!, f = this.rideProgress!;
-    me.moving = false; me.facing = 'right'; this.setTarget(null);
+    const { street } = r.to, floor = floorAt(r.to.x);
+    me.moving = false; if (!street) me.facing = 'right'; this.setTarget(null);
     if (f >= 0.5 && !r.moved) {
       r.moved = true;
-      const floor = floorAt(r.to.x);
-      me.x = floor.x + LIFT.x + 0.5; me.y = LIFT.y + 1.3;
-      this.bridge.store.act({ type: 'player.move', x: me.x, y: me.y, facing: 'right', moving: false });
+      if (street) { me.x = r.to.x + 0.5; me.y = r.to.y + 0.8; me.facing = floor.id === 3 ? 'right' : 'left'; } else { me.x = floor.x + LIFT.x + 0.5; me.y = LIFT.y + 1.3; }
+      this.bridge.store.act({ type: 'player.move', x: me.x, y: me.y, facing: me.facing, moving: false });
       this.browsing = false;
       if (floor.id !== v.floor) this.bridge.onFloor(floor.id);
+      if (street) { this.enter(floor.id); const at = iso(me.x, me.y - 0.3); this.center = { ...at }; this.cameras.main.fadeIn(STREET_MS * 0.45, 26, 20, 35); }
       this.bridge.onLift();
     }
     if (f >= 1) {
       this.ride = null; this.justRode = true;
-      while (this.route.length && this.route[0].x - floorAt(this.route[0].x).x <= LIFT.x) this.route.shift();
+      if (street) { const i = this.route.findIndex((t) => t.x === r.to.x && t.y === r.to.y); if (i >= 0) this.route.splice(0, i + 1); if (!this.route.length && this.arrival) { const t = this.arrival; this.arrival = null; this.use(t); } }
+      else while (this.route.length && this.route[0].x - floorAt(this.route[0].x).x <= LIFT.x) this.route.shift();
     }
   }
   /** Estás mirando otra parte del mapa, lejos de tu muñeco. */
   private browsing = false;
   emote(emote: Emote) {
     const me = this.avatar; if (!me || (emote === 'dance' && this.seat !== null)) return;
-    this.route = [];
+    if (this.free(me.x, me.y)) this.route = [];
     this.bridge.store.act({ type: 'player.emote', emote: emote === 'dance' && me.data.emote === 'dance' ? null : emote });
   }
 
@@ -446,14 +533,21 @@ export class OfficeScene extends Phaser.Scene {
     if (this.seat !== null) {
       const { desk } = SEATS[this.seat], free = desk && !store.state?.desks.some((d) => d.desk === desk);
       this.keyTag.setVisible(false);
-      return this.setTarget(free ? { type: 'desk', desk, label: 'Elegir este puesto' } : { type: 'stand', label: 'Levantarte' });
+      return this.setTarget({ type: 'stand', label: 'Levantarte', ...(free && { desk }) });
     }
     let best: Target | null = null, near = 1.9, at = { x: 0, y: 0 };
     const taken = new Set(store.players.map((p) => p.seat));
     for (const [id, a] of this.players) {
       const d = Math.hypot(a.x - me.x, a.y - me.y);
-      if (id !== this.meId && d < near) { near = d; best = { type: 'player', id, label: `Saludar a ${a.data.name}` }; at = { x: a.sx, y: a.topY }; }
+      if (id !== this.meId && d < near) { near = d; best = { type: 'player', id, label: `Chocar los cinco con ${a.data.name}` }; at = { x: a.sx, y: a.topY }; }
     }
+    for (const { npc, actor } of this.city?.npcs.values() ?? []) {
+      const d = Math.hypot(actor.x - me.x, actor.y - me.y);
+      if (d < near) { near = d; best = { type: 'npc', id: npc.id, label: `Hablar con ${npc.name}` }; at = { x: actor.sx, y: actor.topY }; }
+    }
+    for (const { pet } of this.pets) { const d = Math.hypot(pet.x - me.x, pet.y - me.y) - 0.3; if (d < Math.min(near, 1.4)) { near = d; best = { type: 'pet', id: pet.id, label: `Acariciar a ${pet.name}` }; at = { x: pet.sx, y: pet.topY }; } }
+    const ball = this.city?.ballAt;
+    if (ball && Math.hypot(ball.x - me.x, ball.y - me.y) < Math.min(near, 1.6)) { near = 0.3; best = { type: 'ball', label: 'Patear fuerte' }; const p = iso(ball.x, ball.y, 14); at = p; }
     THINGS.forEach((t, index) => {
       const d = Math.hypot(t.x + 0.5 - me.x, t.y + 0.8 - me.y) + 0.2;
       if (d < near) { near = d; best = { type: 'thing', index, label: t.label }; at = iso(t.x + 0.5, t.y + 0.5, 34); }
@@ -499,8 +593,13 @@ export class OfficeScene extends Phaser.Scene {
       this.cameras.main.setBackgroundColor(Phaser.Display.Color.GetColor(grass[0], grass[1], grass[2]));
     }
     const music = !!s && (s.lounge.track !== null || s.lounge.video !== null);
-    this.party(now, music, music && store.players.some((p) => p.emote === 'dance'));
+    this.party(now, music);
     this.updatePlayers(dt, v);
+    for (const { pet, floor } of this.pets) if (floor === this.shown) pet.update(dt);
+    this.city?.update(dt, this.shown === 3, music, store.players.filter((p) => p.x > CITY - 50));
+    const me = this.avatar;
+    if (me) { const f = floorAt(me.x).id, r = roomAt(me.x, me.y)?.id ?? null, key = `${f}-${r}`; if (key !== this.place_) { this.place_ = key; this.bridge.onPlace(f, r); } } else this.place_ = '';
+    if (this.cityGlow) this.cityGlow.setAlpha(this.shades[2].map.night);
 
     const m = this.mark;
     if (m && performance.now() > m.until) this.mark = null;
@@ -519,7 +618,7 @@ export class OfficeScene extends Phaser.Scene {
     if (!v.started) {
       // Pantalla de título: paseo lento alrededor del edificio.
       this.overview();
-      this.target = { x: MIDDLE.x + shift(this.shown) + Math.cos(now / 9000) * 60, y: MIDDLE.y + Math.sin(now / 7000) * 30 };
+      this.target = { x: middleOf(this.shown).x + shift(this.shown) + Math.cos(now / 9000) * 60, y: middleOf(this.shown).y + Math.sin(now / 7000) * 30 };
       this.center = { ...this.target };
     } else if (!this.wasStarted || this.whole) this.overview();
     this.wasStarted = v.started;
@@ -528,7 +627,7 @@ export class OfficeScene extends Phaser.Scene {
     this.hadAvatar = !!me;
     if (me && v.started && !this.browsing) { const p = iso(me.x, me.y - 0.3); this.target = { x: p.x + (v.inset - v.insetLeft) / 2 / this.zoom, y: p.y - 12 - v.insetTop / 2 / this.zoom }; }
     // Se puede mover libremente, pero sin perder de vista el edificio.
-    const side = v.inset / 2 / this.zoom, left = VIEW.x + shift(this.shown);
+    const { view: VIEW } = siteOf(this.shown), side = v.inset / 2 / this.zoom, left = VIEW.x + shift(this.shown);
     this.target.x = Phaser.Math.Clamp(this.target.x, left, left + VIEW.w + side); this.target.y = Phaser.Math.Clamp(this.target.y, VIEW.y - v.insetTop / 2 / this.zoom, VIEW.y + VIEW.h);
     const e = 1 - Math.exp(-dt * 9);
     this.center = { x: this.center.x + (this.target.x - this.center.x) * e, y: this.center.y + (this.target.y - this.center.y) * e };

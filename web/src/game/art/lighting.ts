@@ -1,16 +1,16 @@
-import { ALL_ROOMS, CORRIDOR, DESKS, ENTRANCE, type Floor, MAP_H, MAP_W, PROPS, floorAt } from '@la-ofi/core';
-import { EDGE, GROUND, T, WALL, RISE, iso, pick, shift } from '../iso';
+import { ALL_ROOMS, CITY_H, CITY_ROOMS, CITY_W, CORRIDOR, DESKS, ENTRANCE, type Floor, MAP_H, MAP_W, PROPS, floorAt, roomAt } from '@la-ofi/core';
+import { EDGE, type Rect, T, WALL, RISE, iso, pick, shift, siteOf } from '../iso';
 
 /** Luz por celdas de 4 px con tramado, para que también se vea pixelada. */
 export const CELL = 4;
-const C = T / CELL, W = MAP_W * C, H = MAP_H * C, GW = GROUND.w / CELL, GH = GROUND.h / CELL;
+const C = T / CELL, sizeOf = (f: Floor) => (f.id === 3 ? [CITY_W * C, CITY_H * C] : [MAP_W * C, MAP_H * C]);
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16 - 0.5);
 type RGB = [number, number, number];
 const WARM: RGB = [1, 0.78, 0.48], COOL: RGB = [0.45, 0.72, 1], GREEN: RGB = [0.5, 1, 0.6], VIOLET: RGB = [0.8, 0.6, 1];
 
 /** Lámparas de un piso, calculadas sobre el plano. */
 function lampsOf(floor: Floor): Float32Array {
-  const lamps = new Float32Array(W * H * 3);
+  const [W, H] = sizeOf(floor), lamps = new Float32Array(W * H * 3);
   const light = (tx: number, ty: number, r: number, color: RGB, power: number, area: number[]) => {
     const cx = tx * C, cy = ty * C, rr = r * C;
     for (let y = Math.max(area[1] * C, Math.floor(cy - rr)); y < Math.min((area[1] + area[3]) * C, cy + rr); y++)
@@ -41,6 +41,18 @@ function lampsOf(floor: Floor): Float32Array {
       }
     }
   }
+  if (floor.id === 3) {
+    const all = [0, 0, CITY_W, CITY_H];
+    for (const { id, floor: f } of CITY_ROOMS) for (let x = 2.5; x < f.w; x += 5) for (const y of [2.5, 7]) light(f.x - floor.x + x, f.y + y, 5.5, id === 'disco' ? VIOLET : WARM, id === 'cine' ? 0.35 : 0.75, [f.x - floor.x - 0.5, f.y - 0.5, f.w + 1, f.h + 1]);
+    for (const p of PROPS) if (floorAt(p.x) === floor) {
+      const x = p.x - floor.x;
+      if (p.kind === 'farol') light(x + 0.5, p.y + 0.5, 7, WARM, 1, all);
+      if (p.kind === 'fountain') light(x + 2, p.y + 2, 6, COOL, 0.8, all);
+      if (p.kind === 'kiosk' || p.kind === 'iceCream' || p.kind === 'score' || p.kind === 'busStop') light(x + p.w / 2, p.y + 1, 4.5, WARM, 0.8, all);
+    }
+    for (const r of CITY_ROOMS) light(r.door.x - floor.x + 1, 13.5, 5, WARM, 0.8, all);
+    return lamps;
+  }
   const k = [CORRIDOR.x, CORRIDOR.y - 0.5, CORRIDOR.w + 0.5, CORRIDOR.h + 1];
   for (let x = CORRIDOR.x + 2; x < CORRIDOR.x + CORRIDOR.w; x += 8) light(x, CORRIDOR.y + 1, 6, WARM, 0.75, k);
   if (floor.id === 1) { light(22, CORRIDOR.y + 1, 3, COOL, 0.8, k); light(ENTRANCE.x, ENTRANCE.y + 1.5, 5, WARM, 0.6, k); }
@@ -51,15 +63,21 @@ function lampsOf(floor: Floor): Float32Array {
 export class Lighting {
   readonly canvas = document.createElement('canvas');
   /** Qué celda del plano ilumina cada celda de la vista, o -1 si es afuera. */
-  private source = new Int32Array(GW * GH).fill(-1);
-  private open = new Uint8Array(GW * GH);
-  private glow = new Float32Array(GW * GH);
+  private source: Int32Array;
+  private open: Uint8Array;
+  private glow: Float32Array;
+  private ground: Rect;
+  private size: [number, number];
+  /** Cuán de noche es, de 0 a 1. */
+  night = 0;
   private lamps: Float32Array;
   private last = -1;
   /** Color de la luz exterior, para teñir lo que rodea al mapa. */
   outdoor = 0xffffff;
 
   constructor(private floor: Floor) {
+    const GROUND = (this.ground = siteOf(floor.id).ground), GW = GROUND.w / CELL, GH = GROUND.h / CELL, [W] = sizeOf(floor);
+    this.size = [GW, GH]; this.source = new Int32Array(GW * GH).fill(-1); this.open = new Uint8Array(GW * GH); this.glow = new Float32Array(GW * GH);
     this.lamps = lampsOf(floor);
     this.canvas.width = GW; this.canvas.height = GH;
     for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
@@ -67,8 +85,9 @@ export class Lighting {
       if (!at) continue;
       const x = at.x - floor.x;
       this.source[j * GW + i] = Math.floor(at.y * C) * W + Math.floor(x * C);
-      this.open[j * GW + i] = floor.id === 2 && x > 25.5 && at.y > 18.5 ? 1 : 0;
+      this.open[j * GW + i] = floor.id === 3 ? (at.y < 12.6 && roomAt(at.x, at.y) ? 0 : 1) : floor.id === 2 && x > 25.5 && at.y > 18.5 ? 1 : 0;
     }
+    if (floor.id === 3) return;
     // Ventanas encendidas de la fachada y farol de la entrada
     if (floor.id === 2) {
       for (let x = 6.4; x < 42; x += 3.5) this.halo(iso(floor.x + x, EDGE.y2, -24), 34, 0.8);
@@ -79,13 +98,14 @@ export class Lighting {
   /** Las paredes del fondo toman la luz del piso que tienen al pie. */
   private wallAt(px: number, py: number) {
     const f = this.floor, o = iso(f.x, 0), u = (px - o.x) / T, base = (s: number) => o.y + (s * T) / 2;
+    if (f.id === 3) { const x = u + 3; return roomAt(f.x + x, 3) && py > base(x + 3) - WALL - 6 && py <= base(x + 3) + 4 ? { x: f.x + x, y: 3.1 } : null; }
     const x = u + 7, y = 5 - u;
     if (x >= 5 && x < EDGE.x2 && py > base(x + 7) - WALL - 6 && py <= base(x + 7) + 4) return { x: f.x + x, y: 7.1 };
     if (y >= 6.8 && y < EDGE.y2 && py > base(5 + y) - WALL - 6 && py <= base(5 + y) + 4) return { x: f.x + 5.1, y };
     return null;
   }
   private halo(p: { x: number; y: number }, r: number, power: number) {
-    const cx = (p.x - shift(this.floor.id) - GROUND.x) / CELL, cy = (p.y - GROUND.y) / CELL, n = r / CELL;
+    const { ground: GROUND, size: [GW] } = this, cx = (p.x - shift(this.floor.id) - GROUND.x) / CELL, cy = (p.y - GROUND.y) / CELL, n = r / CELL;
     for (let y = Math.floor(cy - n); y < cy + n; y++) for (let x = Math.floor(cx - n); x < cx + n; x++) {
       const v = 1 - Math.hypot(x + 0.5 - cx, y + 0.5 - cy) / n, i = y * GW + x;
       if (v > 0 && this.source[i] < 0) this.glow[i] += v * power;
@@ -97,9 +117,11 @@ export class Lighting {
     const slot = Math.floor(minutes / 10);
     if (slot === this.last) return false;
     this.last = slot;
+    const [GW, GH] = this.size;
     const h = minutes / 60;
     const ramp = (a: number, b: number) => Math.max(0, Math.min(1, (h - a) / (b - a)));
     const day = ramp(5.5, 8) * (1 - ramp(18, 20.5));
+    this.night = 1 - day;
     const dusk = Math.max(0, 1 - Math.abs(h - 18.8) / 1.6) + Math.max(0, 1 - Math.abs(h - 6.6) / 1.2) * 0.6;
     const mix = (n: number, d: number) => n + (d - n) * day;
     const out: RGB = [mix(0.27, 1) + dusk * 0.14, mix(0.32, 1) - dusk * 0.03, mix(0.58, 0.97) - dusk * 0.12];

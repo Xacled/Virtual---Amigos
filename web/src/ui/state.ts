@@ -1,9 +1,9 @@
-import type { AvatarLook } from '@la-ofi/core';
+import type { AvatarLook, FloorId, RoomId } from '@la-ofi/core';
 
-export type Panel = 'friends' | 'desks' | 'desk' | 'music' | 'chat' | 'settings' | 'avatar';
+export type Panel = 'friends' | 'desks' | 'desk' | 'music' | 'chat' | 'voice' | 'cine' | 'settings' | 'avatar';
 /** Lo que tu muñeco tiene al alcance. */
 export type Target = { label: string } & (
-  | { type: 'player'; id: string } | { type: 'thing'; index: number } | { type: 'seat'; index: number } | { type: 'stand' }
+  | { type: 'player'; id: string } | { type: 'thing'; index: number } | { type: 'seat'; index: number } | { type: 'npc'; id: string } | { type: 'ball' } | { type: 'pet'; id: string } | { type: 'stand'; /** Escritorio libre donde está sentado. */ desk?: string }
   /** Un puesto: para elegirlo, o para ver de quién es. */
   | { type: 'desk'; desk: string });
 export type LightMode = 'cycle' | 'day' | 'night';
@@ -14,7 +14,9 @@ export interface UiState {
   /** Puesto que muestra el panel 'desk'. */
   desk: string | null;
   /** Piso que se está mirando. */
-  floor: 1 | 2;
+  floor: FloorId;
+  /** Dónde está tu muñeco: decide qué se escucha y qué tan fuerte. */
+  place: { floor: FloorId; room: RoomId | null };
   target: Target | null;
   avatar: { name: string; look: AvatarLook };
   /** Salas donde estuviste, la última primero. */
@@ -33,7 +35,7 @@ try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { /* sin al
 
 /** Estado propio de la interfaz: nunca viaja al servidor. */
 class UiStore {
-  state: UiState = { started: false, panel: null, desk: null, floor: 1, target: null, read: 0, avatar: saved.avatar ?? { name: '', look: { skin: 0, hair: 1, style: 0, outfit: 1, color: 1 } }, rooms: saved.rooms ?? [], music: saved.music ?? true, sound: saved.sound ?? true, hudMin: saved.hudMin ?? false, light: saved.light ?? 'cycle' };
+  state: UiState = { started: false, panel: null, desk: null, floor: 1, place: { floor: 1, room: null }, target: null, read: 0, avatar: saved.avatar ?? { name: '', look: { skin: 0, hair: 1, style: 0, outfit: 1, color: 1 } }, rooms: saved.rooms ?? [], music: saved.music ?? true, sound: saved.sound ?? true, hudMin: saved.hudMin ?? false, light: saved.light ?? 'cycle' };
   private listeners = new Set<() => void>();
   subscribe = (f: () => void) => { this.listeners.add(f); return () => { this.listeners.delete(f); }; };
   set(p: Partial<UiState>) {
@@ -47,3 +49,5 @@ class UiStore {
   close() { this.open(null); }
 }
 export const ui = new UiStore();
+/** Volumen de la música según dónde estás, de 0 a 1. */
+export function loudness({ floor, room }: UiState['place']) { return room === 'cine' ? 0 : floor === 2 || room === 'disco' ? 1 : room === 'libros' ? 0.08 : room === 'resto' ? 0.18 : 0.27; }

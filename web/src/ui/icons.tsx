@@ -9,6 +9,7 @@ const ART = {
   desks: ['............', '.kkkkkkk....', '.kSSSSSk....', '.kbblbbk....', '.kblbbbk.kk.', '.kkkkkkk.kyk', '...kSk...kkk', 'kkkkkkkkkkkk', 'kttttttttttk', 'kkkkkkkkkkkk', '.kTk....kTk.', '.kkk....kkk.'],
   music: ['............', '....kkkkkkk.', '....kyyyyyk.', '....kykkkyk.', '....kyk.kyk.', '....kyk.kyk.', '....kyk.kyk.', '.kkkkyk.kykk', 'kyyyyykyyyyk', 'kyoyykkyoyyk', '.kkkk..kkkk.', '............'],
   chat: ['............', '.kkkkkkkkkk.', 'kwwwwwwwwwwk', 'kwSSSSSSSwwk', 'kwwwwwwwwwwk', 'kwSSSSSwwwwk', 'kwwwwwwwwwwk', '.kkkwwkkkkk.', '...kwwk.....', '...kwk......', '...kk.......', '............'],
+  voice: ['....kkkk....', '...kwwsSk...', '...kwssSk...', '...kwwsSk...', '...kwssSk...', '.kkkwwsSkkk.', '.kykwssSkyk.', '.kyykkkkyyk.', '..kyyyyyyk..', '...kkyykk...', '...kkyykk...', '..kkkkkkkk..'],
   settings: ['....kkkk....', '.kk.kssk.kk.', 'kskkkssskksk', '.ksssssssk..', '.kssskkssskk', 'ksssk..kssss', 'ksssk..kssss', '.kssskkssskk', '..ksssssssk.', '.kskkssskksk', '.kk.kssk.kk.', '....kkkk....'],
 } as const;
 export type IconName = keyof typeof ART;

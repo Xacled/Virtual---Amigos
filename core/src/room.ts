@@ -1,6 +1,7 @@
-import { CORRIDOR, DESKS, MAP_H, SEATS, buildWalkable, floorAt } from './office';
+import { Ball } from './ball';
+import { CORRIDOR, DESKS, GRID_H, SEATS, buildWalkable, throughPortal } from './office';
 import { MAX } from './messages';
-import type { ClientMessage, Player, RoomCommand, RoomState } from './types';
+import type { ClientMessage, Facing, Player, RoomCommand, RoomState } from './types';
 import { youtubeId } from './youtube';
 
 /** Un puesto por persona: entran tantos como escritorios. */
@@ -10,8 +11,9 @@ const START = { x: CORRIDOR.x + CORRIDOR.w - 1.5, y: 16.6 };
 /** Un mensaje largo queda más tiempo a la vista. */
 const bubbleMs = (text: string) => 3500 + text.length * 60;
 type Live = Player & { bubbleUntil: number; emoteUntil: number };
-export type SavedRoom = Pick<RoomState, 'code' | 'name' | 'desks' | 'playlist'>;
-type Action = Exclude<ClientMessage, { type: 'player.join' }>;
+/** Las salas guardadas antes de que existiera el cine no traen `films`. */
+export type SavedRoom = Pick<RoomState, 'code' | 'name' | 'desks' | 'playlist'> & Partial<Pick<RoomState, 'films'>>;
+type Action = Exclude<ClientMessage, { type: 'player.join' | 'voice.signal' }>;
 
 /** Una oficina compartida: quién está, qué puesto tiene cada uno y qué suena. */
 export class Room {
@@ -20,11 +22,15 @@ export class Room {
   private moved = false;
   private changed = false;
   private line = 0;
+  readonly ball = new Ball();
+  private ballMoved = false;
+  private show = false;
+  private nextShow = 0;
   readonly state: RoomState;
 
-  constructor(saved: SavedRoom) { this.state = { ...structuredClone(saved), lounge: { track: null, video: null }, chat: [] }; }
+  constructor(saved: SavedRoom) { this.state = { films: [], ...structuredClone(saved), lounge: { track: null, video: null }, cinema: null, chat: [] }; }
   static fresh(code: string, name: string): Room { return new Room({ code, name, desks: [], playlist: [] }); }
-  save(): SavedRoom { const { code, name, desks, playlist } = this.state; return structuredClone({ code, name, desks, playlist }); }
+  save(): SavedRoom { const { code, name, desks, playlist, films } = this.state; return structuredClone({ code, name, desks, playlist, films }); }
 
   get size() { return this.players.size; }
   has(id: string) { return this.players.has(id); }
@@ -41,7 +47,11 @@ export class Room {
   }
   drainState(): RoomState | null { if (!this.changed) return null; this.changed = false; return this.state; }
 
-  private free(x: number, y: number) { return y >= 0 && y < MAP_H && x >= 0 && !!this.walk[Math.floor(y)][Math.floor(x)]; }
+  /** Avanza la pelota. Devuelve su estado si cambió. */
+  tick(dt: number) { const moved = this.ball.step(dt) || this.ballMoved; this.ballMoved = false; return moved ? this.ball.state : null; }
+  drainShow() { const s = this.show; this.show = false; return s; }
+
+  private free(x: number, y: number) { return y >= 0 && y < GRID_H && x >= 0 && !!this.walk[Math.floor(y)][Math.floor(x)]; }
   private deskAt(owner: string) { return this.state.desks.find((d) => d.owner === owner); }
 
   /** Devuelve el motivo si no se pudo. Volver a entrar sirve para cambiar de aspecto sin moverse. */
@@ -51,13 +61,15 @@ export class Room {
     if (old) Object.assign(old, { name: m.name, look: m.look });
     else {
       const at = m.x !== undefined && m.y !== undefined && this.free(m.x, m.y) ? { x: m.x, y: m.y } : START;
-      this.players.set(id, { id, name: m.name, look: m.look, owner, ...at, facing: 'down', moving: false, seat: null, emote: 'wave', bubble: null, bubbleUntil: 0, emoteUntil: now + WAVE_MS });
+      this.players.set(id, { id, name: m.name, look: m.look, owner, ...at, facing: 'down', moving: false, seat: null, emote: 'wave', bubble: null, voice: null, bubbleUntil: 0, emoteUntil: now + WAVE_MS });
     }
     const mine = this.deskAt(owner);
     if (mine && mine.name !== m.name) { mine.name = m.name; this.changed = true; }
     this.moved = true;
     return null;
   }
+  /** Solo se conectan por voz dos personas que la prendieron. */
+  canTalk(a: string, b: string) { return a !== b && !!this.players.get(a)?.voice && !!this.players.get(b)?.voice; }
   leave(id: string) { if (this.players.delete(id)) this.moved = true; }
 
   /** Aplica lo que hace alguien que ya entró. now es un reloj parejo; date, la hora real. */
@@ -67,11 +79,10 @@ export class Room {
     if (!m.type.startsWith('player.')) return this.command(p, m as RoomCommand, date);
     switch (m.type) {
       case 'player.move': {
-        // Un salto grande solo vale por el ascensor, y nunca a través de una pared.
-        const jump = Math.hypot(m.x - p.x, m.y - p.y), lift = floorAt(m.x) !== floorAt(p.x) && m.y < 20 && p.y < 20;
-        if (!this.free(m.x, m.y) || (jump > 4 && !lift)) return null;
+        // Un salto grande solo vale por el ascensor o la puerta de calle, y nunca a través de una pared.
+        if (!this.free(m.x, m.y) || (Math.hypot(m.x - p.x, m.y - p.y) > 4 && !throughPortal(p, m))) return null;
         Object.assign(p, { x: m.x, y: m.y, facing: m.facing, moving: m.moving, seat: null });
-        if (m.moving) p.emote = null;
+        if (m.moving) { p.emote = null; if (this.ball.near(p.x, p.y, 0.8)) { this.ball.kick(p.x, p.y, 7); this.ballMoved = true; } }
         break;
       }
       case 'player.sit': {
@@ -86,14 +97,29 @@ export class Room {
       case 'player.emote':
         if (p.seat !== null && m.emote === 'dance') return null;
         p.emote = m.emote; p.emoteUntil = m.emote === 'dance' ? Infinity : now + WAVE_MS * (m.emote === 'sip' ? 2 : 1); break;
-      case 'player.say':
-        p.bubble = m.text; p.bubbleUntil = now + bubbleMs(m.text);
-        this.state.chat = [...this.state.chat, { id: ++this.line, name: p.name, text: m.text, at: date }].slice(-CHAT_LINES); this.changed = true; break;
+      case 'player.five': {
+        const q = this.players.get(m.id);
+        if (!q || q === p) return null;
+        if (Math.hypot(q.x - p.x, q.y - p.y) > 3) return `${q.name} está lejos`;
+        const dx = q.x - p.x, dy = q.y - p.y, [mine, yours]: [Facing, Facing] = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? ['right', 'left'] : ['left', 'right']) : dy > 0 ? ['down', 'up'] : ['up', 'down'];
+        for (const [who, facing] of [[p, mine], [q, yours]] as const) { who.emote = 'five'; who.emoteUntil = now + WAVE_MS; if (who.seat === null) who.facing = facing; }
+        break;
+      }
+      case 'player.roll': this.say(p, `🎲 Saqué un ${1 + Math.floor(Math.random() * 6)}`, now, date); break;
+      case 'player.kick': if (!this.ball.near(p.x, p.y, 1.8)) return null; this.ball.kick(p.x, p.y, 14); this.ballMoved = true; return null;
+      case 'player.score': this.ball.clear(); this.ballMoved = true; return null;
+      case 'player.fireworks': if (now < this.nextShow) return 'Los fuegos se están recargando'; this.nextShow = now + 5000; this.show = true; return null;
+      case 'player.voice': p.voice = m.voice; break;
+      case 'player.say': this.say(p, m.text, now, date); break;
     }
     this.moved = true;
     return null;
   }
 
+  private say(p: Live, text: string, now: number, date: number) {
+    p.bubble = text; p.bubbleUntil = now + bubbleMs(text);
+    this.state.chat = [...this.state.chat, { id: ++this.line, name: p.name, text, at: date }].slice(-CHAT_LINES); this.changed = true;
+  }
   private command(p: Live, c: RoomCommand, date: number): string | null {
     const s = this.state;
     switch (c.type) {
@@ -107,12 +133,12 @@ export class Room {
         break;
       }
       case 'desk.leave': if (!this.deskAt(p.owner)) return null; s.desks = s.desks.filter((d) => d.owner !== p.owner); break;
-      case 'playlist.add': {
-        const id = youtubeId(c.url), old = id && s.playlist.find((x) => x.id === id);
+      case 'playlist.add': case 'film.add': {
+        const list = c.type === 'film.add' ? 'films' : 'playlist', id = youtubeId(c.url), old = id && s[list].find((x) => x.id === id);
         if (!id) return 'Ese link no es de un video de YouTube';
         if (old && !old.broken) return 'Ese video ya está en la lista';
-        if (!old && s.playlist.length >= MAX_SONGS) return `La lista está llena: entran ${MAX_SONGS} videos`;
-        s.playlist = [...s.playlist.filter((x) => x.id !== id), { id, title: `YouTube ${id}` }];
+        if (!old && s[list].length >= MAX_SONGS) return `La lista está llena: entran ${MAX_SONGS} videos`;
+        s[list] = [...s[list].filter((x) => x.id !== id), { id, title: `YouTube ${id}` }];
         break;
       }
       case 'playlist.remove':
@@ -131,6 +157,17 @@ export class Room {
         if (s.lounge.video?.id !== c.id) return null;
         s.playlist = s.playlist.map((x) => (x.id === c.id ? { ...x, broken: true } : x));
         this.next(c.id, date); break;
+      case 'film.remove':
+        s.films = s.films.filter((x) => x.id !== c.id);
+        if (s.cinema?.id === c.id) s.cinema = null;
+        break;
+      case 'cinema.play':
+        if (!s.films.some((x) => x.id === c.id)) return 'Ese video no está en la lista';
+        s.cinema = { id: c.id, startedAt: date }; break;
+      case 'cinema.stop': if (!s.cinema || (c.startedAt !== undefined && c.startedAt !== s.cinema.startedAt)) return null; s.cinema = null; break;
+      case 'cinema.failed':
+        if (s.cinema?.id !== c.id) return null;
+        s.films = s.films.map((x) => (x.id === c.id ? { ...x, broken: true } : x)); s.cinema = null; break;
     }
     this.changed = true;
     return null;
@@ -145,6 +182,7 @@ export class Room {
   renameSong(id: string, title: string) {
     const clean = title.replace(/\s+/g, ' ').trim().slice(0, 100);
     if (!clean) return;
-    this.state.playlist = this.state.playlist.map((x) => (x.id === id ? { ...x, title: clean } : x)); this.changed = true;
+    for (const list of ['playlist', 'films'] as const) this.state[list] = this.state[list].map((x) => (x.id === id ? { ...x, title: clean } : x));
+    this.changed = true;
   }
 }

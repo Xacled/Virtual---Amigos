@@ -10,7 +10,7 @@ export interface ScreenRect { x: number; y: number; w: number; h: number; /** Pa
 class WallScreen {
   private el: HTMLElement | null = null;
   private listeners = new Set<() => void>();
-  /** El video se ve en la pared; si no, en la ventana flotante. */
+  /** El video se ve en la pared; si no, queda detrás del mapa o en modo cine. */
   docked = false;
   /** false = se pidió verlo en grande. */
   wanted = true;
@@ -20,8 +20,7 @@ class WallScreen {
   /** La escena lo llama en cada cuadro. Devuelve si hay que abrir el hueco. */
   place(r: ScreenRect | null): boolean {
     const el = this.el;
-    // Dos umbrales, para que no parpadee cuando la pantalla está justo en el borde.
-    const on = !!el && !!r && this.wanted && r.seen > (this.docked ? 0.6 : 0.85);
+    const on = !!el && !!r && this.wanted && r.seen > 0;
     if (on !== this.docked) {
       this.docked = on;
       el?.classList.toggle('docked', on);

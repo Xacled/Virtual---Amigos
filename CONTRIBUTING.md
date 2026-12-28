@@ -34,7 +34,11 @@ La sala manda. El navegador solo adelanta el movimiento propio para que se sient
 | --- | --- |
 | Mover muebles, salas, puertas o escritorios | `core/src/office.ts` |
 | Agregar algo que se pueda usar con E | `THINGS` en `core/src/office.ts` y `onUse` en `web/src/ui/App.tsx` |
-| Dibujar un mueble nuevo | `web/src/game/art/furniture.ts` |
+| Cambiar la ciudad: locales, muebles, personajes | `core/src/city.ts` |
+| Dibujar un mueble nuevo | `web/src/game/art/furniture.ts`, o `outdoor.ts` si es de la ciudad |
+| Cambiar calles, edificios y carteles | `web/src/game/art/city.ts` |
+| Cambiar autos, palomas, pelota y fuegos | `web/src/game/CityLife.ts` y `core/src/ball.ts` |
+| Cambiar la voz | `core/src/voice.ts` (quién escucha a quién) y `web/src/net/voice.ts` |
 | Cambiar pisos, paredes y colores de las salas | `web/src/game/art/world.ts` |
 | Cambiar los muñecos y sus animaciones | `web/src/game/art/character.ts` |
 | Agregar una acción nueva entre jugadores | `types.ts`, `messages.ts` y `room.ts` en `core/src` |
@@ -47,16 +51,17 @@ Todo el arte se dibuja con código: no hay imágenes que editar. Si movés algo 
 ## Cosas que conviene saber
 
 - El mapa usa coordenadas de baldosas vistas desde arriba. `web/src/game/iso.ts` las pasa a la vista inclinada.
-- Los dos pisos comparten una sola grilla: el segundo está corrido 200 baldosas (`F2`). El ascensor une las dos partes.
+- Los dos pisos y la ciudad comparten una sola grilla: el segundo piso está corrido 200 baldosas (`F2`) y la ciudad 400 (`CITY`). Los unen el ascensor y la puerta de calle.
+- La pelota la mueve el servidor. Autos, palomas y mascotas los anima cada navegador por su cuenta, así que no todos los ven en el mismo lugar.
 - El video de YouTube va detrás del mapa, que le abre un hueco con forma de pantalla (`web/src/game/wallScreen.ts`).
 - En desarrollo, la consola del navegador tiene `__store`, `__scene` y `__ui` para mirar qué está pasando.
 - El juego está en español rioplatense. Los nombres del código están en inglés y los comentarios en español.
 
 ## Ideas pendientes
 
-- Chat de voz, con volumen según la distancia y la sala de reuniones aislada.
+- Un servidor TURN para la voz, para las redes donde no conecta directo.
 - Clave opcional para entrar a una sala.
 - Alguien a cargo de cada sala, que pueda sacar a quien moleste.
 - Guardar las salas en una base de datos, para servicios sin disco propio.
 - Minijuegos en el arcade del comedor.
-- Más ropa, peinados y muebles para decorar el puesto.
+- Muebles para decorar el puesto.

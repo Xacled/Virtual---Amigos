@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { type Facing, type Player, SEATS } from '@la-ofi/core';
 import { ANIM, FRAME_H, FRAME_W, VIEWS, avatarKey, characterSheet } from './art/character';
-import { bubbleCanvas, tagCanvas } from './art/overlays';
+import { type VoiceMark, bubbleCanvas, tagCanvas } from './art/overlays';
 import { feet } from './iso';
 
 function ensureSheet(scene: Phaser.Scene, id: string) {
@@ -58,17 +58,20 @@ export class PlayerActor {
   }
   /** Acomoda al muñeco propio en una silla. */
   sit(seat: number) { const s = SEATS[seat]; this.x = s.tile.x + 0.5; this.y = s.tile.y + 0.8; this.facing = s.facing; this.moving = false; this.seated = true; }
-  render(dt: number) {
+  render(dt: number, mark: VoiceMark) {
     this.t += dt;
-    const { emote, bubble, name } = this.data, at = feet(this.x, this.y - 0.3), x = (this.sx = Math.round(at.x)), y = (this.sy = Math.round(at.y)), { depth } = at;
+    const { emote, bubble, name } = this.data, at = feet(this.x, this.y - 0.3), { depth } = at;
+    // De espaldas en un sillón, sin esto el respaldo taparía a la persona.
+    const lift = this.seated && this.facing === 'up' && SEATS[this.data.seat ?? -1]?.on?.endsWith('Up') ? 6 : 0;
+    const x = (this.sx = Math.round(at.x)), y = (this.sy = Math.round(at.y) - lift);
     const { dir, flip } = VIEWS[this.facing];
     const cycle = (f: readonly number[], fps: number) => f[Math.floor(this.t * fps) % f.length];
-    const frame = this.moving ? cycle(ANIM.walk[dir], 8) : this.seated ? (emote || bubble ? cycle(ANIM.type[dir], 5) : ANIM.sit[dir][0])
-      : emote === 'dance' ? cycle(ANIM.dance, 5) : emote === 'wave' ? cycle(ANIM.wave, 5) : emote === 'sip' ? cycle(ANIM.sip, 1.6) : bubble ? cycle(ANIM.talk[dir], 4) : cycle(ANIM.idle[dir], 1.5);
+    const frame = this.moving ? cycle(ANIM.walk[dir], 8) : this.seated ? (emote === 'five' ? ANIM.type[dir][1] : emote || bubble ? cycle(ANIM.type[dir], 5) : ANIM.sit[dir][0])
+      : emote === 'dance' ? cycle(ANIM.dance, 5) : emote === 'wave' ? cycle(ANIM.wave, 5) : emote === 'sip' ? cycle(ANIM.sip, 1.6) : emote === 'five' ? ANIM.celebrate[0] : emote === 'clap' || emote === 'wow' ? cycle(ANIM.celebrate, 6) : emote === 'laugh' || emote === 'love' ? cycle(ANIM.talk.down, 6) : bubble ? cycle(ANIM.talk[dir], 4) : cycle(ANIM.idle[dir], 1.5);
     this.body.setFrame(frame).setFlipX(flip).setPosition(x, y + 2).setDepth(depth);
     this.shadow.setPosition(x, y).setDepth(depth - 0.5).setVisible(!this.seated);
     const px = 1 / this.scene.cameras.main.zoom; // Un píxel de pantalla, en píxeles del mapa.
-    this.tag.set(name); this.bubble.set(bubble ?? '');
+    this.tag.set(`${mark}|${name}`); this.bubble.set(bubble ?? '');
     const top = y - 29 + (this.seated ? 3 : 0);
     this.bubble.img.setScale(px).setPosition(x, top).setDepth(9600 + y);
     const above = top - (bubble ? (this.bubble.img.height + 2) * px : 1);

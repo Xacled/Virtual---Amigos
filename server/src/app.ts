@@ -95,6 +95,7 @@ export async function createApp({ rooms, webDir, allowedOrigins = [], behindProx
       if (!all.size && live.get(room) === all) { live.delete(room); void rooms.close(room); }
     });
     send(ws, { type: 'hello', you: id, now: Date.now(), state: room.state, players: room.list() });
+    send(ws, { type: 'ball', ball: room.ball.state });
 
     // Cuota de mensajes: alcanza de sobra para jugar y frena a quien quiera saturar.
     let quota = 120, last = performance.now();
@@ -109,20 +110,24 @@ export async function createApp({ rooms, webDir, allowedOrigins = [], behindProx
         const owner = createHash('sha256').update(`${code}:${m.token}`).digest('hex').slice(0, 16), no = room.join(id, m, owner, now);
         return send(ws, no ? { type: 'rejected', reason: no } : { type: 'joined', owner });
       }
+      if (m.type === 'voice.signal') { const to = all.get(m.to); if (to && room.canTalk(id, m.to)) send(to, { type: 'voice.signal', from: id, data: m.data }); return; }
       const no = room.handle(id, m, now, Date.now());
       if (no) return send(ws, { type: 'rejected', reason: no });
-      if (m.type === 'playlist.add') { const v = youtubeId(m.url)!; songTitle(v).then((t) => { if (t) room.renameSong(v, t); }).catch(() => {}); }
+      if (m.type === 'playlist.add' || m.type === 'film.add') { const v = youtubeId(m.url)!; songTitle(v).then((t) => { if (t) room.renameSong(v, t); }).catch(() => {}); }
     };
     early.forEach(ready);
   });
 
   const dirty = new Set<Room>();
+  let before = performance.now();
   const ticker = setInterval(() => {
-    const now = performance.now();
+    const now = performance.now(), dt = Math.min((now - before) / 1000, 0.5); before = now;
     for (const [room, all] of live) {
       const state = room.drainState(), players = room.drainPlayers(now);
       if (state) { broadcast(all, { type: 'state', state }); dirty.add(room); }
       if (players) broadcast(all, { type: 'players', players });
+      const ball = room.tick(dt); if (ball) broadcast(all, { type: 'ball', ball });
+      if (room.drainShow()) broadcast(all, { type: 'fireworks' });
     }
   }, TICK_MS);
   const saver = setInterval(() => { for (const r of dirty) void rooms.save(r); dirty.clear(); }, 2000);
@@ -133,7 +138,9 @@ export async function createApp({ rooms, webDir, allowedOrigins = [], behindProx
     http,
     async close() {
       clearInterval(ticker); clearInterval(saver); clearInterval(pinger);
-      await Promise.all([...live.keys()].map((r) => rooms.save(r)));
+      const open = [...live.keys()];
+      live.clear(); // Las despedidas que lleguen ahora ya no tienen que guardar nada.
+      await Promise.all(open.map((r) => rooms.save(r)));
       for (const c of wss.clients) c.terminate();
       wss.close();
       await new Promise((r) => http.close(r));

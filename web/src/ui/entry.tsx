@@ -7,13 +7,13 @@ import { Portrait } from './icons';
 import { Button } from './kit';
 import { ui } from './state';
 
-const PARTS: [keyof AvatarLook, string][] = [['skin', 'Piel'], ['style', 'Peinado'], ['hair', 'Color de pelo'], ['outfit', 'Ropa'], ['color', 'Color de ropa']];
+const PARTS: [keyof AvatarLook, string][] = [['skin', 'Piel'], ['style', 'Peinado'], ['hair', 'Color de pelo'], ['outfit', 'Ropa'], ['color', 'Color de ropa'], ['pants', 'Pantalón'], ['extra', 'Accesorio']];
 
 /** Creador de muñecos. Se usa al entrar y para cambiarse después. */
 export function Creator({ action, onDone }: { action: string; onDone: () => void }) {
   const store = useStore(), { avatar } = useUi();
   const [name, setName] = useState(avatar.name), [look, setLook] = useState(avatar.look);
-  const turn = (k: keyof AvatarLook, d: number) => setLook((l) => ({ ...l, [k]: (l[k] + d + AVATAR_OPTIONS[k]) % AVATAR_OPTIONS[k] }));
+  const turn = (k: keyof AvatarLook, d: number) => setLook((l) => ({ ...l, [k]: ((l[k] ?? 0) + d + AVATAR_OPTIONS[k]) % AVATAR_OPTIONS[k] }));
   const random = () => setLook(Object.fromEntries(Object.entries(AVATAR_OPTIONS).map(([k, n]) => [k, Math.floor(Math.random() * n)])) as unknown as AvatarLook);
   const submit = (e: FormEvent) => { e.preventDefault(); const n = name.trim(); if (!n) return; ui.set({ avatar: { name: n, look } }); store.join(n, look); onDone(); };
   return (
@@ -24,7 +24,7 @@ export function Creator({ action, onDone }: { action: string; onDone: () => void
         <input id="av-name" value={name} maxLength={MAX.name} onChange={(e) => setName(e.target.value)} placeholder="Cómo te van a ver" autoComplete="off" autoFocus={!avatar.name} />
         {PARTS.map(([k, label]) => (
           <div key={k} className="slot picker" role="group" aria-label={label}>
-            <Button aria-label={`${label}: anterior`} onClick={() => turn(k, -1)}>&lt;</Button><span>{label}</span><b>{look[k] + 1}/{AVATAR_OPTIONS[k]}</b><Button aria-label={`${label}: siguiente`} onClick={() => turn(k, 1)}>&gt;</Button>
+            <Button aria-label={`${label}: anterior`} onClick={() => turn(k, -1)}>&lt;</Button><span>{label}</span><b>{(look[k] ?? 0) + 1}/{AVATAR_OPTIONS[k]}</b><Button aria-label={`${label}: siguiente`} onClick={() => turn(k, 1)}>&gt;</Button>
           </div>
         ))}
       </div>

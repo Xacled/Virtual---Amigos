@@ -1,9 +1,9 @@
-import { type AvatarLook, type ClientMessage, type Player, type RoomState, type ServerMessage, cleanCode, floorAt } from '@la-ofi/core';
+import { type AvatarLook, type BallState, type ClientMessage, type FloorId, type Player, type RoomState, type ServerMessage, type VoiceMode, type VoiceSignal, cleanCode, floorAt } from '@la-ofi/core';
 
 /** idle = todavía no elegiste sala. missing y full no se reintentan. */
 export type Connection = 'idle' | 'connecting' | 'online' | 'offline' | 'missing' | 'full';
 /** Quién está y en qué piso. Cambia mucho menos que las posiciones, así la interfaz no se redibuja a cada paso. */
-export interface Person { id: string; name: string; look: AvatarLook; owner: string; floor: 1 | 2; seated: boolean }
+export interface Person { id: string; name: string; look: AvatarLook; owner: string; floor: FloorId; seated: boolean; voice: VoiceMode | null }
 
 /** Clave secreta de este navegador: con ella se recupera el puesto al volver. */
 function ownToken(): string {
@@ -23,6 +23,11 @@ export class RoomStore {
   /** Tu huella pública en esta sala. */
   owner: string | null = null;
   rejection: { text: string; n: number } | null = null;
+  /** Avisos de otro navegador para conectarse por voz. */
+  onSignal: ((from: string, data: VoiceSignal) => void) | null = null;
+  /** Cambian muy seguido: las mira el mapa en cada cuadro, sin avisarle a la interfaz. */
+  ball: BallState | null = null;
+  shows = 0;
   private you = '';
   private skew = 0;
   private wanted: { name: string; look: AvatarLook } | null = null;
@@ -88,13 +93,16 @@ export class RoomStore {
       }
       case 'state': this.state = m.state; break;
       case 'players': this.setPlayers(m.players); break;
+      case 'ball': this.ball = m.ball; return;
+      case 'fireworks': this.shows++; return;
+      case 'voice.signal': this.onSignal?.(m.from, m.data); return;
       case 'rejected': return this.notice(m.reason);
     }
     this.ping();
   }
   private setPlayers(players: Player[]) {
     this.players = players;
-    const people = players.map(({ id, name, look, owner, x, seat }): Person => ({ id, name, look, owner, floor: floorAt(x).id, seated: seat !== null }));
+    const people = players.map(({ id, name, look, owner, x, seat, voice }): Person => ({ id, name, look, owner, floor: floorAt(x).id, seated: seat !== null, voice }));
     if (JSON.stringify(people) !== JSON.stringify(this.people)) this.people = people;
   }
 }

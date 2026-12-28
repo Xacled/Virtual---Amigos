@@ -109,18 +109,21 @@ b { font-weight: 400; }
 .i-up, .i-down { display: inline-block; width: 12px; height: 8px; background: currentColor; clip-path: polygon(0 100%, 0 67%, 17% 67%, 17% 33%, 33% 33%, 33% 0, 67% 0, 67% 33%, 83% 33%, 83% 67%, 100% 67%, 100% 100%); } .i-down { rotate: 180deg; }
 .plate strong { flex: 1; min-width: 0; } .btn.fold { flex: none; min-height: 28px; width: 28px; padding: 0 0 3px; }
 .hud-col.min { width: auto; } .hud-min { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 9px 11px; } .hud-min b { font: 30px/.8 var(--text); } .hud-min .btn { position: relative; min-height: 32px; min-width: 34px; padding: 2px 6px 5px; font: 21px/1 var(--text); } .hud-min .btn.fold { padding: 0 0 3px; } .hud-min .chip { padding: 2px 3px 4px; display: grid; place-items: center; overflow: hidden; } .hud-min em { position: absolute; right: -5px; top: -5px; width: 10px; height: 10px; background: var(--coral); box-shadow: 0 0 0 2px var(--ink); } .hud-min .use { flex-basis: 100%; } .hud-min kbd { font: inherit; background: var(--ink); color: var(--bone); padding: 0 6px; margin-right: 4px; }
-.tv { position: fixed; right: 18px; top: 18px; width: 320px; padding: 12px; z-index: 1; } .tv.beside { right: 438px; } .tv .screen { width: 296px; height: 200px; background: var(--ink); box-shadow: 0 0 0 4px var(--ink); } .tv .bar-row { display: flex; align-items: center; gap: 10px; height: 34px; margin-top: 13px; } .tv.mini .bar-row { margin-top: 0; } .tv .bar-row b { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .tv .btn { font: 20px/1 var(--text); padding: 4px 10px 7px; }
-.yt { position: fixed; right: 30px; top: 30px; width: 296px; height: 200px; z-index: 1; } .yt.beside { right: 450px; } .yt-in { width: 100%; height: 100%; } .yt iframe { display: block; width: 100%; height: 100%; border: 0; }
+.tv { position: fixed; right: 18px; top: 18px; width: 330px; padding: 10px 12px; z-index: 1; } .tv.beside { right: 438px; } .tv .bar-row { display: flex; align-items: center; gap: 10px; min-height: 34px; } .tv .bar-row b { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .tv .btn { font: 20px/1 var(--text); padding: 4px 10px 7px; }
+/* Siempre detrás del mapa, salvo en modo cine. */
+.yt { position: fixed; left: 0; top: 0; width: 400px; height: 225px; transform-origin: 0 0; z-index: -1; pointer-events: none; background: var(--ink); } .yt-in { width: 100%; height: 100%; } .yt iframe { display: block; width: 100%; height: 100%; border: 0; }
 /* En la pared: detrás del mapa, que le abre un hueco con forma de pantalla. El mosaico va en una capa encima: sobre el iframe mismo, el navegador ignora los filtros SVG. */
 .yt .mosaic { display: none; }
-.yt.docked, .yt.docked.beside { left: 0; top: 0; right: auto; bottom: auto; width: 400px; height: 225px; transform-origin: 0 0; z-index: -1; pointer-events: none; background: var(--ink); } .yt.docked .yt-in { filter: blur(1.2px) saturate(1.2); } .yt.docked .mosaic { display: block; position: absolute; inset: 0; backdrop-filter: url(#mosaic); }
+.yt.docked .yt-in { filter: blur(1.2px) saturate(1.2); } .yt.docked .mosaic { display: block; position: absolute; inset: 0; backdrop-filter: url(#mosaic); }
+.cine-dark { position: fixed; inset: 0; z-index: 40; background: rgba(14, 9, 22, .86); }
+.yt.cine { --w: min(1100px, 100vw - 40px, (100vh - 150px) * 16 / 9); width: var(--w); height: calc(var(--w) * 9 / 16); left: calc(50vw - var(--w) / 2); top: calc(50vh - var(--w) * 9 / 32 - 34px); z-index: 41; pointer-events: auto; transform: none !important; box-shadow: 0 0 0 4px var(--ink), 0 0 0 8px var(--gold), 0 0 0 12px var(--ink); }
 .eq { display: flex; align-items: flex-end; gap: 3px; height: 20px; } .eq i { width: 5px; height: 6px; background: currentColor; } .on .eq i { animation: eq .5s steps(3) infinite alternate; } .on .eq i:nth-child(2) { animation-delay: -.2s; } .on .eq i:nth-child(3) { animation-delay: -.35s; }
 @keyframes eq { to { height: 20px; } }
 
 @media (max-height: 860px) { .toasts.beside { display: none; } }
 @media (max-width: 1080px) { .hotbar button { width: 70px; } .hotbar span { font-size: 16px; } }
 @media (max-width: 760px) {
-.tv, .tv.beside { left: 12px; right: auto; top: auto; bottom: 90px; width: 244px; } .tv .screen { width: 220px; } .yt, .yt.beside { left: 24px; right: auto; top: auto; bottom: 149px; width: 220px; }
+.tv, .tv.beside { left: 12px; right: 86px; top: auto; bottom: 90px; width: auto; }
 .hud-col { width: auto; right: 14px; gap: 14px; } .hud-col.min { right: auto; max-width: calc(100vw - 28px); } .hud-min { gap: 8px; } .avatar-bar { padding: 10px; gap: 8px; grid-template-columns: auto 1fr; } .avatar-bar > .btn.main:only-child { grid-column: 1 / -1; } .avatar-bar .me small, .avatar-bar form { display: none; } .acts { grid-column: 1 / -1; } .floors { grid-column: 1 / -1; }
 .chat { bottom: 84px; padding: 12px; gap: 12px; } .chat .stage { width: 72px; height: 100px; } .chat .stage canvas { width: 66px !important; height: 93px !important; } .chat p { font-size: 20px; min-height: 44px; }
 .hud { grid-template-columns: 1fr auto; gap: 6px 14px; padding: 10px 12px; }    .clock { gap: 10px; } .clock b { font-size: 32px; }
@@ -141,3 +144,7 @@ b { font-weight: 400; }
 .window .content > .btn { margin-top: 6px; }
 @media (max-width: 760px) { .title { justify-content: flex-start; padding: 20px 14px; } .entry { padding: 16px; } .entry.wide .creator { grid-template-columns: 1fr; } .entry.wide .stage.big { min-height: 170px; } .invite { grid-column: 1 / -1; } .hud .plate { grid-column: 1 / -1; } }
 .window footer form .btn { flex: none; }
+.acts.four { grid-template-columns: repeat(4, 1fr); } .acts.four .btn { padding: 2px 0 5px; min-height: 34px; } .btn.wide { width: 100%; margin: 12px 0; }
+.btn.mic.on, .btn.mic.on:hover { background: var(--leaf); color: var(--ink); box-shadow: inset 0 3px 0 #cdeba0, inset 0 -4px 0 var(--green), 0 0 0 3px var(--ink); } .btn.mic.off { background: var(--red); box-shadow: inset 0 3px 0 var(--coral), inset 0 -4px 0 #7a2440, 0 0 0 3px var(--ink); }
+.floors.three { grid-template-columns: 1fr 1fr 1.15fr; gap: 7px; } .floors.three .btn { padding: 4px 0 7px; }
+.tv.cine, .tv.cine.beside { left: 50%; right: auto; top: auto; bottom: max(14px, 50vh - min(1100px, 100vw - 40px, (100vh - 150px) * 16 / 9) * 9 / 32 - 52px); transform: translateX(-50%); width: min(520px, 100vw - 28px); z-index: 42; }
