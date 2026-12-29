@@ -12,7 +12,7 @@ export type Facing = 'up' | 'down' | 'left' | 'right';
 export interface Tile { x: number; y: number }
 
 export type TrackId = 'cumbia' | 'regueton' | 'synth' | 'lofi';
-export interface Song { id: string; title: string; broken?: boolean }
+export interface Song { id: string; title: string; broken?: boolean; /** El ritmo que marcó alguien: tiempos por minuto y en qué segundo cae uno. */ beat?: { bpm: number; at: number } }
 export interface Lounge {
   track: TrackId | null;
   /** Tema de YouTube que suena; startedAt es la hora del servidor, para que todos vean lo mismo. */
@@ -35,17 +35,43 @@ export interface RoomState {
   /** La película del cine: va aparte de la música. */
   cinema: { id: string; startedAt: number } | null;
   chat: ChatLine[];
+  /** El mejor puntaje de Jueguitos. */
+  record: { name: string; score: number } | null;
 }
 
-export type Reaction = 'laugh' | 'love' | 'clap' | 'wow';
-export type Emote = 'dance' | 'wave' | 'sip' | 'five' | Reaction;
+export type Reaction = 'laugh' | 'love' | 'clap' | 'wow' | 'happy' | 'think' | 'angry' | 'sad';
+export type Emote = 'dance' | 'wave' | 'sip' | 'five' | 'laptop' | Reaction;
 /** open = se lo escucha; muted = solo escucha. */
 export type VoiceMode = 'open' | 'muted';
 /** Lo que dos navegadores se dicen para hablar directo entre ellos. n identifica la llamada. */
 export type VoiceSignal = { n: string } & (
   | { kind: 'offer' | 'answer'; sdp: string } | { kind: 'ice'; candidate: string; mid: string | null; line: number | null } | { kind: 'bye' });
 /** Cada número es una opción del creador de personajes. */
-export interface AvatarLook { skin: number; hair: number; style: number; outfit: number; color: number; /** Más nuevos: quien no los eligió no los manda. */ pants?: number; extra?: number }
+export interface AvatarLook { skin: number; hair: number; style: number; outfit: number; color: number; /** Más nuevos: quien no los eligió no los manda. */ pants?: number; extra?: number;
+  /** Lo que va en los pies, y lo que se lleva en la espalda, el cuello o el hombro. */
+  shoes?: number; more?: number;
+  /** Silueta: 0 masculina, 1 femenina, 2 neutra. Contextura: de 0 a 4, 2 es la común. Estatura: de 0 a 10, 5 es la común. */
+  gender?: number; build?: number; height?: number;
+  /** La cara que tiene cuando no está haciendo ningún gesto. */
+  mood?: number }
+/** Lo que alguien está haciendo y se le nota: lleva un pedido, pesca, o le está picando. */
+export type Job = 'order' | 'fish' | 'bite';
+/** El personaje de una persona, el mismo en todas las salas. Solo lo ve ella. */
+export interface Profile {
+  name: string; look: AvatarLook; coins: number;
+  /** Lo que lleva en la mochila, y cuántos. */
+  items: Record<string, number>;
+  /** Ropa comprada: ids de CLOTHES. */
+  wardrobe: string[];
+  /** El día de lo ganado; al cambiar, vuelve a cero y toca el premio. */
+  day: string; earned: { order: number; fish: number };
+  /** Pedidos entregados y pescas, en total. */
+  done: { order: number; fish: number };
+  /** Última vez que entró. */
+  seen: number;
+}
+/** Un pedido en camino: to es el lugar en DROPS; until, hasta cuándo hay propina. */
+export interface Order { to: number; what: string; pay: number; tip: number; until: number }
 export interface Player {
   id: string; name: string; look: AvatarLook;
   /** Huella pública: relaciona a la persona con su puesto. */
@@ -53,17 +79,22 @@ export interface Player {
   /** Posición de los pies, en tiles. */
   x: number; y: number;
   facing: Facing; moving: boolean;
+  /** Va corriendo. */
+  run?: boolean;
   /** Asiento que ocupa (índice de SEATS), o null si está de pie. */
   seat: number | null;
   emote: Emote | null; bubble: string | null;
   /** null = no está en la voz. */
   voice: VoiceMode | null;
+  job: Job | null;
+  /** Lo que está comiendo o lleva en la mano: id de TREATS. */
+  treat: string | null;
 }
 
 export type PlayerMessage =
   /** token es la clave secreta de este navegador: da derecho sobre el puesto propio. */
   | { type: 'player.join'; name: string; look: AvatarLook; token: string; x?: number; y?: number }
-  | { type: 'player.move'; x: number; y: number; facing: Facing; moving: boolean }
+  | { type: 'player.move'; x: number; y: number; facing: Facing; moving: boolean; run?: boolean }
   | { type: 'player.sit'; seat: number }
   | { type: 'player.emote'; emote: Emote | null }
   | { type: 'player.say'; text: string }
@@ -74,6 +105,13 @@ export type PlayerMessage =
   | { type: 'player.score' }
   | { type: 'player.fireworks' }
   | { type: 'player.voice'; voice: VoiceMode | null };
+/** Trabajos y compras. Todos exigen estar en el lugar. */
+export type WorkMessage =
+  | { type: 'work.order' } | { type: 'work.deliver' } | { type: 'work.leave' }
+  | { type: 'work.cast' } | { type: 'work.pull' } | { type: 'work.sell' }
+  | { type: 'work.buy'; item: string }
+  /** Algo de un puesto; con to, para un amigo que esté cerca. */
+  | { type: 'work.treat'; item: string; to?: string };
 export type RoomCommand =
   | { type: 'room.rename'; name: string }
   | { type: 'desk.claim'; desk: string; title: string }
@@ -84,6 +122,7 @@ export type RoomCommand =
   | { type: 'music.video'; id: string }
   /** Con el inicio del tema que terminó: si varios avisan a la vez, solo cuenta el primero. */
   | { type: 'music.next'; id: string; startedAt: number }
+  | { type: 'music.beat'; id: string; bpm: number; at: number }
   | { type: 'music.failed'; id: string }
   | { type: 'film.add'; url: string }
   | { type: 'film.remove'; id: string }
@@ -93,7 +132,9 @@ export type RoomCommand =
   | { type: 'cinema.failed'; id: string };
 /** El servidor solo lo entrega: nunca pasa por la sala. */
 export type SignalMessage = { type: 'voice.signal'; to: string; data: VoiceSignal };
-export type ClientMessage = PlayerMessage | RoomCommand | SignalMessage;
+/** Pregunta, antes de entrar, qué personaje tiene esa clave en esta sala. */
+export type RecallMessage = { type: 'player.recall'; token: string };
+export type ClientMessage = PlayerMessage | WorkMessage | RoomCommand | SignalMessage | RecallMessage;
 
 export type ServerMessage =
   /** now: hora del servidor, para corregir relojes distintos. */
@@ -101,6 +142,9 @@ export type ServerMessage =
   | { type: 'state'; state: RoomState }
   | { type: 'players'; players: Player[] }
   | { type: 'joined'; owner: string }
+  /** Solo le llegan a su dueño. */
+  | { type: 'profile'; profile: Profile; order: Order | null }
+  | { type: 'news'; text: string; /** Lo que ganó, si ganó algo. */ coins?: number }
   | { type: 'ball'; ball: BallState }
   | { type: 'fireworks' }
   | { type: 'voice.signal'; from: string; data: VoiceSignal }

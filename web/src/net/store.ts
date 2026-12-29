@@ -1,14 +1,22 @@
-import { type AvatarLook, type BallState, type ClientMessage, type FloorId, type Player, type RoomState, type ServerMessage, type VoiceMode, type VoiceSignal, cleanCode, floorAt } from '@la-ofi/core';
+import { type AvatarLook, type BallState, CODE_CHARS, type ClientMessage, type FloorId, type Order, type Player, type Profile, type RoomState, type ServerMessage, type VoiceMode, type VoiceSignal, cleanCode, floorAt } from '@la-ofi/core';
 
 /** idle = todavía no elegiste sala. missing y full no se reintentan. */
 export type Connection = 'idle' | 'connecting' | 'online' | 'offline' | 'missing' | 'full';
 /** Quién está y en qué piso. Cambia mucho menos que las posiciones, así la interfaz no se redibuja a cada paso. */
 export interface Person { id: string; name: string; look: AvatarLook; owner: string; floor: FloorId; seated: boolean; voice: VoiceMode | null }
 
-/** Clave secreta de este navegador: con ella se recupera el puesto al volver. */
+const KEY = 'la-ofi-clave', grouped = (v: string) => v.match(/.{4}/g)!.join('-');
+/** Clave secreta de este navegador: es el código personal con el que se recuperan el personaje y el puesto. */
 function ownToken(): string {
-  const make = () => Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, '0')).join('');
-  try { let t = localStorage.getItem('la-ofi-clave'); if (!t) localStorage.setItem('la-ofi-clave', (t = make())); return t; } catch { return make(); }
+  // Los bytes de 248 para arriba se descartan: así todas las letras salen igual de seguido.
+  const make = () => { let out = ''; while (out.length < 16) for (const b of crypto.getRandomValues(new Uint8Array(32))) if (b < 248 && out.length < 16) out += CODE_CHARS[b % 31]; return grouped(out); };
+  try { let t = localStorage.getItem(KEY); if (!t) localStorage.setItem(KEY, (t = make())); return t; } catch { return make(); }
+}
+
+/** El código como lo escribió alguien, en su forma exacta. Los primeros navegadores tienen uno de 36 letras y números. */
+function typedKey(raw: string): string | null {
+  const v = raw.replace(/[^a-z0-9]/gi, '');
+  return /^[0-9a-f]{36}$/i.test(v) ? v.toLowerCase() : v.length === 16 ? grouped(v.toUpperCase()) : null;
 }
 
 /** La sala vista desde este navegador. La usan por igual React y Phaser. */
@@ -23,8 +31,17 @@ export class RoomStore {
   /** Tu huella pública en esta sala. */
   owner: string | null = null;
   rejection: { text: string; n: number } | null = null;
+  /** Tu personaje, el mismo en todas las salas, y el pedido que llevás en esta. */
+  profile: Profile | null = null;
+  order: Order | null = null;
+  /** El servidor ya dijo si tenés un personaje. */
+  recalled = false;
+  recoverError = '';
+  gain: { coins: number; n: number } | null = null;
   /** Avisos de otro navegador para conectarse por voz. */
   onSignal: ((from: string, data: VoiceSignal) => void) | null = null;
+  /** Voz que llega por el servidor. */
+  onVoice: ((from: string, sound: Uint8Array<ArrayBuffer>) => void) | null = null;
   /** Cambian muy seguido: las mira el mapa en cada cuadro, sin avisarle a la interfaz. */
   ball: BallState | null = null;
   shows = 0;
@@ -42,12 +59,34 @@ export class RoomStore {
   subscribe = (f: () => void) => { this.listeners.add(f); return () => { this.listeners.delete(f); }; };
   private ping() { for (const f of this.listeners) f(); }
 
+  get key() { return this.token; }
+  /** Ya pidió entrar y espera la respuesta. */
+  get entering() { return !!this.wanted; }
+  /** Pregunta por tu personaje; insiste hasta que el juego responda. */
+  async start(wait = 500): Promise<void> {
+    try { this.profile = (await askMe({ token: this.token })).profile; this.recalled = true; this.ping(); } catch { setTimeout(() => void this.start(Math.min(wait * 2, 8000)), wait); }
+  }
+  /** Crea tu personaje o lo cambia. Devuelve el motivo si no se pudo. */
+  async saveMe(name: string, look: AvatarLook): Promise<string | null> {
+    try { const r = await askMe({ token: this.token, name, look }); if (!r.profile) return r.error ?? 'No se pudo guardar'; this.profile = r.profile; this.ping(); return null; } catch { return 'Sin conexión. Probá de nuevo'; }
+  }
+  /** Cambia al personaje de ese código, si existe. */
+  async recover(raw: string): Promise<boolean> {
+    const c = typedKey(raw), fail = (why: string) => { this.recoverError = why; this.ping(); return false; };
+    if (!c) return fail('Ese código no está completo');
+    let found: Profile | null; try { found = (await askMe({ token: c })).profile; } catch { return fail('Sin conexión. Probá de nuevo'); }
+    if (!found) return fail('No hay ningún personaje con ese código');
+    this.token = c; try { localStorage.setItem(KEY, c); } catch { /* sin almacenamiento */ }
+    this.profile = found; this.recoverError = ''; this.ping(); return true;
+  }
+
   /** La hora del servidor: los relojes de tus amigos pueden no coincidir. */
   now() { return Date.now() + this.skew; }
   get myDesk() { return this.state?.desks.find((d) => d.owner === this.owner) ?? null; }
 
-  open(raw: string) {
-    this.close();
+  /** Con enter, entra apenas abre. Sin eso, primero muestra quién está. */
+  open(raw: string, enter = false) {
+    this.close(); if (enter && this.profile) this.wanted = { name: this.profile.name, look: this.profile.look };
     this.code = cleanCode(raw); this.connection = 'connecting';
     history.replaceState(null, '', `?sala=${this.code}`);
     this.dial(); this.ping();
@@ -56,12 +95,17 @@ export class RoomStore {
   close() {
     clearTimeout(this.timer);
     const ws = this.ws; this.ws = null; ws?.close();
-    Object.assign(this, { state: null, connection: 'idle', code: null, players: [], people: [], me: null, owner: null, wanted: null, spot: null, seat: null, rejection: null, retry: 500 });
+    Object.assign(this, { state: null, connection: 'idle', code: null, players: [], people: [], me: null, owner: null, wanted: null, spot: null, seat: null, rejection: null, retry: 500, order: null, recoverError: '', gain: null });
     history.replaceState(null, '', location.pathname); this.ping();
   }
   private dial() {
     const ws = (this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?sala=${this.code}`));
-    ws.onmessage = (e) => { if (this.ws === ws) this.receive(JSON.parse(e.data)); };
+    ws.binaryType = 'arraybuffer';
+    ws.onmessage = (e) => {
+      if (this.ws !== ws) return;
+      if (typeof e.data === 'string') this.receive(JSON.parse(e.data));
+      else { const b = new Uint8Array(e.data as ArrayBuffer); this.onVoice?.(String.fromCharCode(...b.subarray(0, 8)), b.slice(8)); }
+    };
     ws.onclose = (e) => {
       if (this.ws !== ws) return;
       this.connection = e.code === 4404 ? 'missing' : e.code === 4429 ? 'full' : 'offline';
@@ -70,6 +114,13 @@ export class RoomStore {
     };
   }
   send(m: ClientMessage) { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); }
+  /** Manda un pedacito de voz a esas personas. Si la conexión viene atrasada, se saltea. */
+  sendVoice(to: string[], sound: Uint8Array) {
+    if (this.ws?.readyState !== WebSocket.OPEN || this.ws.bufferedAmount > 20_000) return;
+    const b = new Uint8Array(1 + to.length * 8 + sound.length); b[0] = to.length;
+    to.forEach((id, i) => { for (let k = 0; k < 8; k++) b[1 + i * 8 + k] = id.charCodeAt(k); });
+    b.set(sound, 1 + to.length * 8); this.ws.send(b);
+  }
   join(name: string, look: AvatarLook) { this.wanted = { name, look }; this.send({ type: 'player.join', name, look, token: this.token }); }
   /** Lo que hace tu muñeco. Se recuerda dónde está para volver ahí tras un corte. */
   act(m: ClientMessage) {
@@ -85,6 +136,8 @@ export class RoomStore {
         this.you = m.you; this.skew = m.now - Date.now(); this.state = m.state; this.me = null; this.connection = 'online'; this.retry = 500; this.setPlayers(m.players);
         if (this.wanted) this.send({ type: 'player.join', ...this.wanted, token: this.token, ...this.spot });
         break;
+      case 'profile': this.recalled = true; this.profile = m.profile; this.order = m.order; break;
+      case 'news': if (m.coins) this.gain = { coins: m.coins, n: ++this.n }; return this.notice(m.text);
       case 'joined': {
         const back = !this.me && this.seat !== null;
         this.me = this.you; this.owner = m.owner;
@@ -96,7 +149,7 @@ export class RoomStore {
       case 'ball': this.ball = m.ball; return;
       case 'fireworks': this.shows++; return;
       case 'voice.signal': this.onSignal?.(m.from, m.data); return;
-      case 'rejected': return this.notice(m.reason);
+      case 'rejected': if (!this.me) this.wanted = null; return this.notice(m.reason);
     }
     this.ping();
   }
@@ -105,6 +158,13 @@ export class RoomStore {
     const people = players.map(({ id, name, look, owner, x, seat, voice }): Person => ({ id, name, look, owner, floor: floorAt(x).id, seated: seat !== null, voice }));
     if (JSON.stringify(people) !== JSON.stringify(this.people)) this.people = people;
   }
+}
+
+async function askMe(body: object): Promise<{ profile: Profile | null; error?: string }> {
+  const res = await fetch('/api/me', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const r = (await res.json()) as { profile?: Profile | null; error?: string };
+  if (res.status >= 500) throw new Error(r.error);
+  return { profile: r.profile ?? null, error: r.error };
 }
 
 /** Pide una sala nueva y devuelve su código. */

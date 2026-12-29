@@ -1,84 +1,76 @@
 import { type FormEvent, type ReactNode, useState } from 'react';
-import { AVATAR_OPTIONS, type AvatarLook, MAX, cleanCode, isCode } from '@la-ofi/core';
+import { MAX, cleanCode, isCode } from '@la-ofi/core';
 import { avatarKey } from '../game/art/character';
 import { createRoom } from '../net/store';
 import { useFrom, usePeople, useRoom, useStore, useUi } from './hooks';
 import { Portrait } from './icons';
-import { Button } from './kit';
-import { ui } from './state';
-
-const PARTS: [keyof AvatarLook, string][] = [['skin', 'Piel'], ['style', 'Peinado'], ['hair', 'Color de pelo'], ['outfit', 'Ropa'], ['color', 'Color de ropa'], ['pants', 'Pantalón'], ['extra', 'Accesorio']];
-
-/** Creador de muñecos. Se usa al entrar y para cambiarse después. */
-export function Creator({ action, onDone }: { action: string; onDone: () => void }) {
-  const store = useStore(), { avatar } = useUi();
-  const [name, setName] = useState(avatar.name), [look, setLook] = useState(avatar.look);
-  const turn = (k: keyof AvatarLook, d: number) => setLook((l) => ({ ...l, [k]: ((l[k] ?? 0) + d + AVATAR_OPTIONS[k]) % AVATAR_OPTIONS[k] }));
-  const random = () => setLook(Object.fromEntries(Object.entries(AVATAR_OPTIONS).map(([k, n]) => [k, Math.floor(Math.random() * n)])) as unknown as AvatarLook);
-  const submit = (e: FormEvent) => { e.preventDefault(); const n = name.trim(); if (!n) return; ui.set({ avatar: { name: n, look } }); store.join(n, look); onDone(); };
-  return (
-    <form onSubmit={submit} className="creator">
-      <div className="stage big"><Portrait key={avatarKey(look)} id={avatarKey(look)} scale={5} /></div>
-      <div className="parts">
-        <label htmlFor="av-name">Tu nombre</label>
-        <input id="av-name" value={name} maxLength={MAX.name} onChange={(e) => setName(e.target.value)} placeholder="Cómo te van a ver" autoComplete="off" autoFocus={!avatar.name} />
-        {PARTS.map(([k, label]) => (
-          <div key={k} className="slot picker" role="group" aria-label={label}>
-            <Button aria-label={`${label}: anterior`} onClick={() => turn(k, -1)}>&lt;</Button><span>{label}</span><b>{(look[k] ?? 0) + 1}/{AVATAR_OPTIONS[k]}</b><Button aria-label={`${label}: siguiente`} onClick={() => turn(k, 1)}>&gt;</Button>
-          </div>
-        ))}
-      </div>
-      <div className="line pair"><Button onClick={random}>Al azar</Button><Button tone="main" type="submit" disabled={!name.trim()}>{action}</Button></div>
-    </form>
-  );
-}
+import { Coins } from './life';
+import { Creator } from './creator';
+import { Button, Face } from './kit';
 
 const Frame = ({ children }: { children: ReactNode }) => <div className="title"><h1><span>LA</span> <span>OFI</span></h1>{children}</div>;
 
 export function Entry() {
-  const store = useStore(), connection = useFrom((s) => s.connection), ready = useFrom((s) => !!s.state);
-  if (connection === 'idle') return <Lobby />;
-  if (ready && connection !== 'missing' && connection !== 'full') return <EnterRoom />;
+  const store = useStore(), connection = useFrom((s) => s.connection), known = useFrom((s) => s.recalled), profile = useFrom((s) => s.profile), here = useFrom((s) => !!s.state && !s.me), [edit, setEdit] = useState(false);
+  if (!known) return <Frame><p>Conectando...</p></Frame>;
+  // Primero el personaje, que es uno solo; después, la sala.
+  if (!profile || edit) return <Character onDone={() => setEdit(false)} />;
+  if (connection === 'idle') return <Lobby onEdit={() => setEdit(true)} />;
+  if (here && connection === 'online' && !store.entering) return <EnterRoom onEdit={() => setEdit(true)} />;
   return <Frame><div className="box entry">
-    <p>{{ missing: `No existe ninguna sala con el código ${store.code}.`, full: 'La sala está llena. Probá en un rato.', offline: 'No hay conexión con el juego. Probando de nuevo...', connecting: 'Abriendo la sala...', online: '' }[connection]}</p>
+    <p>{{ missing: `No existe ninguna sala con el código ${store.code}.`, full: 'La sala está llena. Probá en un rato.', offline: 'Sin conexión. Reconectando...', connecting: 'Abriendo la sala...', online: 'Entrando...' }[connection]}</p>
     <Button onClick={() => store.close()}>Volver al inicio</Button>
   </div></Frame>;
 }
 
-function Lobby() {
+/** Crear el personaje, o cambiarlo, sin estar en ninguna sala. */
+function Character({ onDone }: { onDone: () => void }) {
+  const profile = useFrom((s) => s.profile), key = useFrom((s) => s.key);
+  return <div className="title"><Creator key={key} recover title={profile ? 'Tu personaje' : 'Creá tu personaje'} action={profile ? 'Guardar' : 'Continuar'} onDone={onDone} onClose={profile ? onDone : undefined} /></div>;
+}
+/** Quién sos, arriba de las salas. */
+function Mine({ onEdit }: { onEdit: () => void }) {
+  const p = useFrom((s) => s.profile)!;
+  return <div className="mine line"><span className="face"><Face look={p.look} /></span><b className="grow">{p.name}</b><Coins n={p.coins} /><Button onClick={onEdit}>Cambiar</Button></div>;
+}
+
+function Lobby({ onEdit }: { onEdit: () => void }) {
   const store = useStore(), { rooms } = useUi();
   const [name, setName] = useState(''), [code, setCode] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const create = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true); setError('');
-    try { store.open(await createRoom(name)); } catch (x) { setError((x as Error).message); setBusy(false); }
+    try { store.open(await createRoom(name), true); } catch (x) { setError((x as Error).message); setBusy(false); }
   };
   // También vale pegar el link entero.
   const typed = cleanCode(/[?&]sala=([^&#]+)/i.exec(code)?.[1] ?? code);
   return <Frame>
-    <p>Tu oficina virtual con amigos</p>
+    <div className="box who-am-i"><Mine onEdit={onEdit} /></div>
     <div className="entries">
       <form className="box entry" onSubmit={create}>
-        <h2>Armar una sala</h2>
+        <h2>Crear una sala</h2>
         <label htmlFor="r-name">Nombre de la sala</label>
-        <input id="r-name" value={name} maxLength={MAX.room} onChange={(e) => setName(e.target.value)} placeholder="La ofi de los pibes" autoComplete="off" />
+        <input id="r-name" value={name} maxLength={MAX.room} onChange={(e) => setName(e.target.value)} placeholder="Mi sala" autoComplete="off" />
         <Button tone="main" type="submit" disabled={!name.trim() || busy}>{busy ? 'Creando...' : 'Crear sala'}</Button>
         {error && <p className="reason" role="alert">{error}</p>}
       </form>
-      <form className="box entry" onSubmit={(e) => { e.preventDefault(); if (isCode(typed)) store.open(typed); }}>
-        <h2>Ir a la de un amigo</h2>
+      <form className="box entry" onSubmit={(e) => { e.preventDefault(); if (isCode(typed)) store.open(typed, true); }}>
+        <h2>Entrar a una sala</h2>
         <label htmlFor="r-code">Código o link</label>
-        <input id="r-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="K7M2QX" autoComplete="off" autoCapitalize="characters" spellCheck={false} />
+        <input id="r-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="ABC123" autoComplete="off" autoCapitalize="characters" spellCheck={false} />
         <Button tone="main" type="submit" disabled={!isCode(typed)}>Entrar</Button>
       </form>
     </div>
-    {rooms.length > 0 && <div className="recent"><span>Volver a</span>{rooms.map((r) => <Button key={r.code} onClick={() => store.open(r.code)}>{r.name}</Button>)}</div>}
+    {rooms.length > 0 && <div className="recent"><span>Recientes</span>{rooms.map((r) => <Button key={r.code} onClick={() => store.open(r.code, true)}>{r.name}</Button>)}</div>}
   </Frame>;
 }
 
-function EnterRoom() {
-  const store = useStore(), room = useRoom(), people = usePeople();
-  return <div className="title"><div className="box entry wide">
-    <div className="line"><div className="grow"><h2>{room.name}</h2><small>{people.length ? `Ahora están: ${people.map((p) => p.name).join(', ')}` : 'Todavía no hay nadie. Sos el primero en llegar.'}</small></div><Button onClick={() => store.close()}>Volver</Button></div>
-    <Creator action="Entrar" onDone={() => {}} />
+/** Al llegar por un link: quién está, y a entrar. */
+function EnterRoom({ onEdit }: { onEdit: () => void }) {
+  const store = useStore(), room = useRoom(), people = usePeople(), profile = useFrom((s) => s.profile)!;
+  return <div className="title"><div className="box entry">
+    <div className="line"><div className="grow"><h2>{room.name}</h2><small>{people.length ? `En la sala: ${people.map((p) => p.name).join(', ')}` : 'No hay nadie todavía'}</small></div><Button onClick={() => store.close()}>Volver</Button></div>
+    <div className="stage big"><Portrait key={avatarKey(profile.look)} id={avatarKey(profile.look)} scale={5} /></div>
+    <Mine onEdit={onEdit} />
+    <Button tone="main" autoFocus onClick={() => store.join(profile.name, profile.look)}>Entrar</Button>
   </div></div>;
 }

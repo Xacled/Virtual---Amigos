@@ -1,32 +1,72 @@
-import { ALL_ROOMS, CITY_H, CITY_ROOMS, CITY_W, CORRIDOR, DESKS, ENTRANCE, type Floor, MAP_H, MAP_W, PROPS, floorAt, roomAt } from '@la-ofi/core';
+import { ALL_ROOMS, CITY_H, CITY_ROOMS, CITY_W, CITY_X0, CORRIDOR, DESKS, ENTRANCE, type Floor, MAP_H, MAP_W, PROPS, floorAt, roomAt } from '@la-ofi/core';
+import { deskFrames, pieceFrames } from './furniture';
 import { EDGE, type Rect, T, WALL, RISE, iso, pick, shift, siteOf } from '../iso';
 
-/** Luz por celdas de 4 px con tramado, para que también se vea pixelada. */
+/** Luz y sombra se calculan en celdas de 4 px y se muestran suavizadas: así los bordes salen parejos, sin escalones. */
 export const CELL = 4;
-const C = T / CELL, sizeOf = (f: Floor) => (f.id === 3 ? [CITY_W * C, CITY_H * C] : [MAP_W * C, MAP_H * C]);
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16 - 0.5);
+const C = T / CELL, sizeOf = (f: Floor) => (f.id === 3 ? [(CITY_W - CITY_X0) * C, CITY_H * C] : [MAP_W * C, MAP_H * C]);
+/** Difumina `n` valores por celda, primero a lo ancho y después a lo alto. */
+function blur(v: Float32Array, W: number, H: number, n: number, times: number) {
+  const pass = (step: number, count: number, line: number, lines: number) => {
+    for (let l = 0; l < lines; l++) for (let c = 0; c < n; c++) {
+      let i = l * line + c, before = v[i];
+      for (let k = 0; k < count; k++, i += step) { const now = v[i], after = k < count - 1 ? v[i + step] : now; v[i] = (before + now * 2 + after) / 4; before = now; }
+    }
+  };
+  for (let t = 0; t < times; t++) { pass(n, W, W * n, H); pass(W * n, H, n, W); }
+}
+/** Dónde empieza el plano de cada mapa: el de la ciudad arranca antes del cero. */
+const startOf = (f: Floor) => (f.id === 3 ? f.x + CITY_X0 : f.x);
 type RGB = [number, number, number];
 const WARM: RGB = [1, 0.78, 0.48], COOL: RGB = [0.45, 0.72, 1], GREEN: RGB = [0.5, 1, 0.6], VIOLET: RGB = [0.8, 0.6, 1];
 
-/** Lámparas de un piso, calculadas sobre el plano. */
-function lampsOf(floor: Floor): Float32Array {
+/** Una lámpara, para saber hacia dónde tira la sombra cada uno. */
+export interface Lamp { x: number; y: number; r: number }
+/** Lo que tapa la luz: huella en celdas y alto en píxeles. */
+interface Block { x: number; y: number; w: number; h: number; tall: number }
+/** Se apoyan planos en el piso, o son solo un caño. */
+const FLAT = /^(lona|manta|flowers|sandcastle|farol|sign|flag|lamp$|pictograma)/, CANOPY = /^(tree|palm|shade|parasol)/;
+const sizes = new Map<string, number>();
+const tallOf = (key: string, make: () => { H: number; w: number; d: number }) => { let t = sizes.get(key); if (t === undefined) { const s = make(); sizes.set(key, (t = s.H - (s.w + s.d) / 2 - 4)); } return t; };
+function blocksOf(floor: Floor): Block[] {
+  const out: Block[] = [], x0 = startOf(floor);
+  for (const p of PROPS) if (floorAt(p.x) === floor && !FLAT.test(p.kind)) {
+    const tall = tallOf(p.kind, () => pieceFrames(p.kind)[0]), fat = CANOPY.test(p.kind) ? 2 : 0;
+    if (tall > 6) out.push({ x: (p.x - x0) * C + 0.5 - fat, y: p.y * C + 0.5 - fat, w: p.w * C - 1 + fat * 2, h: p.h * C - 1 + fat * 2, tall });
+  }
+  for (const d of DESKS) if (floorAt(d.x) === floor) out.push({ x: (d.x - x0) * C, y: d.y * C, w: 3 * C, h: C, tall: tallOf('desk', () => deskFrames(d.screen, d.facing)[0]) });
+  return out;
+}
+
+/** Lámparas de un piso, calculadas sobre el plano. Se sigue cada rayo de luz: lo que hay en el medio hace sombra. */
+function lampsOf(floor: Floor, blocks: Block[], found: Lamp[]): Float32Array {
+  const x0 = startOf(floor), [GW, GH] = sizeOf(floor), solid = new Uint16Array(GW * GH);
+  blocks.forEach((b, i) => { if (b.tall > 14) for (let y = Math.max(0, Math.floor(b.y)); y < Math.min(GH, b.y + b.h); y++) for (let x = Math.max(0, Math.floor(b.x)); x < Math.min(GW, b.x + b.w); x++) solid[y * GW + x] = i + 1; });
+  /** Cuánta luz llega de (cx, cy) a (x, y). El mueble que la da y el que la recibe no cuentan. */
+  const reach = (cx: number, cy: number, x: number, y: number) => {
+    const n = Math.ceil(Math.hypot(x - cx, y - cy)), own = solid[Math.floor(cy) * GW + Math.floor(cx)], end = solid[y * GW + x]; let shut = 0;
+    for (let i = 3; i < n; i++) { const s = solid[Math.floor(cy + ((y - cy) * i) / n) * GW + Math.floor(cx + ((x - cx) * i) / n)]; if (s && s !== own && s !== end) shut++; }
+    return shut ? Math.max(0.22, 1 - shut * 0.3) : 1;
+  };
   const [W, H] = sizeOf(floor), lamps = new Float32Array(W * H * 3);
   // En la ciudad la luz se apaga de a poco contra el borde del mapa, que no tiene pared.
   const edge = (x: number, y: number) => (floor.id === 3 ? Math.min(1, Math.max(0, W - 3 - x) / 14, Math.max(0, H - 5 - y) / 14, Math.max(0, x - 3) / 8) : 1);
+  let through = 1;
   const light = (tx: number, ty: number, r: number, color: RGB, power: number, area: number[]) => {
     const cx = tx * C, cy = ty * C, rr = r * C;
+    found.push({ x: x0 + tx, y: ty, r });
     for (let y = Math.max(area[1] * C, Math.floor(cy - rr)); y < Math.min((area[1] + area[3]) * C, cy + rr); y++)
       for (let x = Math.max(area[0] * C, Math.floor(cx - rr)); x < Math.min((area[0] + area[2]) * C, cx + rr); x++) {
         const v = 1 - Math.hypot(x + 0.5 - cx, y + 0.5 - cy) / rr;
-        if (v > 0) for (let k = 0; k < 3; k++) lamps[(y * W + x) * 3 + k] += color[k] * power * Math.min(1, v * 1.3) * edge(x, y);
+        if (v > 0) for (let k = 0; k < 3; k++) lamps[(y * W + x) * 3 + k] += color[k] * power * Math.min(1, v * 1.3) * edge(x, y) * (k ? through : (through = reach(cx, cy, x, y)));
       }
   };
   for (const r of ALL_ROOMS) {
     if (floorAt(r.floor.x) !== floor) continue;
-    const f = r.floor, fx = f.x - floor.x, clip = [fx - 0.5, f.y - 0.5, f.w + 1, f.h + 1], has = (o: { x: number; y: number }) => o.x >= f.x && o.x < f.x + f.w && o.y >= f.y && o.y < f.y + f.h;
-    for (const d of DESKS) if (has(d)) light(d.x - floor.x + 1.5, d.y + 0.5, 3.6, d.facing === 'up' ? COOL : WARM, 0.75, clip);
+    const f = r.floor, fx = f.x - x0, clip = [fx - 0.5, f.y - 0.5, f.w + 1, f.h + 1], has = (o: { x: number; y: number }) => o.x >= f.x && o.x < f.x + f.w && o.y >= f.y && o.y < f.y + f.h;
+    for (const d of DESKS) if (has(d)) light(d.x - x0 + 1.5, d.y + 0.5, 3.6, d.facing === 'up' ? COOL : WARM, 0.75, clip);
     for (const p of PROPS) if (has(p)) {
-      const at = (dx: number, dy: number, rad: number, c: RGB, power: number) => light(p.x - floor.x + dx, p.y + dy, rad, c, power, clip);
+      const at = (dx: number, dy: number, rad: number, c: RGB, power: number) => light(p.x - x0 + dx, p.y + dy, rad, c, power, clip);
       switch (p.kind) {
         case 'lamp': at(0.5, 0.5, 6, WARM, 1); break;
         case 'core': at(1, 0.5, 5.5, GREEN, 0.9); break;
@@ -44,19 +84,20 @@ function lampsOf(floor: Floor): Float32Array {
     }
   }
   if (floor.id === 3) {
-    const all = [0, 0, CITY_W, CITY_H];
-    for (const { id, floor: f } of CITY_ROOMS) for (let x = 2.5; x < f.w; x += 5) for (const y of [2.5, 7]) light(f.x - floor.x + x, f.y + y, 5.5, id === 'disco' ? VIOLET : WARM, id === 'cine' ? 0.35 : 0.75, [f.x - floor.x - 0.5, f.y - 0.5, f.w + 1, f.h + 1]);
+    const all = [0, 0, CITY_W - CITY_X0, CITY_H];
+    for (const { id, floor: f } of CITY_ROOMS) for (let x = 2.5; x < f.w; x += 5) for (const y of [2.5, 7]) light(f.x - x0 + x, f.y + y, 5.5, id === 'disco' ? VIOLET : WARM, id === 'cine' ? 0.35 : 0.75, [f.x - x0 - 0.5, f.y - 0.5, f.w + 1, f.h + 1]);
     for (const p of PROPS) if (floorAt(p.x) === floor) {
-      const x = p.x - floor.x;
+      const x = p.x - x0;
       if (p.kind === 'farol') light(x + 0.5, p.y + 0.5, 7, WARM, 1, all);
       if (p.kind === 'fountain') light(x + 2, p.y + 2, 6, COOL, 0.8, all);
-      if (/^(casa|local|municipal|terminal|galpon|fabrica)/.test(p.kind)) light(x + p.w / 2, p.y + p.h + 0.8, 4.5, WARM, 0.75, all);
+      if (/^(casa|local|municipal|terminal|correo|anden|galpon|fabrica)/.test(p.kind)) light(x + p.w / 2, p.y + p.h + 0.8, 4.5, WARM, 0.75, all);
+      if (p.kind === 'goalW') for (const k of [5, 14]) light(x + k, p.y + 2, 9, WARM, 0.7, all);
       if (p.kind === 'faro') light(x + 1.5, p.y + 1.5, 11, WARM, 1, all);
       if (p.kind === 'noria') light(x + 3, p.y + 2, 8, VIOLET, 0.9, all);
       if (p.kind === 'obelisco') light(x + 1.5, p.y + 1.5, 6, COOL, 0.9, all);
-      if (p.kind === 'kiosk' || p.kind === 'iceCream' || p.kind === 'score' || p.kind === 'busStop') light(x + p.w / 2, p.y + 1, 4.5, WARM, 0.8, all);
+      if (p.kind === 'kiosk' || p.kind === 'iceCream' || p.kind === 'score' || p.kind === 'busStop' || p.kind === 'calesita') light(x + p.w / 2, p.y + 1, 4.5, WARM, 0.8, all);
     }
-    for (const r of CITY_ROOMS) light(r.door.x - floor.x + 1, r.door.y + 1.5, 5, WARM, 0.8, all);
+    for (const r of CITY_ROOMS) light(r.door.x - x0 + 1, r.door.y + 1.5, 5, WARM, 0.8, all);
     return lamps;
   }
   const k = [CORRIDOR.x, CORRIDOR.y - 0.5, CORRIDOR.w + 0.5, CORRIDOR.h + 1];
@@ -77,6 +118,13 @@ export class Lighting {
   /** Cuán de noche es, de 0 a 1. */
   night = 0;
   private lamps: Float32Array;
+  /** Sombras apoyadas en el piso: van debajo de los muebles y de la gente. */
+  readonly ground2 = document.createElement('canvas');
+  readonly sources: Lamp[] = [];
+  private blocks: Block[];
+  private flat: Uint8Array;
+  /** Largo de las sombras del sol respecto de lo alto que es cada cosa. */
+  sun = 0.5;
   private last = -1;
   /** Color de la luz exterior, para teñir lo que rodea al mapa. */
   outdoor = 0xffffff;
@@ -84,12 +132,13 @@ export class Lighting {
   constructor(private floor: Floor) {
     const GROUND = (this.ground = siteOf(floor.id).ground), GW = GROUND.w / CELL, GH = GROUND.h / CELL, [W] = sizeOf(floor);
     this.size = [GW, GH]; this.source = new Int32Array(GW * GH).fill(-1); this.open = new Uint8Array(GW * GH); this.glow = new Float32Array(GW * GH);
-    this.lamps = lampsOf(floor);
-    this.canvas.width = GW; this.canvas.height = GH;
+    this.blocks = blocksOf(floor); this.lamps = lampsOf(floor, this.blocks, this.sources); this.flat = new Uint8Array(GW * GH);
+    this.canvas.width = this.ground2.width = GW; this.canvas.height = this.ground2.height = GH;
     for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
-      const px = GROUND.x + shift(floor.id) + (i + 0.5) * CELL, py = GROUND.y + (j + 0.5) * CELL, at = (floor.id === 3 && this.shopWall(px, py)) || (pick(px, py) ?? this.wallAt(px, py));
+      const px = GROUND.x + shift(floor.id) + (i + 0.5) * CELL, py = GROUND.y + (j + 0.5) * CELL, wall = floor.id === 3 ? this.shopWall(px, py) : null, ground = wall ? null : pick(px, py), at = wall ?? ground ?? this.wallAt(px, py);
       if (!at) continue;
-      const x = at.x - floor.x;
+      this.flat[j * GW + i] = ground ? 1 : 0;
+      const x = at.x - startOf(floor);
       this.source[j * GW + i] = Math.floor(at.y * C) * W + Math.floor(x * C);
       this.open[j * GW + i] = floor.id === 3 ? (roomAt(at.x, at.y) ? 0 : 1) : floor.id === 2 && x > 25.5 && at.y > 18.5 ? 1 : 0;
     }
@@ -112,8 +161,8 @@ export class Lighting {
   }
   /** Lo mismo para los locales de la ciudad, que están en distintas manzanas. */
   private shopWall(px: number, py: number) {
-    const o = iso(this.floor.x, 0);
-    for (const { floor: r } of CITY_ROOMS) { const x = (px - o.x) / T + r.y, foot = o.y + ((x + r.y) * T) / 2; if (x >= r.x - this.floor.x && x < r.x - this.floor.x + r.w && py > foot - WALL - 6 && py <= foot + 4) return { x: this.floor.x + x, y: r.y + 0.1 }; }
+    const x0 = startOf(this.floor), o = iso(x0, 0);
+    for (const { floor: r } of CITY_ROOMS) { const x = (px - o.x) / T + r.y, foot = o.y + ((x + r.y) * T) / 2; if (x >= r.x - x0 && x < r.x - x0 + r.w && py > foot - WALL - 6 && py <= foot + 4) return { x: x0 + x, y: r.y + 0.1 }; }
     return null;
   }
   private halo(p: { x: number; y: number }, r: number, power: number) {
@@ -139,17 +188,34 @@ export class Lighting {
     const out: RGB = [mix(0.27, 1) + dusk * 0.14, mix(0.32, 1) - dusk * 0.03, mix(0.58, 0.97) - dusk * 0.12];
     this.outdoor = out.reduce((n, v) => n * 256 + Math.round(Math.max(0, Math.min(1, v)) * 255), 0);
     const ins: RGB = [mix(0.4, 0.95) + dusk * 0.07, mix(0.4, 0.94) - dusk * 0.01, mix(0.62, 0.94) - dusk * 0.06];
-    const lamp = 0.62 * (1 - day), STEP = 26;
+    const lamp = 0.62 * (1 - day), tone = new Float32Array(GW * GH * 3);
     const ctx = this.canvas.getContext('2d')!, im = ctx.createImageData(GW, GH), a = im.data;
     for (let i = 0; i < GW * GH; i++) {
-      const src = this.source[i], b = src >= 0 && !this.open[i] ? ins : out, d = BAYER[(i % GW) % 4 + (Math.floor(i / GW) % 4) * 4] * 0.9;
-      for (let k = 0; k < 3; k++) {
-        const v = b[k] + (src >= 0 ? this.lamps[src * 3 + k] : this.glow[i] * WARM[k]) * lamp;
-        a[i * 4 + k] = (Math.round(v * STEP + d) / STEP) * 255;
-      }
-      a[i * 4 + 3] = 255;
+      const src = this.source[i], b = src >= 0 && !this.open[i] ? ins : out;
+      for (let k = 0; k < 3; k++) tone[i * 3 + k] = Math.min(1, b[k] + (src >= 0 ? this.lamps[src * 3 + k] : this.glow[i] * WARM[k]) * lamp);
     }
+    blur(tone, GW, GH, 3, 2);
+    for (let i = 0; i < GW * GH; i++) { for (let k = 0; k < 3; k++) a[i * 4 + k] = tone[i * 3 + k] * 255; a[i * 4 + 3] = 255; }
     ctx.putImageData(im, 0, 0);
+    this.shade(h, day);
     return true;
+  }
+  /** Sombras del sol (o de la luna) y el oscuro del pie de cada cosa. El sol entra por la izquierda, como en los dibujos. */
+  private shade(h: number, day: number) {
+    const [W, H] = sizeOf(this.floor), cast = new Float32Array(W * H), foot = new Float32Array(W * H), [GW, GH] = this.size;
+    this.sun = day > 0.05 ? 0.34 + Math.min(1, Math.abs(h - 13) / 6) ** 2 * 0.75 : 0.5;
+    for (const b of this.blocks) {
+      const n = Math.min(40, (b.tall / CELL) * this.sun), x0 = Math.floor(b.x), y0 = Math.floor(b.y), x1 = Math.ceil(b.x + b.w), y1 = Math.ceil(b.y + b.h);
+      for (let k = 0; k <= n; k++) { const dx = Math.round(k * 0.8), dy = Math.round(-k * 0.5), v = 1 - (k / (n + 1)) * 0.35; for (let y = Math.max(0, y0 + dy); y < Math.min(H, y1 + dy); y++) for (let x = Math.max(0, x0 + dx); x < Math.min(W, x1 + dx); x++) { const i = y * W + x; if (cast[i] < v) cast[i] = v; } }
+      const R = 3; for (let y = Math.max(0, y0 - R); y < Math.min(H, y1 + R); y++) for (let x = Math.max(0, x0 - R); x < Math.min(W, x1 + R); x++) { const d = Math.hypot(Math.max(x0 - x, 0, x - x1 + 1), Math.max(y0 - y, 0, y - y1 + 1)), v = 1 - d / (R + 0.5); if (v > foot[y * W + x]) foot[y * W + x] = v; }
+    }
+    const ctx = this.ground2.getContext('2d')!, im = ctx.createImageData(GW, GH), a = im.data, dark = new Float32Array(GW * GH);
+    for (let i = 0; i < GW * GH; i++) {
+      if (!this.flat[i]) continue; const s = this.source[i], out = this.open[i], v = Math.max(foot[s] * 0.3, out ? cast[s] * (0.13 + day * 0.24) : 0);
+      dark[i] = v;
+    }
+    blur(dark, GW, GH, 1, 2);
+    for (let i = 0; i < GW * GH; i++) { a[i * 4] = 30; a[i * 4 + 1] = 20; a[i * 4 + 2] = 62; a[i * 4 + 3] = dark[i] * 255; }
+    ctx.putImageData(im, 0, 0);
   }
 }

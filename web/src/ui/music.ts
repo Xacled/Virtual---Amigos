@@ -26,8 +26,8 @@ class MusicBox {
   private track: TrackId | null = null;
   private step = 0; private next = 0; private timer = 0;
 
-  /** near = estás en el piso de la fiesta; si no, se escucha apagada, como a través del techo. */
-  update(track: TrackId | null, near: boolean) {
+  /** inside = estás donde suena. Afuera sigue corriendo en silencio, así al volver a entrar no empieza de cero. */
+  update(track: TrackId | null, inside: boolean) {
     if (!track && !this.ctx) return;
     if (!this.ctx) {
       try { this.ctx = new AudioContext(); } catch { return; }
@@ -40,12 +40,19 @@ class MusicBox {
     }
     const c = this.ctx, t = c.currentTime;
     if (c.state === 'suspended') void c.resume();
-    this.out.gain.setTargetAtTime(track ? (near ? 1 : 0.32) : 0, t, 0.25);
-    this.filter.frequency.setTargetAtTime(near ? 9000 : 420, t, 0.25);
+    this.out.gain.setTargetAtTime(track && inside ? 1 : 0, t, 0.12);
+    this.filter.frequency.setTargetAtTime(inside ? 9000 : 420, t, 0.12);
     if (track === this.track) return;
     this.track = track; this.step = 0; this.next = t + 0.1;
     clearInterval(this.timer);
     if (track) this.timer = window.setInterval(() => this.schedule(), 60);
+  }
+
+  bpm(track: TrackId) { return SONGS[track].bpm; }
+  /** Por qué tiempo va el tema que se está escuchando. */
+  beats(track: TrackId): number | null {
+    const c = this.ctx; if (!c || c.state !== 'running' || this.track !== track) return null;
+    return Math.max(0, (this.step - (this.next - c.currentTime + (c.outputLatency || 0)) / (15 / SONGS[track].bpm)) / 4);
   }
 
   private schedule() {

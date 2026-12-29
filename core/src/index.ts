@@ -7,3 +7,6 @@ export * from './room';
 export * from './voice';
 export * from './city';
 export * from './ball';
+export * from './life';
+export * from './people';
+export * from './tempo';

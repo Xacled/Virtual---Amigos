@@ -64,4 +64,19 @@ export function arrowCanvas(): HTMLCanvasElement {
   p.r(3, 0, 5, 4, C.gold).r(3, 0, 5, 1, C.cream).r(0, 4, 11, 1, C.gold).r(1, 5, 9, 1, C.gold).r(2, 6, 7, 1, C.amber).r(3, 7, 5, 1, C.amber).r(4, 8, 3, 1, C.amber);
   return p.outline().canvas;
 }
-export function shadowCanvas(): HTMLCanvasElement { const p = new Px(16, 6); p.r(2, 0, 12, 6, C.ink).r(0, 1, 16, 4, C.ink); return p.canvas; }
+/** El paquete de un reparto. */
+export function parcelCanvas(): HTMLCanvasElement {
+  const p = new Px(12, 11); p.ox = p.oy = 1;
+  return p.r(0, 2, 10, 7, C.tan).r(7, 2, 3, 7, C.wood).r(0, 2, 10, 1, C.sand).r(4, 2, 2, 7, C.coral).r(3, 0, 1, 2, C.coral).r(6, 0, 1, 2, C.coral).outline().canvas;
+}
+/** Una caña con la línea en el agua. Se dibuja hacia la izquierda; bite = la punta se dobla. */
+export function rodCanvas(bite: boolean): HTMLCanvasElement {
+  const p = new Px(26, 34), top = bite ? 6 : 2;
+  for (let x = 4; x <= 22; x++) p.r(x, Math.round(top + ((x - 4) / 18) ** (bite ? 0.6 : 1) * (18 - top)), 1, 2, x > 18 ? C.bark : C.wood);
+  return p.r(4, top + 1, 1, 28 - top, C.white).r(3, 28, 3, 2, C.coral).r(3, 30, 3, 1, C.white).r(bite ? 0 : 2, 32, bite ? 9 : 5, 1, C.ice).canvas;
+}
+/** Óvalo de sombra, al triple de detalle como los muñecos: se muestra a un tercio. */
+export function shadowCanvas(): HTMLCanvasElement {
+  const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = 54; c.height = 24; g.scale(1, 24 / 54);
+  const fade = g.createRadialGradient(27, 27, 14, 27, 27, 27); fade.addColorStop(0, C.ink); fade.addColorStop(1, `${C.ink}00`); g.fillStyle = fade; g.fillRect(0, 0, 54, 54); return c;
+}

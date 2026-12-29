@@ -1,6 +1,6 @@
 import { ALL_ROOMS, CORRIDOR, DANCE_FLOOR, ENTRANCE, type Floor, LIFT, MAP_H, MAP_W, type Place, type Screen, type RoomId, floorAt } from '@la-ofi/core';
 import { EDGE, GROUND, LOW, RISE, T, WALL, iso } from '../iso';
-import { type Sprite, boxSprite } from './furniture';
+import { type Own, type Sprite, boxSprite, own } from './furniture';
 import { Iso, lay, lean, shade } from './isopx';
 import { C } from './palette';
 import { Px, seeded } from './pixels';
@@ -124,15 +124,10 @@ export function plaque(room: Place): HTMLCanvasElement {
   return p.canvas;
 }
 
-export function tree(p: Px, x: number, y: number, v: number) {
-  const [a, b, c] = v % 3 === 0 ? [C.green, C.leaf, C.pine] : v % 3 === 1 ? ['#3d8a58', C.lime, C.pine] : [C.amber, C.gold, C.wood];
-  p.r(x - 11, y - 2, 22, 5, 'rgba(26,20,35,.25)');
-  const s = new Px(34, 46); s.r(14, 30, 6, 14, C.brown).r(14, 30, 2, 14, C.wood).blob(4, 14, 26, 18, a).blob(8, 5, 18, 14, a).blob(1, 18, 32, 10, a);
-  s.d(b, 10, 8, 11, 8, 14, 7, 9, 11, 17, 10, 6, 18, 7, 18, 12, 16, 20, 15, 5, 22, 15, 21, 24, 19, 10, 25, 22, 24).r(10, 7, 6, 2, b).r(6, 17, 5, 2, b).r(17, 14, 4, 1, b);
-  s.r(6, 29, 22, 3, c).d(c, 25, 12, 27, 18, 28, 24, 20, 20, 13, 23, 29, 26, 18, 27); s.outline();
-  p.img(s.canvas, x - 17, y - 44);
-}
-function bush(p: Px, x: number, y: number, fl: string) { const s = new Px(20, 14); s.blob(1, 3, 18, 10, C.green).blob(4, 1, 12, 8, C.green).r(5, 2, 5, 1, C.leaf).r(2, 11, 16, 2, C.pine).d(fl, 5, 5, 10, 4, 14, 6, 8, 8, 13, 9); s.outline(); p.img(s.canvas, x, y); }
+/** Una planta del paisaje: dónde se apoya, en píxeles del dibujo que la contiene, y cuál es. */
+export type Plant = [x: number, y: number, kind: 'treeA' | 'treeB' | 'treeC' | 'treeD' | 'treeE' | 'bush'];
+/** Pinta la sombra; el árbol lo pone la escena. */
+export function tree(p: Px, x: number, y: number, v: number): Plant { for (const [a, b] of [[19, 7], [17, 6], [14, 4.6]]) for (let j = -Math.floor(b); j < b; j++) { const w = Math.round(a * Math.sqrt(1 - (j / b) ** 2)); p.r(x - w + 2, y + j, w * 2, 1, 'rgba(26,20,35,.08)'); } return [x, y, v % 19 === 4 ? 'treeC' : v % 7 === 5 ? 'treeD' : v % 5 === 1 ? 'treeB' : v % 3 ? 'treeE' : 'treeA']; }
 
 
 const px = (tiles: number) => Math.round(tiles * T);
@@ -181,7 +176,8 @@ const brick = (w: number, h: number, windows: boolean) => {
 };
 
 /** Losa, fachada y paredes del fondo de un piso. El origen del lienzo es la esquina (0, 0) de ese piso. */
-export function paintFloor(floor: Floor): Sprite {
+export function paintFloor(floor: Floor): Own & { plants: Plant[] } {
+  const plants: Plant[] = [];
   const f1 = floor.id === 1, below = f1 ? PLINTH : RISE, g = new Iso(MAP_W * T, MAP_H * T, WALL + 40, 60);
   const x1 = px(EDGE.x1), y1 = px(EDGE.y1), x2 = px(EDGE.x2), y2 = px(EDGE.y2), w = x2 - x1, d = y2 - y1;
   // Sombra sobre el pasto
@@ -211,8 +207,8 @@ export function paintFloor(floor: Floor): Sprite {
   g.top(x1, y1, WALL, w, t, CAP_HI).top(x1, y1, WALL, t, d, CAP_HI).top(x1 + 1, y1 + 1, WALL, w - 2, t - 2, CAP).top(x1 + 1, y1 + 1, WALL, t - 2, d - 2, CAP);
   g.south(x1, y1 + t, 0, w, WALL, north.canvas).east(x1 + t, y1, 0, d, WALL, west.canvas);
   g.south(x1, y2, 0, t, WALL, CAP).east(x2, y1, 0, t, WALL, shade(CAP, 0.7));
-  for (let x = x1 + 14; x < x2 - 8; x += 50) bush(g.px, g.ox + x - y2 - 12, g.oy + Math.floor((x + y2) / 2) - 1 + (f1 ? 0 : RISE), [C.pink, C.cream, C.coral][(x / 50 | 0) % 3]);
-  return { canvas: g.canvas, ox: g.ox, oy: g.oy, w: MAP_W * T, d: MAP_H * T };
+  for (let x = x1 + 14; x < x2 - 8; x += 50) plants.push([g.ox + x - y2 - 2, g.oy + Math.floor((x + y2) / 2) + 12 + (f1 ? 0 : RISE), 'bush']);
+  return { ...own(g, MAP_W * T, MAP_H * T), plants };
 }
 
 export interface Part { sprite: Sprite; x: number; y: number }
@@ -251,7 +247,7 @@ export function lowWalls(floor: Floor): Part[] {
 }
 
 /** El terreno: pasto, camino y árboles. */
-export function paintGround(): HTMLCanvasElement {
+export function paintGround(): { canvas: HTMLCanvasElement; plants: Plant[] } {
   const p = new Px(GROUND.w, GROUND.h), rnd = seeded(11), W = p.w, H = p.h;
   p.r(0, 0, W, H, '#6fae55');
   for (let i = 0; i < 9000; i++) { const x = Math.floor(rnd() * W), y = Math.floor(rnd() * H); p.d(rnd() < 0.5 ? '#80c060' : '#5b9a4c', x, y, x + 1, y - 1, x + 2, y); }
@@ -272,8 +268,7 @@ export function paintGround(): HTMLCanvasElement {
     if (rnd() < (near ? 0.35 : 0.12)) continue;
     trees.push([x, y]);
   }
-  trees.sort((a, b) => a[1] - b[1]).forEach(([x, y], i) => tree(p, x, y, i));
-  return p.canvas;
+  return { canvas: p.canvas, plants: trees.sort((a, b) => a[1] - b[1]).map(([x, y], i) => tree(p, x, y, i)) };
 }
 
 /** Puertas del ascensor, de cerradas (0) a abiertas (LIFT_STEPS). */
@@ -283,7 +278,7 @@ export function liftDoors(): Sprite[] {
     const h = WALL - 8, p = new Px(32, h), w = 16 - Math.round((k / LIFT_STEPS) * 14);
     for (const x of [0, 32 - w]) p.r(x, 0, w, h, C.ink).r(x + 1, 1, Math.max(0, w - 2), h - 2, C.grey).r(x + 1, 1, Math.min(3, Math.max(0, w - 2)), h - 2, C.silver).r(x + 1, 24, Math.max(0, w - 2), 1, C.slate);
     const g = new Iso(1, 32, h); g.east(1, 0, 0, 32, h, p.canvas);
-    return { canvas: g.canvas, ox: g.ox, oy: g.oy, w: 1, d: 32 };
+    return own(g, 1, 32);
   });
 }
 
@@ -314,24 +309,31 @@ export function liftSign(floor: Floor): HTMLCanvasElement {
   drawText(p, label, 14, 4, C.gold);
   return p.canvas;
 }
-/** Pista de baile: un cuadro por combinación de colores. */
+/** Cuántos dibujos distintos hace la pista: cambia uno por tiempo de la música. */
+export const DANCE_LOOKS = 16;
+/** Pista de baile: apagada, y después anillos, diagonales, damero, barras y corazón latiendo. */
 export function danceFloorFrames(): HTMLCanvasElement[] {
-  const cs = [[C.coral, C.peach], [C.gold, C.cream], [C.lime, '#cdeb9a'], [C.sky, C.ice], [C.lilac, C.mist], [C.pink, '#f9bccf']], off = [[C.plum, C.mauve], ['#3a2c55', C.plum]];
-  return [0, 1, 2, 3, 4].map((f) => {
-    const p = new Px(DANCE_FLOOR.w * T, DANCE_FLOOR.h * T);
-    for (let y = 0; y < DANCE_FLOOR.h; y++) for (let x = 0; x < DANCE_FLOOR.w; x++) { const [a, b] = f === 0 ? off[(x + y) % 2] : cs[(x * 5 + y * 3 + f * 7 + ((x * y + f) % 3)) % 6]; p.r(x * T, y * T, T - 1, T - 1, a).r(x * T + 1, y * T + 1, T - 5, 2, b).r(x * T + 1, y * T + 1, 2, T - 5, b); }
+  const cs = [['#d9414f', '#f2706a'], ['#d98a2b', '#f5bf45'], ['#4f9e4c', '#8fce5c'], ['#2f7fc4', '#62b4e6'], ['#7f4fc0', '#a97fe0'], ['#c9508f', '#ee8fb0']], off = [['#34264e', '#453563'], ['#2a1f42', '#3a2c55']], { w, h } = DANCE_FLOOR;
+  const lit = (f: number, x: number, y: number): number => {
+    const k = f % 4, ring = Math.floor(Math.max(Math.abs(x - (w - 1) / 2), Math.abs(y - (h - 1) / 2) * 2));
+    switch (Math.floor(f / 4)) {
+      case 0: return (ring + 4 - k) % 4 < 2 ? (ring + f) % 6 : -1;
+      case 1: return (x + y + k) % 4 < 2 ? Math.floor((x + y + k) / 2) % 6 : -1;
+      case 2: return (x + y + k) % 2 ? (k + (x >> 1)) % 6 : -1;
+      default: return h - y <= 1 + ((x * 7 + k * 5) % h) ? x % 6 : -1;
+    }
+  };
+  return Array.from({ length: DANCE_LOOKS + 1 }, (_, n) => {
+    const p = new Px(w * T, h * T);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const l = n ? lit(n - 1, x, y) : -1, [a, b] = l < 0 ? off[(x + y) % 2] : cs[l]; p.r(x * T, y * T, T, T, C.ink).r(x * T, y * T, T - 1, T - 1, a).r(x * T + 1, y * T + 1, T - 5, 2, b).r(x * T + 1, y * T + 1, 2, T - 5, b); if (l >= 0) p.r(x * T + 6, y * T + 6, 4, 4, b); }
     return lay(p.canvas);
   });
 }
-/** Mancha de luz de la bola de espejos. */
-export function spotCanvas(): HTMLCanvasElement {
-  const p = new Px(44, 28);
-  for (const [i, a] of [[0, 0.16], [5, 0.2], [10, 0.26]] as const) p.r(6 + i, i * 0.6 | 0, 32 - i * 2, 28 - (i * 1.2 | 0), `rgba(255,255,255,${a})`).r(i, 6 + (i * 0.6 | 0), 44 - i * 2, 16 - (i * 1.2 | 0), `rgba(255,255,255,${a})`);
-  return p.canvas;
-}
-export function mirrorBall(): HTMLCanvasElement {
-  const p = new Px(16, 30); p.ox = 1;
-  p.r(6, 0, 1, 15, C.slate).blob(0, 14, 13, 13, C.silver).blob(2, 14, 9, 13, C.silver);
-  for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) p.r(1 + x * 3, 15 + y * 3, 2, 2, [C.white, C.ice, C.pink, C.cream, C.grey][(x * 3 + y * 2) % 5]);
-  return p.outline().canvas;
+/** Mancha de luz de un foco: tres anillos lisos, sin degradé. */
+export function spotCanvas(): HTMLCanvasElement { const w = 104, h = 52, p = new Px(w, h); for (const [k, a] of [[1, 0.3], [0.74, 0.35], [0.45, 0.5]]) for (let y = 0; y < h; y++) { const r = Math.sqrt(Math.max(0, 1 - ((y + 0.5 - h / 2) / (h / 2) / k) ** 2)) * k, n = Math.round((r * w) / 2 / 2) * 2; if (n) p.r(w / 2 - n, y, n * 2, 1, `rgba(255,255,255,${a})`); } return p.canvas; }
+/** Resplandor redondo que se apaga de a poco, para sumar luz. */
+export function haloCanvas(): HTMLCanvasElement {
+  const n = 48, p = new Px(n, n), im = p.ctx.createImageData(n, n);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const v = Math.max(0, 1 - Math.hypot(x + 0.5 - n / 2, y + 0.5 - n / 2) / (n / 2)) ** 1.7; im.data.set([255, 255, 255, v * 255], (y * n + x) * 4); }
+  p.ctx.putImageData(im, 0, 0); return p.canvas;
 }

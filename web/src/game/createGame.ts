@@ -9,7 +9,7 @@ export function createGame(parent: HTMLElement, bridge: SceneBridge) {
     input: { mouse: { preventDefaultWheel: true } },
   });
   // Phaser revisa el tamaño cada tanto; así el mapa llena la ventana apenas cambia.
-  const watch = new ResizeObserver(() => { if (game.isBooted && game.scale.getParentBounds()) game.scale.refresh(); });
+  const watch = new ResizeObserver(() => { if (!game.isBooted) return; game.scale.getParentBounds(); game.scale.refresh(); });
   watch.observe(parent);
   return { scene, destroy: () => { watch.disconnect(); game.destroy(true); } };
 }

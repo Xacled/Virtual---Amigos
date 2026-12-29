@@ -1,0 +1,56 @@
+import type { AvatarLook, Profile } from './types';
+import { BAG, COINS, bagSize, newProfile } from './life';
+
+const DAY = 86_400_000, MAX_CARDS = 5000;
+/** Nunca ganó ni compró nada. */
+const idle = (p: Profile) => !p.wardrobe.length && !p.done.order && !p.done.fish && !bagSize(p);
+
+/** Los personajes: uno por persona, el mismo en todas las salas. La clave es la huella de su código personal y no se le muestra a nadie. */
+export class People {
+  private cards: Map<string, Profile>;
+  private revs = new Map<string, number>();
+  private online = new Map<string, number>();
+  /** Hay cambios sin guardar. */
+  dirty = false;
+
+  constructor(saved: Record<string, Profile> = {}) { this.cards = new Map(Object.entries(structuredClone(saved))); }
+  save(): Record<string, Profile> { return Object.fromEntries(this.cards); }
+  get size() { return this.cards.size; }
+  keys() { return [...this.cards.keys()]; }
+  get(key: string): Profile | null { return this.cards.get(key) ?? null; }
+  /** Cambia cada vez que se toca la ficha: así cada sala sabe si tiene que avisar. */
+  rev(key: string) { return this.revs.get(key) ?? 0; }
+  touch(key: string) { this.revs.set(key, this.rev(key) + 1); this.dirty = true; }
+  /** La ficha de esa clave; si no existe, la crea. */
+  ensure(key: string, name: string, look: AvatarLook, date: number): Profile {
+    let p = this.cards.get(key);
+    if (!p) { this.makeRoom(); this.cards.set(key, (p = { ...newProfile(name, look), seen: date })); this.touch(key); }
+    return p;
+  }
+  enter(key: string) { this.online.set(key, (this.online.get(key) ?? 0) + 1); }
+  exit(key: string) { const n = (this.online.get(key) ?? 0) - 1; if (n > 0) this.online.set(key, n); else this.online.delete(key); }
+
+  /** Agrega una ficha guardada, sin pisar la que haya. */
+  put(key: string, p: Profile) { if (!this.cards.has(key)) { this.cards.set(key, structuredClone(p)); this.touch(key); } }
+  /** Pasa una ficha a otra clave. Si las dos existen, las junta: antes había una por sala. */
+  move(from: string, to: string) {
+    const a = this.cards.get(from), b = this.cards.get(to); if (!a || from === to) return;
+    this.cards.delete(from); this.revs.delete(from);
+    if (!b) this.cards.set(to, a);
+    else {
+      const [last, other] = a.seen > b.seen ? [a, b] : [b, a], same = a.day === b.day, items = { ...last.items };
+      for (const [id, n] of Object.entries(other.items)) { const left = BAG - Object.values(items).reduce((x, y) => x + y, 0); if (left > 0) items[id] = (items[id] ?? 0) + Math.min(n, left); }
+      // Lo que se regala al empezar se cuenta una sola vez
+      Object.assign(b, { ...last, items, coins: last.coins + Math.max(0, other.coins - COINS.start - COINS.daily), wardrobe: [...new Set([...a.wardrobe, ...b.wardrobe])], done: { order: a.done.order + b.done.order, fish: a.done.fish + b.done.fish }, ...(same && { earned: { order: a.earned.order + b.earned.order, fish: a.earned.fish + b.earned.fish } }) });
+    }
+    this.touch(to);
+  }
+  /** Se van los que nadie usa hace mucho: antes los que nunca hicieron nada. */
+  prune(now: number, idleDays: number, days: number) { for (const [k, p] of this.cards) if (!this.online.has(k) && now - p.seen > (idle(p) ? idleDays : days) * DAY) this.drop(k); }
+  private drop(key: string) { this.cards.delete(key); this.revs.delete(key); this.dirty = true; }
+  private makeRoom() {
+    if (this.cards.size < MAX_CARDS) return;
+    const out = [...this.cards].filter(([k]) => !this.online.has(k)).sort(([, a], [, b]) => +idle(b) - +idle(a) || a.seen - b.seen)[0];
+    if (out) this.drop(out[0]);
+  }
+}

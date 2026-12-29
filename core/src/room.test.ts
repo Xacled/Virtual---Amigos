@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ALL_ROOMS, AVATAR_OPTIONS, Ball, CITY, CITY_GATE, ENTRANCE, NPCS, PITCH, PROPS, CORRIDOR, DESKS, F2, FLOORS, MAX_PLAYERS, Room, SEATS, THINGS, buildWalkable, findPath, hearing, isCode, parseMessage, youtubeId } from './index';
+import { AVATAR_DEFAULTS, ANCHOA, ALL_ROOMS, AVATAR_OPTIONS, Ball, CATCHES, CITY, CLOTHES, COINS, DROPS, FISHING, FREE, TANO, makeOrder, pickCatch, CITY_GATE, ENTRANCE, NPCS, People, PITCH, TAPS, tempoOf, PROPS, CORRIDOR, DESKS, F2, FLOORS, MAX_PLAYERS, Room, SEATS, STALLS, THINGS, TREATS, TREAT_MS, buildWalkable, findPath, hearing, isCode, parseMessage, youtubeId } from './index';
 
 const look = { skin: 0, hair: 0, style: 0, outfit: 0, color: 0 }, token = 'a'.repeat(20);
 const make = () => Room.fresh('ABC234', 'Prueba');
@@ -74,6 +74,19 @@ test('la sala tiene tope y no acepta órdenes de quien no entró', () => {
   assert.match(enter(r, 'otro')!, /llena/); assert.ok(r.handle('otro', { type: 'room.rename', name: 'x' }, 0, 0));
   assert.equal(enter(r, 'p0'), null); assert.equal(r.size, MAX_PLAYERS);
 });
+test('los personajes de antes siguen iguales y las opciones nuevas se validan', () => {
+  const read = (extra: object) => (parseMessage({ type: 'player.join', name: 'Ana', token, look: { ...look, ...extra } }) as { look: typeof look & Record<string, number> } | null)?.look;
+  assert.deepEqual(read({}), { ...AVATAR_DEFAULTS, ...look });
+  const all = { shoes: 11, more: 8, gender: 1, build: 4, height: 10, mood: 7 }; assert.deepEqual(read(all), { ...AVATAR_DEFAULTS, ...look, ...all });
+  for (const k of ['shoes', 'more', 'gender', 'build', 'height', 'mood'] as const) for (const bad of [-1, 1.5, AVATAR_OPTIONS[k], 'x']) assert.equal(read({ [k]: bad }), undefined, `${k} ${bad}`);
+});
+test('correr y usar la notebook', () => {
+  const r = make(); enter(r, 'a'); const me = () => r.list()[0], go = (run: boolean, moving = true) => r.handle('a', { type: 'player.move', x: me().x, y: me().y, facing: 'up', moving, run }, 0, 0);
+  go(true); assert.equal(me().run, true); go(true, false); assert.equal(me().run, false); go(false); assert.equal(me().run, false);
+  assert.equal((parseMessage({ type: 'player.move', x: 1, y: 1, facing: 'up', moving: true, run: 'x' }) as { run: boolean }).run, false);
+  r.handle('a', { type: 'player.emote', emote: 'laptop' }, 0, 0); r.drainPlayers(1e7); assert.equal(me().emote, 'laptop'); go(false); assert.equal(me().emote, null);
+  for (const emote of ['happy', 'think', 'angry', 'sad']) assert.ok(parseMessage({ type: 'player.emote', emote }));
+});
 test('los mensajes de afuera se validan', () => {
   assert.equal(parseMessage(null), null); assert.equal(parseMessage({ type: 'x' }), null);
   assert.equal(parseMessage({ type: 'player.join', name: 'Ana', look: { ...look, skin: AVATAR_OPTIONS.skin }, token }), null);
@@ -124,7 +137,7 @@ test('el cine va aparte de la música', () => {
   go({ type: 'cinema.play', id }, 60); go({ type: 'playlist.remove', id }); assert.ok(r.state.cinema); assert.equal(r.state.films.length, 1);
   assert.equal(new Room(r.save()).state.films.length, 1); go({ type: 'film.remove', id }); assert.equal(r.state.cinema, null); assert.deepEqual(r.state.films, []);
   assert.deepEqual(new Room({ code: 'ABC234', name: 'vieja', desks: [], playlist: [] }).state.films, []);
-  assert.equal(r.handle('a', { type: 'player.fireworks' }, 0, 0), null); assert.ok(r.drainShow()); assert.match(r.handle('a', { type: 'player.fireworks' }, 100, 0)!, /recargando/);
+  assert.equal(r.handle('a', { type: 'player.fireworks' }, 0, 0), null); assert.ok(r.drainShow()); assert.match(r.handle('a', { type: 'player.fireworks' }, 100, 0)!, /Esperá/);
 });
 test('cada cosa y cada personaje se puede usar desde algún lugar', () => {
   // La misma cuenta que hace el mapa para elegir qué ofrecer con la tecla E.
@@ -139,3 +152,103 @@ test('cada cosa y cada personaje se puede usar desde algún lugar', () => {
   assert.deepEqual(missing, []);
 });
 
+
+/** Entra parado al lado de algo de la ciudad. */
+const beside = (t: { x: number; y: number }) => { const w = buildWalkable(); for (const [a, b] of [[0, 1], [1, 0], [-1, 0], [0, -1], [0, 2], [2, 0], [-2, 0], [1, 1], [-1, 1]]) { const x = Math.floor(t.x) + a, y = Math.floor(t.y) + b; if (w[y]?.[x]) return { x: x + 0.5, y: y + 0.8 }; } throw new Error('sin paso'); };
+const NOON = new Date(2030, 0, 10, 12).getTime(), DAY = 86_400_000;
+const work = (r: Room, id: string, type: 'order' | 'deliver' | 'leave' | 'cast' | 'pull' | 'sell', now = 0, date = NOON) => r.handle(id, { type: `work.${type}` }, now, date);
+const put = (r: Room, id: string, at: { x: number; y: number }, date = NOON) => { r.leave(id); return r.join(id, { type: 'player.join', name: id, look, token, ...at }, `o-${id}`, 0, date); };
+
+test('la ficha se crea una vez, paga un premio por día y nadie más la ve', () => {
+  const r = make(); put(r, 'a', { x: 20.5, y: 16 }); put(r, 'b', { x: 20.5, y: 16 });
+  assert.equal(r.profile('o-a')!.coins, COINS.start + COINS.daily); put(r, 'a', { x: 20.5, y: 16 }); assert.equal(r.profile('o-a')!.coins, COINS.start + COINS.daily);
+  put(r, 'a', { x: 20.5, y: 16 }, NOON + DAY); assert.equal(r.profile('o-a')!.coins, COINS.start + 2 * COINS.daily);
+  assert.ok(!JSON.stringify([r.state, r.list()]).includes('coins'));
+  r.drainMail(); r.join('a', { type: 'player.join', name: 'Ana', look, token }, 'o-a', 0, NOON + DAY); assert.ok(r.drainMail().every((m) => m.to === 'a'));
+  assert.equal(r.profile('nadie'), null); assert.ok(!JSON.stringify([r.save(), r.list()]).includes('coins'));
+});
+test('un pedido se toma con el Tano, se entrega en su lugar y se cobra una vez', () => {
+  const r = make(); put(r, 'a', { x: 20.5, y: 16 }); assert.match(work(r, 'a', 'order')!, /Tano/);
+  put(r, 'a', beside(TANO)); r.random = () => 0; assert.equal(work(r, 'a', 'order'), null); assert.equal(r.list()[0].job, 'order'); assert.match(work(r, 'a', 'order')!, /Primero/); assert.match(work(r, 'a', 'deliver')!, /es para/);
+  const before = r.profile('o-a')!.coins, o = makeOrder(0, 0, NOON);
+  put(r, 'a', beside(DROPS[o.to])); assert.equal(r.list()[0].job, 'order', 'el pedido sobrevive a un corte');
+  assert.equal(work(r, 'a', 'deliver', 0, o.until), null); assert.equal(r.profile('o-a')!.coins, before + o.pay + o.tip); assert.equal(r.list()[0].job, null); assert.match(work(r, 'a', 'deliver')!, /ningún/);
+  // Tarde no hay propina, y dos veces seguidas no toca el mismo lugar
+  put(r, 'a', beside(TANO)); work(r, 'a', 'order'); const second = DROPS.findIndex((d) => { put(r, 'a', beside(d)); return work(r, 'a', 'deliver', 0, NOON + DAY / 4) === null; });
+  assert.notEqual(second, o.to); assert.equal(r.profile('o-a')!.done.order, 2);
+  let days = 0; for (; days < 99; days++) { put(r, 'a', beside(TANO)); if (work(r, 'a', 'order')) break; for (const d of DROPS) { put(r, 'a', beside(d)); work(r, 'a', 'deliver'); } }
+  assert.ok(days < 20 && r.profile('o-a')!.earned.order >= COINS.cap); assert.match(work(r, 'a', 'order')!, /mañana/); assert.equal(work(r, 'a', 'order', 0, NOON + DAY), null);
+});
+test('para pescar hay que esperar el pique, no moverse y tirar a tiempo', () => {
+  const spot = beside(THINGS.find((t) => t.kind === 'fish')!), r = make(); put(r, 'a', { x: 20.5, y: 16 }); assert.match(work(r, 'a', 'cast')!, /muelle/);
+  put(r, 'a', spot); r.random = () => 0; const job = () => r.list()[0].job, bag = () => Object.values(r.profile('o-a')!.items).reduce((n, k) => n + k, 0);
+  work(r, 'a', 'cast', 0); assert.equal(job(), 'fish'); work(r, 'a', 'pull', 100); assert.equal(bag(), 0);
+  work(r, 'a', 'cast', 0); r.drainPlayers(FISHING.min); assert.equal(job(), 'bite'); work(r, 'a', 'pull', FISHING.min + 500); assert.equal(bag(), 1); work(r, 'a', 'pull', FISHING.min + 501); assert.equal(bag(), 1);
+  work(r, 'a', 'cast', 0); r.drainPlayers(FISHING.min); r.drainPlayers(FISHING.min + FISHING.window + 1); assert.equal(job(), null); assert.equal(bag(), 1);
+  work(r, 'a', 'cast', 0); r.handle('a', { type: 'player.move', x: spot.x, y: spot.y - 0.5, facing: 'up', moving: true }, 1, NOON); assert.equal(job(), null);
+  put(r, 'a', beside(ANCHOA)); const c = r.profile('o-a')!.coins; assert.equal(work(r, 'a', 'sell'), null); assert.equal(r.profile('o-a')!.coins, c + CATCHES[0].price); assert.equal(bag(), 0); assert.match(work(r, 'a', 'sell')!, /nada/);
+  put(r, 'a', spot); r.random = () => 0.9999; for (let i = 0; i < 30; i++) { work(r, 'a', 'cast', 0); r.drainPlayers(FISHING.max); work(r, 'a', 'pull', FISHING.max); } assert.equal(bag(), 30); assert.match(work(r, 'a', 'cast')!, /llena/);
+  put(r, 'a', beside(ANCHOA)); work(r, 'a', 'sell'); assert.ok(r.profile('o-a')!.earned.fish >= COINS.cap && bag() > 0); assert.match(work(r, 'a', 'sell')!, /mañana/);
+  assert.equal(pickCatch(0), CATCHES[0]); assert.equal(pickCatch(0.99999), CATCHES.at(-1));
+});
+test('la ropa se paga una vez y no se usa sin comprarla', () => {
+  const shop = beside(THINGS.find((t) => t.kind === 'shop')!), r = make(), hat = CLOTHES.find((c) => c.id === 'extra-1')!, dear = CLOTHES.find((c) => c.price > 500)!, dress = (l: object) => { r.join('a', { type: 'player.join', name: 'a', look: { ...look, ...l }, token }, 'o-a', 0, NOON); return r.list()[0].look; };
+  put(r, 'a', { x: 20.5, y: 16 }); const buy = (item: string) => r.handle('a', { type: 'work.buy', item }, 0, NOON);
+  assert.match(buy(hat.id)!, /La Moda/); put(r, 'a', shop); assert.match(buy(dear.id)!, /faltan/); assert.equal(dress({ extra: hat.index }).extra, 0);
+  const c = r.profile('o-a')!.coins; assert.equal(buy(hat.id), null); assert.equal(r.profile('o-a')!.coins, c - hat.price); assert.match(buy(hat.id)!, /ya lo/); assert.equal(dress({ extra: hat.index, outfit: FREE.outfit }).extra, hat.index); assert.equal(r.list()[0].look.outfit, 0);
+  assert.equal(parseMessage({ type: 'work.buy', item: 'nada' }), null); assert.equal(new Set(CLOTHES.map((x) => x.id)).size, 14);
+  // Lo que se sumó después de lo que se vende es para todos.
+  const last = { outfit: AVATAR_OPTIONS.outfit - 1, extra: AVATAR_OPTIONS.extra - 1 }; assert.deepEqual({ ...dress(last) }, { ...dress(last), ...last });
+  for (const x of CLOTHES) assert.ok(x.index >= FREE[x.part] && x.index < AVATAR_OPTIONS[x.part]);
+});
+test('muchas personas de paso no borran la ficha de quien juega', () => {
+  const r = make(); put(r, 'a', beside(THINGS.find((t) => t.kind === 'shop')!)); r.handle('a', { type: 'work.buy', item: 'extra-1' }, 0, NOON); r.leave('a');
+  for (let i = 0; i < 260; i++) { put(r, `x${i}`, { x: 20.5, y: 16 }, NOON + i + 1); r.leave(`x${i}`); }
+  assert.ok(r.profile('o-a'));
+});
+test('hay camino desde el Tano hasta cada entrega', () => {
+  const walk = buildWalkable(), t = beside(TANO); assert.equal(DROPS.length, 17);
+  for (const d of DROPS) { const to = beside(d); assert.ok(findPath(walk, { x: Math.floor(t.x), y: Math.floor(t.y) }, { x: Math.floor(to.x), y: Math.floor(to.y) }), d.name); }
+});
+
+test('en los puestos se paga, se puede invitar y nadie queda debiendo', () => {
+  for (const t of THINGS) if (t.kind === 'stall') assert.ok(STALLS[t.stall!], t.label);
+  for (const [id, s] of Object.entries(STALLS)) { assert.ok(THINGS.some((t) => t.stall === id), id); for (const i of s.items) assert.ok(TREATS.some((x) => x.id === i), i); }
+  for (const x of TREATS) assert.ok(Object.values(STALLS).some((s) => s.items.includes(x.id)), x.id);
+  const ice = beside(THINGS.find((t) => t.stall === 'helado')!), r = make(), buy = (item: string, to?: string) => r.handle('a', { type: 'work.treat', item, to }, 0, NOON), coins = (o: string) => r.profile(`o-${o}`)!.coins, who = (id: string) => r.list().find((p) => p.id === id)!;
+  put(r, 'a', { x: 20.5, y: 16 }); assert.match(buy('helado')!, /puesto/); put(r, 'a', ice); put(r, 'b', ice); put(r, 'c', { x: 20.5, y: 16 });
+  const c = coins('a'), b = coins('b'); assert.equal(buy('helado'), null); assert.equal(coins('a'), c - 7); assert.equal(who('a').treat, 'helado'); r.drainMail();
+  assert.equal(buy('helado', 'b'), null); assert.equal(coins('a'), c - 14); assert.equal(coins('b'), b); assert.equal(who('b').treat, 'helado'); assert.ok(r.drainMail().some((m) => m.to === 'b' && m.m.type === 'news' && /te invitó/.test(m.m.text)));
+  assert.match(buy('helado', 'c')!, /lejos/); assert.match(buy('helado', 'nadie')!, /se fue/); assert.match(buy('bife')!, /puesto/); assert.equal(coins('a'), c - 14);
+  r.drainPlayers(TREAT_MS + 1); assert.equal(who('b').treat, null);
+  while (!buy('helado')); assert.match(buy('helado')!, /falta/); assert.ok(coins('a') >= 0 && coins('a') < 7);
+  put(r, 'b', beside(THINGS.find((t) => t.stall === 'juegos')!)); const play = (k: number) => { r.random = () => k; assert.equal(r.handle('b', { type: 'work.treat', item: 'ficha' }, 0, NOON), null); };
+  play(0.5); const first = r.state.record!.score; play(0.1); assert.equal(r.state.record!.score, first); play(0.99); assert.ok(r.state.record!.score > first); assert.deepEqual(new Room(r.save()).state.record, r.state.record);
+  assert.equal(parseMessage({ type: 'work.treat', item: 'oro' }), null); assert.equal(parseMessage({ type: 'work.treat', item: 'helado', to: {} }), null); assert.ok(parseMessage({ type: 'work.treat', item: 'helado' }));
+});
+
+test('el personaje es el mismo en todas las salas', () => {
+  const people = new People(), a = Room.fresh('AAAAAA', 'uno', people), b = Room.fresh('BBBBBB', 'dos', people), join = (r: Room, id: string, name: string, o: string) => r.join(id, { type: 'player.join', name, look, token, ...beside(THINGS.find((t) => t.stall === 'helado')!) }, o, 0, NOON, 'clave-ana');
+  assert.equal(join(a, 'x', 'Ana', 'huella-1'), null); assert.equal(join(b, 'y', 'Ana', 'huella-2'), null);
+  const start = COINS.start + COINS.daily; assert.equal(people.get('clave-ana')!.coins, start, 'el regalo es uno solo'); a.drainMail(); b.drainMail();
+  assert.equal(a.handle('x', { type: 'work.treat', item: 'helado' }, 0, NOON), null); assert.equal(people.get('clave-ana')!.coins, start - 7);
+  const m = b.drainMail(); assert.ok(m.length === 1 && m[0].m.type === 'profile' && m[0].m.profile.coins === start - 7, 'la otra sala se entera'); assert.equal(b.drainMail().length, 0);
+  assert.ok(!JSON.stringify([a.list(), a.state, a.save()]).includes('clave-ana'), 'la clave no sale'); assert.equal(new People(JSON.parse(JSON.stringify(people.save()))).get('clave-ana')!.name, 'Ana');
+  // Los de antes, uno por sala, se juntan sin duplicar el regalo
+  const old = { ...people.get('clave-ana')!, coins: 200, wardrobe: ['extra-1'], seen: 1 }; people.put('vieja', old); people.move('vieja', 'clave-ana');
+  assert.equal(people.get('vieja'), null); assert.equal(people.get('clave-ana')!.coins, start - 7 + 200 - start); assert.deepEqual(people.get('clave-ana')!.wardrobe, ['extra-1']); assert.equal(a.profile('clave-ana')!.coins, b.profile('clave-ana')!.coins);
+  people.prune(NOON + 400 * DAY, 60, 365); assert.ok(people.get('clave-ana'), 'conectada no se borra'); a.leave('x'); b.leave('y'); people.prune(NOON + 300 * DAY, 60, 365); assert.ok(people.get('clave-ana')); people.prune(NOON + 400 * DAY, 60, 365); assert.equal(people.size, 0);
+});
+
+test('el ritmo de una canción sale de los toques y queda en la lista', () => {
+  let seed = 7; const shaky = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32 - 0.5) * 0.07, taps = (bpm: number, from: number, n: number) => Array.from({ length: n }, (_, i) => from + (i * 60) / bpm + shaky());
+  assert.equal(tempoOf(taps(120, 3, TAPS - 1)), null);
+  for (const bpm of [84, 98, 128, 174]) { const t = tempoOf(taps(bpm, 10, 20))!; assert.ok(Math.abs(t.bpm - bpm) < 0.7, `${bpm}: ${t.bpm}`); const off = ((10 - t.at) * t.bpm) / 60; assert.ok(Math.abs(off - Math.round(off)) < 0.15); }
+  // Saltearse un tiempo no lo arruina, y una segunda marca más adelante lo afina
+  const gap = taps(100, 5, 14).filter((_, i) => i !== 6); assert.ok(Math.abs(tempoOf(gap)!.bpm - 100) < 1);
+  const rough = { bpm: 100.4, at: 5 % 2.4 }, fine = tempoOf(Array.from({ length: 12 }, (_, i) => 5 + (60 + i) * 0.6), rough)!; assert.ok(Math.abs(fine.bpm - 100) < 0.1, String(fine.bpm));
+  const r = Room.fresh('AAAAAA', 'uno'); r.join('x', { type: 'player.join', name: 'Ana', look, token }, 'o', 0, NOON);
+  r.handle('x', { type: 'playlist.add', url: 'https://youtu.be/dQw4w9WgXcQ' }, 0, NOON); r.handle('x', { type: 'music.beat', id: 'dQw4w9WgXcQ', bpm: 113, at: 0.4 }, 0, NOON);
+  assert.deepEqual(r.save().playlist[0].beat, { bpm: 113, at: 0.4 }); r.renameSong('dQw4w9WgXcQ', 'Tema'); assert.equal(r.state.playlist[0].beat!.bpm, 113);
+  assert.equal(parseMessage({ type: 'music.beat', id: 'dQw4w9WgXcQ', bpm: 900, at: 0 }), null); assert.ok(parseMessage({ type: 'music.beat', id: 'dQw4w9WgXcQ', bpm: 90, at: 1 }));
+});

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { PLAYER_H, PLAYER_W, wallScreen } from '../game/wallScreen';
+import { beat } from '../game/beat';
 import { useRoom, useStore, useUi } from './hooks';
 import { Button } from './kit';
-import { loudness, ui } from './state';
+import { hearsMusic, ui } from './state';
 
-interface YTPlayer { loadVideoById(o: { videoId: string; startSeconds: number }): void; setVolume(v: number): void; seekTo(s: number, ahead: boolean): void; getCurrentTime(): number; getDuration(): number; getVideoData?(): { isLive?: boolean }; destroy(): void }
+interface YTPlayer { loadVideoById(o: { videoId: string; startSeconds: number }): void; setVolume(v: number): void; mute(): void; unMute(): void; seekTo(s: number, ahead: boolean): void; getCurrentTime(): number; getDuration(): number; getVideoData?(): { isLive?: boolean }; destroy(): void }
 interface YTApi { Player: new (el: HTMLElement, o: object) => YTPlayer }
 declare global { interface Window { YT?: YTApi; onYouTubeIframeAPIReady?: () => void } }
 
@@ -34,7 +35,7 @@ const Mosaic = () => (
 
 /**
  * El video que ven todos. Se ve en las pantallas del mapa; mientras no hay ninguna a la vista queda detrás
- * del mapa y solo se escucha. Adentro del cine, el «Modo cine» lo muestra grande en el medio.
+ * del mapa. La música se escucha solo adentro de la discoteca o del Salón de Fiestas. Adentro del cine, el «Modo cine» lo muestra grande en el medio.
  */
 export function YoutubeTV({ channel, video }: { channel: 'lounge' | 'cine'; video: { id: string; startedAt: number } }) {
   const s = useRoom(), store = useStore(), u = useUi();
@@ -78,9 +79,10 @@ export function YoutubeTV({ channel, video }: { channel: 'lounge' | 'cine'; vide
   }, [store]);
 
   useEffect(() => { if (ready) player.current!.loadVideoById({ videoId: video.id, startSeconds: offset() > 3 ? offset() : 0 }); }, [ready, video.id, video.startedAt]);
-  // Lejos de la fiesta se escucha bajito.
-  const volume = Math.round(80 * (cine ? 1 : loudness(u.place)));
-  useEffect(() => { if (ready) player.current!.setVolume(volume); }, [ready, volume]);
+  useEffect(() => { if (!ready || cine) return; beat.attach({ id: video.id, time: () => player.current?.getCurrentTime() ?? 0 }); return () => beat.attach(null); }, [ready, cine, video.id, video.startedAt]);
+  // Afuera se calla pero sigue corriendo. En iPhone el volumen no se puede tocar, por eso además se silencia.
+  const loud = cine || hearsMusic(u.place);
+  useEffect(() => { if (!ready) return; const p = player.current!; p.setVolume(loud ? 80 : 0); if (loud) p.unMute(); else p.mute(); }, [ready, loud]);
 
   const title = (cine ? s.films : s.playlist).find((x) => x.id === video.id)?.title ?? 'YouTube';
   // El reproductor nunca se desmonta al cambiar de lugar: si no, el video empezaría de nuevo.

@@ -4,7 +4,7 @@ Una oficina pixel art para pasar el rato con amigos. Cada uno entra con su muñe
 
 ![Captura del juego](docs/captura.jpg)
 
-Hecho con React, TypeScript, Vite, Phaser 3, Node y WebSockets. Sin base de datos y sin imágenes: todo el arte se dibuja con código.
+Hecho con React, TypeScript, Vite, Phaser 3, Node y WebSockets. Sin base de datos y con el arte dibujado con código (salvo unas pocas imágenes sueltas de `arte/gemini`).
 
 ¿Querés mejorarlo? Empezá por [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -29,11 +29,18 @@ Con `localhost` solo entrás vos. Para que entren tus amigos desde su casa:
 ## Qué hay
 
 - **La oficina:** dos pisos con escritorios propios, comedor, terraza y Salón de Fiestas.
-- **La ciudad:** se va por la puerta de calle y se viaja en remis. Tiene avenidas, una rotonda, tránsito y varias zonas: barrio, plaza, municipalidad y terminal, centro comercial, zona industrial, playa, restaurante, biblioteca, cine, discoteca y una cancha con pelota y marcador compartidos.
-- **Videos:** la discoteca y el Salón de Fiestas comparten la música. El cine tiene su propia lista de películas, que solo ven y escuchan los que están adentro (se eligen hablando con Rulo, en la boletería); con «Modo cine» se ve en grande.
-- **Voz por cercanía:** se prende con el botón Voz. Cuanto más lejos está alguien, más bajito se escucha. Lo que se habla en Reuniones y en el cine no sale de ahí.
+- **La ciudad:** ahí se empieza, en la Plaza Central. A la oficina se va en remis, desde la parada. Tiene avenidas, una rotonda, tránsito y varias zonas: barrio, plaza, terminal de colectivos, municipalidad, bodegón, cine y disco, centro comercial, paseo costanera con canchita, zona industrial, playa, biblioteca y una cancha con pelota y marcador compartidos.
+- **Tu personaje:** se arma eligiendo silueta, complexión, estatura, expresión, piel, pelo, ropa, calzado, un accesorio y un extra. Se crea una sola vez y es el mismo en todas las salas, con sus monedas, su mochila y su ropa. Se empieza con 50 monedas y hay un premio de 40 la primera vez que entrás cada día.
+- **Moverse y expresarse:** se corre con Shift o tocando dos veces el lugar. Hay ocho gestos con su cara, se puede bailar, saludar y sacar la notebook (L).
+- **Trabajos:** repartir pedidos para el Tano y pescar en el muelle para venderle a Don Anchoa. Cada uno paga hasta unas 250 monedas por día.
+- **Puestos:** comida, tragos, flores y jueguitos, de 3 a 25 monedas, para uno o para invitar a un amigo que esté al lado. En la oficina todo es gratis.
+- **La Moda:** la tienda de ropa del centro comercial, con 14 prendas y accesorios que ven los demás.
+- **Videos:** la discoteca y el Salón de Fiestas comparten la música, y se escucha solo adentro. El cine tiene su propia lista de películas, que solo ven y escuchan los que están adentro (se eligen hablando con Rulo, en la boletería); con «Modo cine» se ve en grande.
+- **Voz por cercanía:** se prende con el micrófono de arriba. Cuanto más lejos está alguien, más bajito se escucha. Lo que se habla en Reuniones y en el cine no sale de ahí.
+- **Discoteca al compás:** la pista, los focos, los láseres y los que bailan siguen la música. Los temas de 8 bits van solos; en un video, alguien toca el botón de Música al compás y el ritmo queda guardado en la sala.
+- **Luces:** sombras según la hora y las lámparas, reflejos en los pisos lustrados y faroles de noche. Se apagan en Ajustes con «Sombras y reflejos».
 
-La voz va directo entre los navegadores, sin pasar por el servidor. Por eso quienes hablan entre sí podrían ver la dirección IP del otro, y en algunas redes puede no conectar. El micrófono necesita `https` o `localhost`.
+La voz va directo entre los navegadores, así que quienes hablan entre sí podrían ver la dirección IP del otro. En las redes que no dejan conectarse directo, pasa por el servidor del juego, que la reenvía sin guardarla. El micrófono necesita `https` o `localhost`.
 
 ## Cómo funciona
 
@@ -44,8 +51,9 @@ La voz va directo entre los navegadores, sin pasar por el servidor. Por eso quie
 | `web` | El mapa (Phaser) y los menús (React) |
 
 - Una sala admite 16 personas, una por escritorio.
-- El puesto queda guardado y se reconoce por el navegador: al volver desde el mismo, sigue siendo tuyo.
+- El personaje es uno por persona y se guarda aparte de las salas; el puesto sí es de cada sala. Se reconocen por el navegador. Para seguir desde otro, o desde otro link, copiá tu código personal desde Ajustes y usalo en «Usar mi código personal». Quien tenga ese código puede usar tu personaje.
 - Cada sala es un archivo en `server/salas`. El chat no se guarda: se borra cuando se va el último. Las salas sin uso se borran a los 60 días.
+- Las monedas son solo del juego: no se compran ni valen plata real.
 - No hay usuarios ni contraseñas. Quien tenga el código entra, y cualquiera de la sala puede cambiarle el nombre o la música.
 
 ## Comandos

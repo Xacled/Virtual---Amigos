@@ -1,12 +1,12 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { type IncomingMessage, type ServerResponse, createServer } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
-import { MAX, MAX_PLAYERS, type Room, type ServerMessage, cleanCode, cleanText, parseMessage, youtubeId } from '@la-ofi/core';
+import { MAX, MAX_PLAYERS, type Room, type ServerMessage, cleanCode, cleanText, parseMessage, wearable, youtubeId } from '@la-ofi/core';
 import { WebSocket, WebSocketServer } from 'ws';
-import type { Rooms } from './rooms';
+import { type Rooms, ownerIn } from './rooms';
 
-const TICK_MS = 80, HOUR = 3_600_000, ROOMS_PER_HOUR = 12, SOCKETS_PER_ROOM = MAX_PLAYERS * 2;
+const TICK_MS = 80, HOUR = 3_600_000, ROOMS_PER_HOUR = 12, PEOPLE_PER_HOUR = 120, SOCKETS_PER_ROOM = MAX_PLAYERS * 2, /** Largo de los ids. */ ID = 8;
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2',
   '.woff': 'font/woff', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json',
@@ -25,7 +25,7 @@ async function askYoutube(id: string): Promise<string | null> {
 export async function createApp({ rooms, webDir, allowedOrigins = [], behindProxy = false, songTitle = askYoutube }: AppOptions) {
   await rooms.start();
   const live = new Map<Room, Map<string, WebSocket>>();
-  const created = new Map<string, number[]>();
+  const created = new Map<string, number[]>(), born = new Map<string, number[]>();
 
   /* Un sitio ajeno abierto en el navegador no debe poder usar las salas. */
   const trusted = (req: IncomingMessage) => {
@@ -34,11 +34,11 @@ export async function createApp({ rooms, webDir, allowedOrigins = [], behindProx
     try { const u = new URL(origin); return u.host === req.headers.host || ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname); } catch { return false; }
   };
   const visitor = (req: IncomingMessage) => (behindProxy && String(req.headers['x-forwarded-for'] ?? '').split(',').at(-1)!.trim()) || req.socket.remoteAddress || '';
-  const mayCreate = (who: string) => {
+  const mayCreate = (who: string, created: Map<string, number[]>, limit: number) => {
     const now = Date.now();
     for (const [k, v] of created) if (now - v.at(-1)! > HOUR) created.delete(k);
     const recent = (created.get(who) ?? []).filter((t) => now - t < HOUR);
-    if (recent.length >= ROOMS_PER_HOUR) return false;
+    if (recent.length >= limit) return false;
     created.set(who, [...recent, now]);
     return true;
   };
@@ -48,17 +48,31 @@ export async function createApp({ rooms, webDir, allowedOrigins = [], behindProx
   });
   const json = (res: ServerResponse, code: number, body: unknown) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
 
+  /** El personaje, sin estar en ninguna sala: con solo el código lo consulta; con nombre y aspecto, lo crea o lo cambia. */
+  function me(raw: object | null, req: IncomingMessage, res: ServerResponse) {
+    const ask = parseMessage({ ...raw, type: raw && 'name' in raw ? 'player.join' : 'player.recall' });
+    if (ask?.type !== 'player.join' && ask?.type !== 'player.recall') return json(res, 400, { error: 'Revisá el nombre' });
+    const key = rooms.cardOf(ask.token), { people } = rooms;
+    if (ask.type === 'player.join') {
+      if (!people.get(key) && !mayCreate(visitor(req), born, PEOPLE_PER_HOUR)) return json(res, 429, { error: 'Probá de nuevo en un rato' });
+      const p = people.ensure(key, ask.name, ask.look, Date.now());
+      Object.assign(p, { name: ask.name, look: wearable(ask.look, p.wardrobe), seen: Date.now() }); people.touch(key);
+    }
+    return json(res, 200, { profile: people.get(key) });
+  }
+
   async function handle(req: IncomingMessage, res: ServerResponse) {
     const path = new URL(req.url ?? '/', 'http://x').pathname;
     if (path === '/api/health') return json(res, 200, { ok: true });
-    if (path === '/api/rooms' && req.method === 'POST') {
+    if ((path === '/api/rooms' || path === '/api/me') && req.method === 'POST') {
       if (!trusted(req) || !req.headers['content-type']?.startsWith('application/json')) return json(res, 403, { error: 'Origen no permitido' });
       let body = '';
       for await (const c of req) { body += c; if (body.length > 1000) return json(res, 413, { error: 'Demasiado grande' }); }
       let raw: { name?: unknown } | null; try { raw = JSON.parse(body); } catch { raw = null; }
+      if (path === '/api/me') return me(raw, req, res);
       const name = cleanText(raw?.name, MAX.room);
       if (!name) return json(res, 400, { error: 'Poné un nombre para la sala' });
-      if (!mayCreate(visitor(req))) return json(res, 429, { error: 'Creaste muchas salas seguidas. Probá en un rato' });
+      if (!mayCreate(visitor(req), created, ROOMS_PER_HOUR)) return json(res, 429, { error: 'Creaste muchas salas seguidas. Probá en un rato' });
       const room = await rooms.create(name);
       return room ? json(res, 201, { code: room.state.code }) : json(res, 503, { error: 'No entran más salas por ahora' });
     }
@@ -75,19 +89,20 @@ export async function createApp({ rooms, webDir, allowedOrigins = [], behindProx
   const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: 20_000, verifyClient: ({ req }: { req: IncomingMessage }) => trusted(req) });
   const send = (ws: WebSocket, m: ServerMessage) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); };
   const broadcast = (all: Map<string, WebSocket>, m: ServerMessage) => { const s = JSON.stringify(m); for (const c of all.values()) if (c.readyState === WebSocket.OPEN) c.send(s); };
+  const post = (room: Room, all: Map<string, WebSocket>) => { for (const { to, m } of room.drainMail()) { const ws = all.get(to); if (ws) send(ws, m); } };
   const alive = new WeakSet<WebSocket>();
 
   wss.on('connection', async (ws, req) => {
     ws.on('error', () => {});
     const code = cleanCode(new URL(req.url ?? '/', 'http://x').searchParams.get('sala') ?? '').slice(0, 12);
-    const early: unknown[] = []; let ready: ((data: unknown) => void) | null = null;
-    ws.on('message', (d) => { if (ready) ready(d); else if (early.length < 5) early.push(d); });
+    const early: unknown[] = []; let ready: ((data: unknown) => void) | null = null, voice: ((data: Buffer) => void) | null = null;
+    ws.on('message', (d, binary) => { if (binary) voice?.(d as Buffer); else if (ready) ready(d); else if (early.length < 5) early.push(d); });
     const room = await rooms.get(code);
     if (!room) return ws.close(4404, 'No existe esa sala');
     if (ws.readyState !== WebSocket.OPEN) { if (!live.has(room)) void rooms.close(room); return; }
     const all = live.get(room) ?? new Map<string, WebSocket>();
     if (all.size >= SOCKETS_PER_ROOM) return ws.close(4429, 'La sala está llena');
-    const id = randomUUID().slice(0, 8);
+    const id = randomUUID().slice(0, ID);
     live.set(room, all.set(id, ws)); alive.add(ws);
     ws.on('pong', () => alive.add(ws));
     ws.on('close', () => {
@@ -96,6 +111,15 @@ export async function createApp({ rooms, webDir, allowedOrigins = [], behindProx
     });
     send(ws, { type: 'hello', you: id, now: Date.now(), state: room.state, players: room.list() });
     send(ws, { type: 'ball', ball: room.ball.state });
+
+    // La voz de quienes no se pueden conectar directo: a cuántos, sus ids y el sonido. No se guarda.
+    let packets = 60, heard = performance.now();
+    voice = (d) => {
+      const now = performance.now(); packets = Math.min(60, packets + ((now - heard) / 1000) * 35); heard = now;
+      const n = d[0] ?? 0, start = 1 + n * ID; if (packets < 1 || n < 1 || n > MAX_PLAYERS || d.length <= start || d.length > start + 1000) return; packets--;
+      const out = Buffer.concat([Buffer.from(id, 'latin1'), d.subarray(start)]);
+      for (let i = 0; i < n; i++) { const to = d.toString('latin1', 1 + i * ID, 1 + (i + 1) * ID), c = all.get(to); if (c?.readyState === WebSocket.OPEN && c.bufferedAmount < 60_000 && room.hears(id, to)) c.send(out); }
+    };
 
     // Cuota de mensajes: alcanza de sobra para jugar y frena a quien quiera saturar.
     let quota = 120, last = performance.now();
@@ -106,12 +130,14 @@ export async function createApp({ rooms, webDir, allowedOrigins = [], behindProx
       let raw: unknown; try { raw = JSON.parse(String(data)); } catch { raw = null; }
       const m = parseMessage(raw);
       if (!m) return send(ws, { type: 'rejected', reason: 'Mensaje no válido' });
+      if (m.type === 'player.recall') return;
       if (m.type === 'player.join') {
-        const owner = createHash('sha256').update(`${code}:${m.token}`).digest('hex').slice(0, 16), no = room.join(id, m, owner, now);
-        return send(ws, no ? { type: 'rejected', reason: no } : { type: 'joined', owner });
+        const owner = ownerIn(code, m.token), no = room.join(id, m, owner, now, Date.now(), rooms.cardOf(m.token));
+        send(ws, no ? { type: 'rejected', reason: no } : { type: 'joined', owner }); return post(room, all);
       }
       if (m.type === 'voice.signal') { const to = all.get(m.to); if (to && room.canTalk(id, m.to)) send(to, { type: 'voice.signal', from: id, data: m.data }); return; }
       const no = room.handle(id, m, now, Date.now());
+      post(room, all);
       if (no) return send(ws, { type: 'rejected', reason: no });
       if (m.type === 'playlist.add' || m.type === 'film.add') { const v = youtubeId(m.url)!; songTitle(v).then((t) => { if (t) room.renameSong(v, t); }).catch(() => {}); }
     };
@@ -126,11 +152,12 @@ export async function createApp({ rooms, webDir, allowedOrigins = [], behindProx
       const state = room.drainState(), players = room.drainPlayers(now);
       if (state) { broadcast(all, { type: 'state', state }); dirty.add(room); }
       if (players) broadcast(all, { type: 'players', players });
+      post(room, all);
       const ball = room.tick(dt); if (ball) broadcast(all, { type: 'ball', ball });
       if (room.drainShow()) broadcast(all, { type: 'fireworks' });
     }
   }, TICK_MS);
-  const saver = setInterval(() => { for (const r of dirty) void rooms.save(r); dirty.clear(); }, 2000);
+  const saver = setInterval(() => { for (const r of dirty) void rooms.save(r); dirty.clear(); void rooms.savePeople(); }, 2000);
   // Quien perdió la conexión sin avisar no debe quedar como un fantasma.
   const pinger = setInterval(() => { for (const c of wss.clients) { if (!alive.has(c)) { c.terminate(); continue; } alive.delete(c); c.ping(); } }, 15_000);
 
@@ -140,7 +167,7 @@ export async function createApp({ rooms, webDir, allowedOrigins = [], behindProx
       clearInterval(ticker); clearInterval(saver); clearInterval(pinger);
       const open = [...live.keys()];
       live.clear(); // Las despedidas que lleguen ahora ya no tienen que guardar nada.
-      await Promise.all(open.map((r) => rooms.save(r)));
+      await Promise.all([rooms.savePeople(), ...open.map((r) => rooms.save(r))]);
       for (const c of wss.clients) c.terminate();
       wss.close();
       await new Promise((r) => http.close(r));

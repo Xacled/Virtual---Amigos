@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import type { ClientMessage, ServerMessage } from '@la-ofi/core';
 import { WebSocket } from 'ws';
 import { createApp } from './app';
-import { Rooms } from './rooms';
+import { Rooms, ownerIn } from './rooms';
 
 const look = { skin: 0, hair: 0, style: 0, outfit: 0, color: 0 };
 async function up(dir: string) {
@@ -17,7 +17,7 @@ async function up(dir: string) {
 }
 function connect(base: string, code: string, origin?: string) {
   const ws = new WebSocket(`ws://${base}/ws?sala=${code}`, { origin }), got: ServerMessage[] = []; let closed = 0;
-  ws.on('message', (d) => got.push(JSON.parse(String(d)))); ws.on('close', (c) => { closed = c; }); ws.on('error', () => {});
+  ws.on('message', (d, bin) => { if (!bin) got.push(JSON.parse(String(d))); }); ws.on('close', (c) => { closed = c; }); ws.on('error', () => {});
   const until = async <T>(f: () => T | undefined | false | null): Promise<T> => { for (let i = 0; i < 150; i++) { const v = f(); if (v) return v; await new Promise((r) => setTimeout(r, 20)); } throw new Error(`no llegó: ${JSON.stringify(got.slice(-3))}`); };
   return { ws, got, until, closed: () => closed, send: (m: ClientMessage) => ws.send(JSON.stringify(m)), last: <K extends ServerMessage['type']>(k: K) => got.findLast((m) => m.type === k) as Extract<ServerMessage, { type: K }> | undefined };
 }
@@ -47,6 +47,14 @@ test('dos amigos en una sala, otra sala aparte, y todo sigue después de reinici
     d.send({ type: 'player.join', name: 'Anita', look, token: 'token-secreto-de-ana' });
     assert.equal((await d.until(() => d.last('joined'))).owner, h.state.desks[0].owner);
     await d.until(() => d.last('state')?.state.desks[0].name === 'Anita');
+    // Su ficha también volvió, y con la clave se la puede preguntar antes de entrar
+    assert.equal((await d.until(() => d.last('profile'))).profile.name, 'Anita');
+    const ask = async (body: object) => (await (await fetch(`http://${base}/api/me`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json()) as { profile: { name: string; coins: number } | null };
+    assert.equal((await ask({ token: 'token-secreto-de-ana' })).profile!.name, 'Anita'); assert.equal((await ask({ token: 'token-que-no-existe' })).profile, null);
+    // El mismo personaje en otra sala, y uno creado sin estar en ninguna
+    const e = connect(base, other); await e.until(() => e.last('hello')); e.send({ type: 'player.join', name: 'Anita', look, token: 'token-secreto-de-ana' });
+    assert.equal((await e.until(() => e.last('profile'))).profile.coins, d.last('profile')!.profile.coins); assert.notEqual(e.last('joined')!.owner, d.last('joined')!.owner);
+    assert.equal((await ask({ token: 'token-secreto-de-dani', name: 'Dani', look })).profile!.name, 'Dani'); assert.equal((await ask({ token: 'token-secreto-de-dani' })).profile!.coins, 50);
     await app.close();
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
@@ -63,5 +71,29 @@ test('rechaza salas que no existen, sitios ajenos y abusos', async () => {
     z.ws.send('basura'); assert.match((await z.until(() => z.last('rejected'))).reason, /no válido/);
     z.send({ type: 'room.rename', name: 'hackeada' }); await z.until(() => z.got.filter((m) => m.type === 'rejected').length === 2);
     let last = 0; for (let i = 0; i < 14; i++) last = (await create(base)).status; assert.equal(last, 429);
+  } finally { await app.close(); await rm(dir, { recursive: true, force: true }); }
+});
+
+test('los personajes que estaban en las salas se mudan sin perderse', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'ofi-')), token = 'token-secreto-de-ana', card = (coins: number, seen: number) => ({ name: 'Ana', look, coins, items: {}, wardrobe: ['extra-1'], day: '', earned: { order: 0, fish: 0 }, done: { order: 1, fish: 0 }, seen });
+  try {
+    for (const [code, coins] of [['AAAAAA', 300], ['BBBBBB', 100]] as const) await writeFile(join(dir, `${code}.json`), JSON.stringify({ code, name: code, desks: [], playlist: [], people: { [ownerIn(code, token)]: card(coins, Date.now() - coins) } }));
+    for (let i = 0; i < 2; i++) { const r = new Rooms(dir); await r.start(); assert.equal(r.people.size, 2); assert.ok(!(await readFile(join(dir, 'AAAAAA.json'), 'utf8')).includes('coins')); }
+    const r = new Rooms(dir); await r.start(); const p = r.people.get(r.cardOf(token))!; assert.equal(p.coins, 310); assert.equal(p.done.order, 2); assert.equal(r.people.size, 1); await r.savePeople();
+    const again = new Rooms(dir); await again.start(); assert.equal(again.people.get(again.cardOf(token))!.coins, 310);
+    await writeFile(join(dir, 'personajes.json'), '{roto'); await new Rooms(dir).start(); assert.ok((await readdir(dir)).some((f) => f.includes('dañado')));
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('la voz que pasa por el servidor le llega solo a quien está cerca y en la voz', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'ofi-')), { app, base } = await up(dir);
+  try {
+    const { code } = (await (await create(base)).json()) as { code: string }, all = ['ana', 'beto', 'caro', 'dani'].map((n) => ({ n, heard: [] as Buffer[], ...connect(base, code) }));
+    for (const c of all) { c.ws.on('message', (d, bin) => { if (bin) c.heard.push(d as Buffer); }); await c.until(() => c.last('hello')); c.send({ type: 'player.join', name: c.n, look, token: `token-secreto-de-${c.n}`, ...(c.n === 'caro' ? { x: 8.5, y: 16 } : { x: 38.5, y: 16 }) }); await c.until(() => c.last('joined')); if (c.n !== 'dani') c.send({ type: 'player.voice', voice: 'open' }); }
+    const [a, b, c, d] = all; await a.until(() => a.last('players')?.players.filter((p) => p.voice).length === 3);
+    const ids = all.map((x) => x.last('hello')!.you), pack = (to: string[], size = 640) => Buffer.concat([Buffer.from([to.length]), Buffer.from(to.join(''), 'latin1'), Buffer.alloc(size, 7)]);
+    a.ws.send(Buffer.from([])); a.ws.send(Buffer.from([200, 1])); a.ws.send(pack(ids, 5000)); a.ws.send(pack(ids)); await b.until(() => b.heard.length); await new Promise((r) => setTimeout(r, 100));
+    assert.equal(b.heard.length, 1); assert.equal(b.heard[0].toString('latin1', 0, 8), ids[0]); assert.equal(b.heard[0].length, 648);
+    assert.equal(c.heard.length + d.heard.length + a.heard.length, 0);
   } finally { await app.close(); await rm(dir, { recursive: true, force: true }); }
 });

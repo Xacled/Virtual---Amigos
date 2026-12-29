@@ -1,18 +1,29 @@
-import type { AvatarLook, Facing } from '@la-ofi/core';
+import { AVATAR_DEFAULTS, type AvatarLook, type Facing } from '@la-ofi/core';
 import { C } from './palette';
-import { Px } from './pixels';
+import { type Paint, type Part, type Stamp, type V3, ball, box, column, limb, render, turn } from './solid';
 
 type Hair = 'short' | 'long' | 'bob' | 'bun' | 'curly' | 'afro' | 'ponytail' | 'spiky' | 'swept' | 'bald' | 'undercut' | 'braids' | 'mohawk' | 'fringe';
-type Extra = 'none' | 'glasses' | 'sunglasses' | 'headphones' | 'cap' | 'beanie' | 'beard' | 'flower' | 'scarf' | 'backpack' | 'crown';
-type Outfit = 'suit' | 'hoodie' | 'shirt' | 'lab' | 'vest' | 'dress' | 'tee' | 'jacket' | 'overalls' | 'striped' | 'jersey' | 'coat';
+type Extra = 'none' | 'glasses' | 'sunglasses' | 'headphones' | 'cap' | 'beanie' | 'beard' | 'flower' | 'scarf' | 'backpack' | 'crown' | 'gaucho' | 'party' | 'cat' | 'halo' | 'patch' | 'wings' | 'chef' | 'fisher';
+type Outfit = 'suit' | 'hoodie' | 'shirt' | 'lab' | 'vest' | 'dress' | 'tee' | 'jacket' | 'overalls' | 'striped' | 'jersey' | 'coat' | 'poncho' | 'leather' | 'tux' | 'raincoat' | 'kimono' | 'space' | 'plaid' | 'denim' | 'zip' | 'sweater' | 'varsity';
+/** Caras, en el orden del creador. */
+export const MOODS = ['calm', 'happy', 'smile', 'laugh', 'think', 'wow', 'angry', 'sad'] as const;
+type Mood = (typeof MOODS)[number];
+type Trio = [string, string, string];
+/** Pantalón común, con bolsillos a los costados o con el ruedo doblado. */
+type Cut = 'plain' | 'cargo' | 'cuff';
+type Shoe = 'sneaker' | 'high' | 'boot' | 'formal' | 'sandal' | 'slipper' | 'skate';
+/** Lo que se lleva además del accesorio: espalda, cuello u hombro. */
+type More = 'none' | 'backpack' | 'scarf' | 'cape' | 'satchel' | 'guitar' | 'medal' | 'bow' | 'bird';
 export interface Look {
   skin: [string, string]; hair: [string, string]; style: Hair;
   outfit: Outfit; main: string; shade: string; accent: string; pants: string; pantsDark: string; shoes: string;
-  extra: Extra;
+  extra: Extra; more: More; shoe: Shoe; cut: Cut; mood: Mood;
+  /** Color propio del accesorio y del extra: principal, sombra y detalle. Sin esto, el de siempre. */ hat?: Trio; bag?: Trio;
+  gender: number; /** Ancho y profundidad del cuerpo, y largo de tronco y piernas: 1 es lo común. */ wide: number; deep: number; tall: number;
 }
 
 const S = {
-  light: ['#f7c9a0', '#dd9a78'], fair: ['#ffdcb8', '#e8ad8b'], tan: ['#e0a070', '#b87450'], brown: ['#a86a48', '#7e4836'], deep: ['#7a4a38', '#573028'], rose: ['#fbd0c0', '#e39a90'],
+  light: ['#fccfa8', '#e09c7c'], fair: ['#ffdcb8', '#e8ad8b'], tan: ['#e0a070', '#b87450'], brown: ['#a86a48', '#7e4836'], deep: ['#7a4a38', '#573028'], rose: ['#fbd0c0', '#e39a90'],
 } satisfies Record<string, [string, string]>;
 const H = {
   black: ['#2e2438', '#4b3d5c'], brown: ['#5e3428', '#8a5238'], ginger: ['#b5502c', '#e0803c'], blond: ['#d49a3a', '#f5cf6b'],
@@ -22,217 +33,451 @@ const H = {
 /* Opciones del creador de avatares. El orden importa: es lo que viaja por la red. */
 const SKINS = Object.values(S), HAIRS = Object.values(H);
 const STYLES: Hair[] = ['short', 'long', 'bob', 'bun', 'curly', 'afro', 'ponytail', 'spiky', 'swept', 'bald', 'undercut', 'braids', 'mohawk', 'fringe'];
-const OUTFITS: Outfit[] = ['suit', 'hoodie', 'shirt', 'lab', 'vest', 'dress', 'tee', 'jacket', 'overalls', 'striped', 'jersey', 'coat'];
-const PANTS: [string, string][] = [['#34507f', '#243a63'], ['#4a4a62', '#343447'], ['#8a5a44', '#66402f'], ['#d6c19a', '#b39a72'], ['#8c3448', '#66233a'], ['#4d7a58', '#35583f'], ['#e4dfd6', '#bdb8b4']];
-const EXTRAS: Extra[] = ['none', 'glasses', 'sunglasses', 'headphones', 'cap', 'beanie', 'beard', 'flower', 'scarf', 'backpack', 'crown'];
-const COLORS: [string, string, string][] = [[C.gold, C.amber, C.wine], [C.coral, C.red, C.cream], [C.sky, C.blue, C.white], [C.leaf, C.green, C.cream], [C.lilac, C.violet, C.gold], [C.pink, '#b8487c', C.white], [C.slate, C.coal, C.coral], [C.bone, C.silver, C.sky], ['#3fb0a0', '#27717a', C.cream], ['#4a4560', '#322c46', C.gold]];
+const OUTFITS: Outfit[] = ['suit', 'hoodie', 'shirt', 'lab', 'vest', 'dress', 'tee', 'jacket', 'overalls', 'striped', 'jersey', 'coat', 'poncho', 'leather', 'tux', 'raincoat', 'kimono', 'space', 'plaid', 'denim', 'zip', 'sweater', 'varsity'];
+/** Ropa de un color propio: el elegido queda para el detalle. */
+const FIXED: Partial<Record<Outfit, Partial<Look>>> = { leather: { main: '#4a3f58', shade: '#332a40' }, denim: { main: '#5b8ccf', shade: '#3b64a3' }, tux: { main: '#37344a', shade: '#262335', pants: '#37344a', pantsDark: '#262335', shoes: C.coal }, raincoat: { main: C.gold, shade: C.amber, shoes: C.gold }, kimono: { main: C.white, shade: C.silver, pants: C.white, pantsDark: C.silver }, space: { main: C.white, shade: C.silver, pants: C.white, pantsDark: C.silver, shoes: C.grey } };
+const PANTS: [string, string, Cut?][] = [['#34467a', '#222f5c'], ['#4a4a62', '#343447'], ['#8a5a44', '#66402f'], ['#d6c19a', '#b39a72'], ['#8c3448', '#66233a'], ['#4d7a58', '#35583f'], ['#e4dfd6', '#bdb8b4'], ['#2b2836', '#1b1924'], ['#86b2e4', '#5b86bd', 'cuff'], ['#b98d5c', '#8f6840', 'cargo'], ['#6d7f4c', '#4d5c34', 'cargo'], ['#7c5540', '#5a3b2d', 'cargo']];
+const EXTRAS: Extra[] = ['none', 'glasses', 'sunglasses', 'headphones', 'cap', 'beanie', 'beard', 'flower', 'scarf', 'backpack', 'crown', 'gaucho', 'party', 'cat', 'halo', 'patch', 'wings', 'chef', 'fisher', 'cap', 'beanie', 'headphones', 'cap'];
+/** Los que traen color propio, por número. */
+const HATS: Record<number, Trio> = { 19: ['#83868c', '#5f6269', '#a5a8ad'], 20: ['#6f58a6', '#51407f', '#8f78c8'], 21: [C.white, C.silver, C.white], 22: ['#34508a', '#243863', C.white] };
+const COLORS: [string, string, string][] = [[C.gold, C.amber, C.wine], [C.coral, C.red, C.cream], [C.sky, C.blue, C.white], [C.leaf, C.green, C.cream], [C.lilac, C.violet, C.gold], [C.pink, '#b8487c', C.white], [C.slate, C.coal, C.coral], [C.bone, C.silver, C.sky], ['#3fb0a0', '#27717a', C.cream], ['#4a4560', '#322c46', C.gold], [C.white, C.silver, C.coral], ['#34508a', '#243863', C.gold], ['#6b8a55', '#4b663d', C.cream], ['#a03c52', '#70263a', C.cream]];
+/** Calzado: forma y color. El primero es el de siempre, y cede ante la ropa que trae el suyo. */
+const SHOES: [Shoe, string][] = [['sneaker', C.white], ['sneaker', C.coal], ['sneaker', C.coral], ['high', C.blue], ['high', C.leaf], ['boot', '#8a5a44'], ['boot', '#37344a'], ['boot', C.gold], ['formal', '#6e3f30'], ['sandal', '#8a5a44'], ['slipper', C.pink], ['skate', C.sky], ['sneaker', C.blue], ['high', C.coral], ['high', C.white], ['high', C.coal]];
+const MORE: More[] = ['none', 'backpack', 'scarf', 'cape', 'satchel', 'guitar', 'medal', 'bow', 'bird', 'backpack', 'satchel'];
+const BAGS: Record<number, Trio> = { 9: ['#b9bfca', '#8a90a0', '#e4e7ee'], 10: ['#f2eef2', '#c9c4d2', C.gold] };
+/** Contextura, de más delgada a más robusta: ancho y profundidad. */
+const BUILDS = [[0.82, 0.86], [0.91, 0.93], [1, 1], [1.13, 1.2], [1.27, 1.42]];
+/** Muestras para elegir color sin dibujar al muñeco entero. */
+export const SWATCHES = { color: COLORS.map((c) => [c[0], c[1]]), skin: SKINS, hair: HAIRS };
+/** Cuánto mide respecto de lo común. */
+export const tallness = (l: AvatarLook) => 1 + ((l.height ?? AVATAR_DEFAULTS.height) - AVATAR_DEFAULTS.height) * 0.03;
 /** Registra el aspecto de un muñeco y devuelve su clave. */
 export function avatarKey(l: AvatarLook): string {
-  const pants = l.pants ?? 0, extra = l.extra ?? 0, key = `av-${l.skin}-${l.hair}-${l.style}-${l.outfit}-${l.color}-${pants}-${extra}`;
-  const [main, shade, accent] = COLORS[l.color];
-  LOOKS[key] ??= { skin: SKINS[l.skin], hair: HAIRS[l.hair], style: STYLES[l.style], outfit: OUTFITS[l.outfit], main, shade, accent, pants: PANTS[pants][0], pantsDark: PANTS[pants][1], shoes: C.white, extra: EXTRAS[extra] };
+  const { pants, extra, shoes, more, gender, build, height, mood } = { ...AVATAR_DEFAULTS, ...l }, key = `av-${l.skin}-${l.hair}-${l.style}-${l.outfit}-${l.color}-${pants}-${extra}-${shoes}-${more}-${gender}-${build}-${height}-${mood}`;
+  const [main, shade, accent] = COLORS[l.color], outfit = OUTFITS[l.outfit], fixed = FIXED[outfit], [shoe, sole] = SHOES[shoes], [wide, deep] = BUILDS[build], own = shoes === 0 && (outfit === 'space' || outfit === 'raincoat' || outfit === 'leather');
+  LOOKS[key] ??= { skin: SKINS[l.skin], hair: HAIRS[l.hair], style: STYLES[l.style], outfit, main, shade, accent, pants: PANTS[pants][0], pantsDark: PANTS[pants][1], extra: EXTRAS[extra], ...(fixed && { ...fixed, accent: main }), shoes: (shoes === 0 && fixed?.shoes) || sole, shoe: own ? 'boot' : shoe, more: MORE[more], cut: PANTS[pants][2] ?? 'plain', mood: MOODS[mood], hat: HATS[extra], bag: BAGS[more], gender, wide, deep, tall: tallness(l) };
   return key;
 }
 
 /** Los aspectos ya armados, por clave. */
 export const LOOKS: Record<string, Look> = {};
 
-type Dir = 'down' | 'up';
-type Arms = 'rest' | 'swingA' | 'swingB' | 'typeA' | 'typeB' | 'up' | 'upB' | 'head' | 'talk' | 'sip' | 'danceA' | 'danceB';
-interface Pose { dir: Dir; bob?: number; legs?: 0 | 1 | 2 | 'sit'; arms?: Arms; blink?: boolean; mouth?: 'open' | 'smile' | 'sad' }
+/** Cómo está parado: manos y pies son metas; codos y rodillas se acomodan solos. */
+interface Pose {
+  /** Giro extra del cuerpo, y de los hombros y la cabeza respecto de la cadera. */
+  spin?: number; twist?: number; look?: number; nod?: number; tilt?: number;
+  /** Sube y baja la cadera; la corre al costado; inclina el tronco hacia adelante y al costado. */
+  z?: number; sway?: number; lean?: number; side?: number;
+  /** Metas [costado, adelante, arriba] desde el hombro y desde la cadera. Primero el lado izquierdo del dibujo. */
+  hands?: [V3, V3]; feet?: [V3, V3];
+  sit?: boolean; blink?: boolean; mouth?: 'open' | 'smile' | 'o'; cup?: boolean; laptop?: boolean;
+  /** Cara de este gesto; sin esto, la que eligió la persona. */
+  face?: Mood;
+}
+/** Medidas del dibujo en píxeles del mapa; se dibuja al triple, para que entren más detalles. */
+export const FRAME_W = 34, FRAME_H = 47, DENSITY = 3, FOOT = 5;
+const VIEW = { w: FRAME_W, h: FRAME_H, density: DENSITY, foot: FOOT };
+const TAU = Math.PI * 2, wave = (p: number, k = 1, at = 0) => Math.sin((p * k + at) * TAU);
+const REST: [V3, V3] = [[-1, 0.4, -7.85], [1, 0.4, -7.85]], STAND: [V3, V3] = [[0, 0, 0], [0, 0, 0]];
 
-export const FRAME_W = 22, FRAME_H = 31;
-const POSES: Pose[] = [
-  // Frente: 0-1 quieto, 2-5 camina, 6-7 teclea, 8-9 conversa, 10-11 festeja, 12-13 trabado
-  { dir: 'down' }, { dir: 'down', blink: true, bob: 1 },
-  { dir: 'down', legs: 1, arms: 'swingA', bob: -1 }, { dir: 'down' }, { dir: 'down', legs: 2, arms: 'swingB', bob: -1 }, { dir: 'down' },
-  { dir: 'down', legs: 'sit', arms: 'typeA' }, { dir: 'down', legs: 'sit', arms: 'typeB' },
-  { dir: 'down', arms: 'talk', mouth: 'open' }, { dir: 'down', mouth: 'smile' },
-  { dir: 'down', arms: 'up', mouth: 'open' }, { dir: 'down', arms: 'upB', mouth: 'open', bob: -1 },
-  { dir: 'down', arms: 'head', mouth: 'sad' }, { dir: 'down', arms: 'head', mouth: 'sad', blink: true, bob: 1 },
-  // Espalda: 14-15 quieto, 16-19 camina, 20-21 teclea, 22-23 trabado
-  { dir: 'up' }, { dir: 'up', bob: 1 },
-  { dir: 'up', legs: 1, arms: 'swingA', bob: -1 }, { dir: 'up' }, { dir: 'up', legs: 2, arms: 'swingB', bob: -1 }, { dir: 'up' },
-  { dir: 'up', legs: 'sit', arms: 'typeA' }, { dir: 'up', legs: 'sit', arms: 'typeB' },
-  { dir: 'up', legs: 'sit', arms: 'head' }, { dir: 'up', legs: 'sit', arms: 'head', bob: 1 },
-  // 24-25 toma algo, 26-27 trabado y sentado de frente
-  { dir: 'down', arms: 'sip' }, { dir: 'down', blink: true },
-  { dir: 'down', legs: 'sit', arms: 'head', mouth: 'sad' }, { dir: 'down', legs: 'sit', arms: 'head', mouth: 'sad', blink: true, bob: 1 },
-  // 28-31 baila de frente, 32-33 de espalda
-  { dir: 'down', arms: 'danceA', legs: 1, bob: -1, mouth: 'open' }, { dir: 'down', arms: 'up', bob: 1, mouth: 'open' }, { dir: 'down', arms: 'danceB', legs: 2, bob: -1, mouth: 'open' }, { dir: 'down', arms: 'up', bob: 1, blink: true, mouth: 'open' },
-  { dir: 'up', arms: 'danceA', legs: 1, bob: -1 }, { dir: 'up', arms: 'danceB', legs: 2, bob: -1 },
-];
-export const ANIM = {
-  idle: { down: [0, 0, 0, 1], up: [14, 14, 14, 15] },
-  walk: { down: [2, 3, 4, 5], up: [16, 17, 18, 19] },
-  sit: { down: [6], up: [20] }, type: { down: [6, 7], up: [20, 21] },
-  talk: { down: [8, 9], up: [14, 15] },
-  celebrate: [10, 11], stuck: [12, 13], stuckSit: { down: [26, 27], up: [22, 23] }, sip: [25, 25, 24, 24],
-  dance: [28, 29, 30, 31, 28, 29, 30, 31, 32, 33, 32, 33], wave: [30, 8],
-} as const;
-/** Las dos vistas, de frente y de espalda, están giradas hacia la derecha; espejadas miran hacia la izquierda. */
-export const VIEWS: Record<Facing, { dir: 'down' | 'up'; flip: boolean }> = { right: { dir: 'down', flip: false }, down: { dir: 'down', flip: true }, up: { dir: 'up', flip: false }, left: { dir: 'up', flip: true } };
+/** Cada movimiento: cuántos cuadros tiene y cómo es la pose en cada momento, de 0 a 1. */
+const MOVES = {
+  idle: [16, (p) => ({ z: wave(p) * 0.22 - 0.2, blink: p > 0.92, hands: [[-0.8, 0.5, -7.8 + wave(p) * 0.2], [0.8, 0.5, -7.8 + wave(p) * 0.2]] })],
+  walk: [12, (p) => stride(p, [swing(p, 0.75), swing(p, 0.25)])],
+  haul: [12, (p) => stride(p, [[1.6, 5.2, -4.4], [-1.6, 5.2, -4.4]])],
+  hold: [2, (p) => ({ z: p ? -0.3 : 0, hands: [[1.6, 5.2, -4.4], [-1.6, 5.2, -4.4]] })],
+  fish: [4, (p) => ({ z: wave(p) * 0.3 - 0.3, lean: 0.06, feet: [[-0.5, -1, 0], [0.5, 1.5, 0]], hands: [[2.4, 5, -3.6 + wave(p) * 0.3], [-0.6, 5.4, -3 + wave(p) * 0.3]] })],
+  sit: [12, (p) => ({ sit: true, z: wave(p) * 0.12, blink: p > 0.9, hands: [[0.6, 4.2, -5.6], [-0.6, 4.2, -5.6]] })],
+  type: [8, (p) => ({ sit: true, nod: 0.12, hands: [[0.8, 5.6, -4 + wave(p) * 0.7], [-0.8, 5.6, -4 - wave(p) * 0.7]] })],
+  chat: [8, (p) => ({ z: wave(p) * 0.15, tilt: wave(p) * 0.05, mouth: p * 8 % 2 < 1 ? 'open' : 'smile', hands: [[-0.8, 0.5, -7.85], [2.4 + wave(p) * 0.7, 4.2, -2.4 + wave(p, 1, 0.25) * 0.8]] })],
+  wave: [8, (p) => ({ tilt: 0.06, mouth: 'smile', hands: [[-0.8, 0.5, -7.85], [5 + wave(p, 2) * 1.5, 1.6, 5.4 - Math.abs(wave(p, 2)) * 0.5]] })],
+  cheer: [8, (p) => { const up = Math.abs(wave(p)); return { z: up * 2.2 - 0.6, mouth: 'open', face: 'wow', nod: -0.1, feet: [[-0.4, 0, up * 2.2], [0.4, 0, up * 2.2]], hands: [[-5, 1.2, 4.6 + up], [5, 1.2, 4.6 + up]] }; }],
+  clap: [6, (p) => { const o = (1 - Math.cos(p * TAU)) * 1.3; return { z: -o * 0.1, mouth: 'smile', hands: [[4.2 - o, 5, -2.6], [-4.2 + o, 5, -2.6]] }; }],
+  laugh: [6, (p) => ({ z: -0.3 + wave(p) * 0.35, nod: -0.12 + wave(p) * 0.05, mouth: 'open', blink: true, hands: [[3, 3.6, -5], [-3, 3.6, -5]] })],
+  five: [1, () => ({ mouth: 'open', hands: [[-0.8, 0.5, -7.85], [3.6, 4, 5]] })],
+  sip: [8, (p) => { const up = p < 0.5 ? 1 : 0; return { nod: up ? -0.14 : 0, blink: up > 0, hands: [[-1, 0.4, -7.85], up ? [-3.6, 5, 2.6] : [-1.4, 5, -2]], cup: true }; }],
+  // Correr: el cuerpo apenas adelante, los codos doblados pegados al cuerpo y el talón que sube atrás.
+  run: [12, (p) => { const arm = wave(p, 1, 0.25) * 3; return { z: Math.abs(wave(p)) * 1.2 - 0.8, lean: 0.17, nod: -0.09, twist: wave(p, 1, 0.25) * 0.12, hands: [[0.5, 2 - arm, -4.6 - arm * 0.45], [-0.5, 2 + arm, -4.6 + arm * 0.45]], feet: [sprint(p, 0.1), sprint(p + 0.5, -0.1)] }; }],
+  laptop: [8, (p) => ({ laptop: true, nod: 0.16, z: wave(p) * 0.15, hands: [[1.5, 5, -3.6 + wave(p) * 0.4], [-1.5, 5, -3.6 - wave(p) * 0.4]] })],
+  sitLaptop: [8, (p) => ({ sit: true, laptop: true, nod: 0.16, hands: [[1.5, 5, -3.6 + wave(p) * 0.4], [-1.5, 5, -3.6 - wave(p) * 0.4]] })],
+  happy: [8, (p) => ({ face: 'smile', z: Math.abs(wave(p)) * 0.9 - 0.4, tilt: wave(p) * 0.1, hands: [[-2.2, 1.6, -6.8], [2.2, 1.6, -6.8]] })],
+  think: [4, (p) => ({ face: 'think', tilt: 0.12, nod: -0.04 + wave(p) * 0.03, hands: [[3.6, 3.8, -4.6], [-3.5, 4.9, 1 + wave(p) * 0.2]] })],
+  angry: [4, (p) => ({ face: 'angry', nod: 0.08, lean: 0.05, z: wave(p) * 0.12, feet: [[-0.8, 0, 0], [0.8, 0, 0]], hands: [[4.4, 3.9, -4], [-4.4, 3.9, -3.2]] })],
+  sad: [4, (p) => ({ face: 'sad', nod: 0.24, lean: 0.1, z: -0.5 + wave(p) * 0.15, hands: [[-0.4, 1.6, -7.7], [0.4, 1.6, -7.7]] })],
+  sitHappy: [4, (p) => ({ sit: true, face: 'smile', tilt: wave(p) * 0.1, hands: [[0.6, 4.2, -5.6], [-0.6, 4.2, -5.6]] })],
+  sitLaugh: [4, (p) => ({ sit: true, face: 'laugh', blink: true, mouth: 'open', nod: -0.18 + wave(p) * 0.08, hands: [[3, 3.6, -5], [-3, 3.6, -5]] })],
+  sitThink: [4, (p) => ({ sit: true, face: 'think', tilt: 0.12, nod: wave(p) * 0.03, hands: [[3.6, 3.8, -4.6], [-3.5, 4.9, 1]] })],
+  sitWow: [4, (p) => ({ sit: true, face: 'wow', nod: -0.1, hands: [[-1.4, 4, -1.4 + wave(p) * 0.4], [1.4, 4, -1.4 + wave(p) * 0.4]] })],
+  sitAngry: [4, () => ({ sit: true, face: 'angry', nod: 0.08, hands: [[4.4, 3.9, -4], [-4.4, 3.9, -3.2]] })],
+  sitSad: [4, (p) => ({ sit: true, face: 'sad', nod: 0.26, lean: 0.08, z: wave(p) * 0.12, hands: [[0.6, 4.2, -5.6], [-0.6, 4.2, -5.6]] })],
+  // Ocho tiempos de música, cuatro cuadros por tiempo.
+  dance: [32, (p) => groove(p * 8)],
+} satisfies Record<string, [number, (p: number) => Pose]>;
+export type Move = keyof typeof MOVES;
+export const framesOf = (m: Move) => MOVES[m][0];
 
-export function characterSheet(id: string): HTMLCanvasElement {
-  const look = LOOKS[id], sheet = new Px(FRAME_W * POSES.length, FRAME_H);
-  POSES.forEach((pose, i) => sheet.img(drawPose(look, pose), i * FRAME_W, 0));
-  return sheet.canvas;
+/** Un pie al correr: zancada larga, y el talón arriba cuando vuelve. */
+const sprint = (p: number, x: number): V3 => { const up = Math.max(0, -wave(p)); return [x, wave(p, 1, 0.25) * 4.8 - up * 1.6, up * 3.4]; };
+/** Una mano al caminar: el brazo cuelga casi estirado y va y viene desde el hombro. */
+const swing = (p: number, at: number): V3 => { const w = wave(p, 1, at); return [at > 0.5 ? -0.5 : 0.5, w * 2.8 + 0.6, -7.7 + w * w * 0.5 + Math.max(0, w) * 0.4]; };
+function stride(p: number, hands: [V3, V3]): Pose {
+  const foot = (at: number, x: number): V3 => [x, wave(p, 1, at + 0.25) * 3.4, Math.max(0, -wave(p, 1, at)) * 1.7];
+  return { z: Math.abs(wave(p, 1, 0.25)) * -0.7, lean: 0.035, twist: wave(p, 1, 0.25) * 0.07, hands, feet: [foot(0, 0), foot(0.5, 0)] };
+}
+/** b = tiempo de la música: cae al piso justo en el golpe. */
+function groove(b: number): Pose {
+  const beat = Math.floor(b), f = b - beat, side = beat % 2 ? 1 : -1, drop = Math.exp(-f * 3), z = -1.3 * drop + 0.1, m: Pose = { z, mouth: 'smile' };
+  const step: [V3, V3] = side > 0 ? [[-1.4, 0, (1 - drop) * 1.8], [1.4, 0, 0]] : [[-1.4, 0, 0], [1.4, 0, (1 - drop) * 1.8]];
+  if (beat < 2) return { ...m, sway: side * 1.2, side: side * 0.06, feet: step, hands: side > 0 ? [[0.6, 3.6, -4.6], [5, 2, 4.8]] : [[-5, 2, 4.8], [-0.6, 3.6, -4.6]] };
+  if (beat < 4) return { ...m, twist: side * 0.28 * (0.4 + drop), look: -side * 0.18, feet: step, hands: [[0.4, 4.6, -3 + side * 1.4], [-0.4, 4.6, -3 - side * 1.4]] };
+  if (beat < 6) return { ...m, mouth: 'open', sway: side * 1.2, side: side * 0.07, nod: -0.08, feet: [[-1.4, 0, 0], [1.4, 0, 0]], hands: [[-5 + side * 0.9, 1.6, 4.8], [5 + side * 0.9, 1.6, 4.8]] };
+  return { ...m, mouth: 'open', sway: -side, feet: step, hands: [[-6, 2.4, -1 + side * 2.6], [6, 2.4, -1 - side * 2.6]] };
 }
 
-function drawPose(k: Look, pose: Pose): HTMLCanvasElement {
-  const p = new Px(FRAME_W, FRAME_H), sit = pose.legs === 'sit';
-  p.ox = 1; p.oy = 3;
-  if (!sit) legs(p, k, pose);
-  p.oy += (pose.bob ?? 0) + (sit ? 3 : 0);
-  front(p, k, pose);
-  volume(p);
-  return p.outline().canvas;
-}
-/** Luz desde la izquierda: aclara un borde y oscurece el otro, así nada queda plano. */
-function volume(p: Px) {
-  const { w, h } = p, im = p.ctx.getImageData(0, 0, w, h), a = im.data, solid = (x: number, y: number) => x >= 0 && x < w && a[(y * w + x) * 4 + 3] > 200, next = new Uint8ClampedArray(a);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    if (!solid(x, y)) continue;
-    const i = (y * w + x) * 4, k = !solid(x + 1, y) ? 0.8 : !solid(x + 2, y) ? 0.91 : !solid(x - 1, y) ? 1.09 : 1;
-    // La sombra tira a violeta, como el resto del mundo.
-    for (let c = 0; c < 3; c++) next[i + c] = k < 1 ? a[i + c] * k + [10, 4, 16][c] * (1 - k) * 2 : a[i + c] * k;
-  }
-  a.set(next); p.ctx.putImageData(im, 0, 0);
+/** Gestos de una sola mano. */
+const ONE_HAND = new Set<Move>(['wave', 'five', 'chat']);
+/** Hacia dónde mira en pantalla cada dirección del plano. */
+const YAW: Record<Facing, number> = { right: 0.6, down: -0.6, up: Math.PI - 0.72, left: 0.72 - Math.PI };
+/** Un cuadro de un movimiento. */
+export const characterFrame = (id: string, facing: Facing, move: Move, frame: number) => characterView(id, YAW[facing], move, frame, facing === 'right' ? -0.26 : facing === 'down' ? 0.26 : 0);
+/** Lo mismo, desde cualquier ángulo: 0 = de frente. `glance` = cuánto gira la cabeza hacia la cámara. */
+export function characterView(id: string, yaw: number, move: Move, frame: number, glance = 0): HTMLCanvasElement {
+  const [n, at] = MOVES[move] as [number, (p: number) => Pose], c = document.createElement('canvas'); c.width = FRAME_W * DENSITY; c.height = FRAME_H * DENSITY;
+  let pose = at(frame / n);
+  // El brazo que hace el gesto es el que queda del lado abierto, así la mano no tapa la cara.
+  if (yaw < 0 && yaw > -1.5 && ONE_HAND.has(move) && pose.hands) { const [l, r] = pose.hands, flip = ([x, y, z]: V3): V3 => [-x, y, z]; pose = { ...pose, tilt: -(pose.tilt ?? 0), hands: [flip(r), flip(l)] }; }
+  const { parts, stamps } = build(LOOKS[id], { ...pose, look: (pose.look ?? 0) + (pose.spin ? 0 : glance) });
+  render(c.getContext('2d', { willReadFrequently: true })!, 0, VIEW, parts, yaw + (pose.spin ?? 0), stamps);
+  return c;
 }
 
-function legs(p: Px, k: Look, { legs: l, dir }: Pose) {
-  const bare = k.outfit === 'dress' || k.outfit === 'jersey', c = bare ? k.skin[0] : k.pants, d = bare ? k.skin[1] : k.pantsDark, toe = dir === 'down' ? 1 : 0;
-  const leg = (x: number, a: string, up: number) => {
-    p.r(x, 20, 3, 5 - up, a);
-    if (k.outfit === 'jersey') p.r(x, 23 - up, 3, 2, C.white);
-    p.r(x, 25 - up, 3 + toe, 2, k.shoes).r(x, 26 - up, 3 + toe, 1, C.silver).d(k.shade, x, 25 - up);
-  };
-  p.r(6, 19, 8, 2, k.outfit === 'jersey' ? C.white : c);
-  leg(11, d, l === 2 ? 2 : 0); leg(6, c, l === 1 ? 2 : 0);
-  if (k.outfit === 'jersey') p.r(6, 20, 3, 2, C.white).r(11, 20, 3, 2, C.silver);
-  if (!bare) p.r(9, 21, 2, 1, d);
-}
-
-function front(p: Px, k: Look, { dir, arms = 'rest', blink, mouth }: Pose) {
-  const up = dir === 'up', [skin, dim] = k.skin, o = k.outfit;
-  // Mochila y capuchas asoman por detrás de los hombros
-  if (k.extra === 'backpack' && !up) p.r(4, 12, 1, 6, C.wine).r(15, 12, 1, 6, C.wine);
-  // Torso
-  p.r(6, 12, 8, 8, k.main).r(12, 13, 2, 6, k.shade).r(6, 18, 8, 2, k.shade);
-  if (o === 'dress') p.r(5, 17, 10, 4, k.main).r(4, 20, 12, 2, k.main).r(12, 17, 3, 5, k.shade).r(4, 22, 12, 1, k.accent).r(6, 16, 8, 1, k.accent);
-  if (o === 'lab' || o === 'coat') p.r(5, 17, 10, 5, k.main).r(12, 17, 3, 5, k.shade).r(5, 21, 10, 1, k.shade);
-  if (o === 'striped') p.r(6, 13, 8, 1, k.accent).r(6, 15, 8, 1, k.accent).r(6, 17, 8, 1, k.accent);
-  if (o === 'overalls') p.r(6, 12, 8, 3, k.accent).r(6, 15, 8, 5, k.main).r(12, 15, 2, 5, k.shade).r(7, 12, 1, 3, k.main).r(12, 12, 1, 3, k.main);
-  if (!up) {
-    switch (o) {
-      case 'suit': p.r(9, 12, 3, 5, C.bone).r(10, 13, 1, 4, k.accent).d(k.shade, 8, 13, 8, 14, 9, 15, 9, 16, 12, 14).d(C.white, 7, 14).d(C.cream, 10, 18); break;
-      case 'vest': p.r(8, 12, 4, 3, C.bone).r(9, 13, 2, 3, k.accent).d(k.shade, 8, 15, 11, 15, 9, 16, 10, 16).d(C.cream, 10, 18).r(6, 17, 2, 1, k.shade); break;
-      case 'lab': p.r(8, 12, 4, 7, k.accent).r(8, 12, 1, 3, k.main).r(11, 12, 1, 3, k.main).r(6, 16, 2, 2, k.shade).d(C.red, 6, 15); break;
-      case 'hoodie': p.r(6, 12, 8, 1, k.shade).r(8, 13, 4, 1, k.shade).d(k.accent, 8, 14, 11, 14, 8, 15).r(7, 17, 6, 2, k.shade).d(k.main, 9, 17, 10, 17); break;
-      case 'jacket': p.r(9, 12, 3, 8, k.accent).r(8, 12, 1, 8, k.shade).r(6, 12, 2, 2, k.shade).d(C.silver, 9, 15, 9, 18).r(6, 17, 2, 1, k.shade); break;
-      case 'shirt': p.d(C.white, 8, 12, 9, 13, 11, 13, 12, 12).r(10, 14, 1, 6, k.shade).d(C.white, 10, 15, 10, 17).r(6, 15, 2, 1, k.shade); break;
-      case 'tee': p.r(8, 12, 4, 1, k.shade).r(8, 14, 4, 3, k.accent).d(k.main, 8, 14, 11, 14).d(k.shade, 9, 16); break;
-      case 'dress': p.d(k.accent, 8, 12, 9, 13, 10, 13, 11, 12).d(k.accent, 6, 19, 9, 20, 12, 19); break;
-      case 'overalls': p.d(C.gold, 7, 15, 12, 15).r(8, 16, 4, 2, k.shade); break;
-      case 'striped': p.r(8, 12, 4, 1, k.shade); break;
-      case 'jersey': p.r(8, 12, 4, 1, C.white).r(9, 14, 2, 1, C.white).r(10, 14, 1, 4, C.white); break;
-      case 'coat': p.r(9, 12, 2, 4, k.accent).r(8, 12, 1, 4, k.shade).r(11, 12, 1, 4, k.shade).r(6, 16, 8, 1, k.shade).d(C.gold, 10, 16, 8, 18, 8, 20); break;
-    }
+/** Una cosa sola, sin el muñeco: para elegirla o para la tienda. Devuelve el dibujo recortado a su tamaño. */
+export type Item = 'style' | 'outfit' | 'pants' | 'shoes' | 'extra' | 'more';
+export function itemView(id: string, what: Item): HTMLCanvasElement {
+  const look = LOOKS[id], skin = '#ff00ff', inside = '#2a2036', k: Look = { ...look, skin: [skin, skin], wide: 1, deep: 1, tall: 1, gender: 2 };
+  let parts: Part[] = [], yaw = 0.45, lift = 12;
+  if (what === 'shoes') {
+    lift = 3; yaw = 0.95; const hole = k.shoe === 'boot' ? 2.7 : k.shoe === 'high' || k.shoe === 'skate' ? 2.1 : 0.75;
+    // El derecho, un poco adelantado, como en una vidriera.
+    for (const s of [0, 1]) { const at: V3 = [s ? 2.5 : -2.5, s ? 1.4 : -0.6, ANKLE]; parts.push(...shoeOf(k, at, s * 10, 1, k.shoe === 'sandal' ? '#b98d5c' : '#a84a72'), ...(k.shoe === 'sandal' ? [] : [ball(add(at, [0, hole < 1 ? -0.5 : 0, hole]), [1.35, hole < 1 ? 1.6 : 1.4, 0.5], inside, s * 10 + 5)])); }
+  } else if (what === 'extra') {
+    lift = 14; wear(k, parts); if (k.extra === 'wings') { carry({ ...k, more: 'none' }, parts, SHOULDER - HIP, 1, 1); yaw = Math.PI - 0.5; }
+    const lens = (glass: string) => { for (const x of [-1, 1]) parts.push(ball([x * 3, 0, 0], [2.6, 0.5, 2.3], (u, _v, w) => (Math.hypot(u, w) > 0.7 ? C.ink : u + w > 0.1 && u + w < 0.5 && u < 0.2 ? C.white : glass), 1), limb([x * 5.3, 0, 0.6], [x * 5.3, -5, 0.6], 0.45, C.ink, 2)); parts.push(limb([-1, 0.2, 0.3], [1, 0.2, 0.3], 0.5, C.ink, 1)); };
+    if (k.extra === 'glasses' || k.extra === 'sunglasses') parts = [];
+    if (k.extra === 'glasses') lens(C.ice); if (k.extra === 'sunglasses') lens(C.coal);
+    if (k.extra === 'patch') parts.push(ball([0, 0.4, -0.6], [2.8, 0.8, 2.6], C.coal, 1), limb([-6, -1.5, 1.8], [-1.6, 0.2, 0.4], 0.5, C.ink, 2), limb([1.6, 0.2, 0.4], [6, -1.5, 2.6], 0.5, C.ink, 2));
+    if (k.extra === 'cap') yaw = 0.8;
+  } else if (what === 'more') {
+    carry({ ...k, extra: 'none', outfit: 'tee' }, parts, SHOULDER - HIP, 1, 1); if (k.more === 'backpack' || k.more === 'guitar' || k.more === 'cape') yaw = Math.PI - 0.5;
+    // Las correas de adelante, sin nadie adentro, quedarían flotando.
+    if (k.more === 'backpack') parts = parts.filter((p) => p.c[1] < 0);
+    if (k.more === 'scarf') parts.push(ball([0, 0, SHOULDER - HIP + 1.2], [2.7, 2.4, 0.4], inside, 98));
+  } else if (what === 'style') {
+    lift = 16; const hair = look.hair[0]; 
+    // Los que dejan ver la cabeza van sobre un maniquí; el resto es solo el pelo.
+    if (k.style === 'bald' || k.style === 'undercut' || k.style === 'mohawk') parts.push(ball([0, 0, 0.2], [5.1, 4.7, 4.9], '#8f7db5', 99), ball([0, 0.55, -2.2], [4.3, 4, 3], '#8f7db5', 99));
+    else parts.push(ball([0, -1.1, 0.4], [5.1, 4.2, 4.9], (_x, _y, z) => (z > -0.62 ? mix(hair, '#120c1c', 0.55) : null), 99));
+    hairOf({ ...k, skin: ['#8f7db5', '#6f5d96'], extra: 'none', outfit: 'tee' }, parts); yaw = 0.35;
   } else {
-    if (o === 'hoodie') p.r(6, 12, 8, 3, k.shade).r(7, 12, 6, 2, k.main);
-    if (o === 'jersey') p.r(8, 13, 4, 1, C.white).r(11, 14, 1, 1, C.white).r(10, 15, 1, 3, C.white);
-    if (o === 'jacket' || o === 'suit' || o === 'coat') p.r(10, 16, 1, 4, k.shade);
-    if (k.extra === 'backpack') p.blob(6, 11, 8, 9, C.red).r(7, 15, 6, 4, C.wine).r(9, 16, 2, 1, C.gold).r(8, 10, 4, 1, C.wine);
-  }
-
-  // Brazos
-  const s = o === 'vest' ? C.bone : o === 'overalls' ? k.accent : k.shade, f = o === 'tee' || o === 'jersey' || o === 'dress' ? skin : s;
-  const arm = (x: number, y: number, h: number) => { p.r(x, y, 2, 3, s).r(x, y + 3, 2, h - 3, f).r(x, y + h, 2, 2, skin); if (o === 'striped') p.r(x, y + 1, 2, 1, k.accent).r(x, y + 3, 2, 1, k.accent); };
-  switch (arms) {
-    case 'swingA': arm(4, 13, 3); arm(14, 13, 5); break;
-    case 'swingB': arm(4, 13, 5); arm(14, 13, 3); break;
-    case 'typeA': case 'typeB': {
-      const a = arms === 'typeA' ? 0 : 1;
-      if (up) { p.r(4, 13, 2, 4, s).r(14, 13, 2, 4, s).r(3, 14 - a, 1, 2, skin).r(16, 13 + a, 1, 2, skin); }
-      else { p.r(4, 13, 2, 4, s).r(14, 13, 2, 4, s).r(5, 17 - a, 3, 2, skin).r(12, 16 + a, 3, 2, skin); }
-      break;
+    // Del cuerpo ya vestido se saca lo que no es ropa.
+    const all = build({ ...k, extra: 'none', more: 'none', style: 'short' }, { hands: [[-2.4, 0.6, -7.2], [2.4, 0.6, -7.2]] }).parts, top = what === 'outfit';
+    lift = top ? 0 : 6; if (!top) yaw = 0.3;
+    for (const p of all) {
+      const leg = p.group === G.legL || p.group === G.legR;
+      if (top ? leg || p.group === G.head || p.group === G.hair || p.group > 19 : !leg) continue;
+      if (p.paint === skin || (top && p.paint === k.pants && p.kind === 'ball')) continue;
+      const own = p.paint; parts.push(typeof own === 'string' ? p : { ...p, paint: (x, y, z) => { const c = own(x, y, z); return c !== skin ? c : p.group === G.body ? inside : null; } });
     }
-    case 'up': p.r(3, 6, 2, 8, s).r(3, 4, 2, 2, skin).r(15, 6, 2, 8, s).r(15, 4, 2, 2, skin); break;
-    case 'upB': p.r(2, 7, 2, 6, s).r(2, 5, 2, 2, skin).r(16, 7, 2, 6, s).r(16, 5, 2, 2, skin).r(4, 12, 1, 2, s).r(15, 12, 1, 2, s); break;
-    case 'danceA': p.r(3, 6, 2, 8, s).r(3, 4, 2, 2, skin).r(14, 13, 3, 2, s).r(16, 14, 2, 3, f).r(16, 17, 2, 1, skin); break;
-    case 'danceB': p.r(15, 6, 2, 8, s).r(15, 4, 2, 2, skin).r(3, 13, 3, 2, s).r(2, 14, 2, 3, f).r(2, 17, 2, 1, skin); break;
-    case 'talk': arm(4, 13, 4); p.r(14, 13, 2, 3, s).r(15, 11, 2, 3, f).r(15, 9, 2, 2, skin); break;
-    case 'sip': arm(4, 13, 4); p.r(13, 13, 3, 3, s).r(11, 11, 3, 3, C.white).d(C.coral, 12, 12).d(C.silver, 14, 12); break;
-    case 'head': break;
-    default: arm(4, 13, 4); arm(14, 13, 4);
+    if (top) parts.push(k.outfit === 'space' ? ball([0, -0.1, HEAD + 0.2], [6.3, 6, 6.2], inside, 98) : ball([0, 0.2, SHOULDER + 0.2], [2.3, 1.9, 0.9], inside, 98));
+    else parts.push(column(0, 0, HIP - 1.4, HIP + 1.2, 3.9, 2.6, (x, y, z) => (z > 0.45 ? (y > 0 && Math.abs(x) < 0.12 ? C.gold : k.pantsDark) : y > 0 && Math.abs(x) < 0.05 ? k.pantsDark : k.pants), G.legL), column(0, 0, HIP + 1.1, HIP + 1.3, 3.4, 2.1, inside, 98));
   }
-
-  // Cabeza
-  p.blob(5, 3, 10, 10, skin);
-  if (!up) {
-    p.r(6, 12, 8, 1, dim).r(6, 6, 8, 1, dim); // sombra del mentón y del flequillo
-    p.ox++; // un píxel de giro alcanza para que mire en diagonal
-    if (blink) p.r(7, 9, 2, 1, dim).r(11, 9, 2, 1, dim);
-    else p.r(7, 7, 2, 1, k.hair[0]).r(11, 7, 2, 1, k.hair[0]).r(7, 8, 2, 2, C.white).r(11, 8, 2, 2, C.white).r(8, 8, 1, 2, C.ink).r(12, 8, 1, 2, C.ink);
-    p.d(dim, 10, 10); // nariz
-    if (k.extra === 'beard') p.r(5, 10, 2, 2, k.hair[0]).r(6, 11, 7, 2, k.hair[0]).r(7, 13, 5, 1, k.hair[0]).r(8, 10, 4, 1, k.hair[1]);
-    if (mouth === 'open') p.r(9, 11, 2, 1, C.wine).r(9, 12, 2, 1, C.coral);
-    else if (mouth === 'sad') p.r(9, 11, 2, 1, C.wine);
-    else p.r(9, 11, 2, 1, '#a8523f');
-    if (k.extra !== 'beard') p.d(C.peach, 6, 10, 13, 10);
-    if (k.extra === 'glasses') p.r(6, 7, 4, 1, C.ink).r(10, 7, 4, 1, C.ink).r(6, 10, 4, 1, C.ink).r(10, 10, 4, 1, C.ink).r(6, 8, 1, 2, C.ink).r(9, 8, 1, 2, C.ink).r(13, 8, 1, 2, C.ink).d(C.ice, 7, 8, 11, 8);
-    if (k.extra === 'sunglasses') p.r(5, 7, 9, 1, C.ink).r(6, 8, 4, 2, C.ink).r(10, 8, 4, 2, C.ink).d(C.sky, 7, 8, 11, 8).d(skin, 9, 9);
-    p.ox--;
-    if (k.style !== 'bald') p.r(5, 5, 2, 4, k.hair[0]);
-    p.d(dim, 5, 9);
-  }
-  hairFront(p, k, up);
-  const e = k.extra;
-  if (e === 'cap') { p.blob(5, 0, 10, 5, k.main).r(6, 1, 4, 1, k.accent).r(5, 4, 10, 1, k.shade); if (!up) p.r(8, 5, 9, 1, k.shade).r(9, 2, 3, 2, C.white); }
-  if (e === 'beanie') p.blob(5, 0, 10, 5, k.main).r(4, 4, 12, 2, k.shade).d(k.main, 5, 4, 7, 4, 9, 4, 11, 4, 13, 4).blob(8, -3, 4, 4, k.accent);
-  if (e === 'crown') p.r(6, 0, 8, 2, C.gold).d(C.gold, 6, -1, 9, -1, 10, -1, 13, -1, 6, -2, 13, -2).d(C.coral, 8, 1, 11, 1).r(6, 1, 1, 1, C.cream);
-  if (e === 'headphones') p.r(6, 0, 8, 1, C.slate).r(5, 1, 1, 4, C.slate).r(14, 1, 1, 4, C.slate).r(3, 6, 2, 4, C.coral).r(15, 6, 2, 4, C.coral).d(C.peach, 3, 7);
-  if (e === 'flower') p.d(C.pink, 12, 2, 14, 2, 13, 1, 13, 3).d(C.gold, 13, 2);
-  if (e === 'scarf') { p.blob(5, 12, 10, 3, C.coral).r(6, 13, 8, 1, C.peach); if (!up) p.r(7, 14, 3, 5, C.coral).r(7, 16, 3, 1, C.peach).r(7, 18, 3, 1, C.red); }
-  if (arms === 'head') p.r(3, 9, 2, 6, s).r(15, 9, 2, 6, s).r(3, 5, 2, 4, skin).r(15, 5, 2, 4, skin).r(5, 4, 1, 2, skin).r(14, 4, 1, 2, skin);
+  const ready = parts.map((p) => ({ ...p, c: add(p.c, [0, 0, lift]) })), at3 = trimmed(ready, yaw, DENSITY), size = Math.max(at3.width, at3.height);
+  // Lo grande se dibuja con menos puntos, para que todos los cuadritos muestren píxeles del mismo tamaño.
+  return size * 2 > ITEM ? trimmed(ready, yaw, Math.max(1.25, Math.floor(((ITEM / 2 - 1) / size) * DENSITY * 4) / 4)) : at3;
+}
+/** Lado del cuadrito donde se muestra una cosa suelta, en píxeles de pantalla. */
+export const ITEM = 84;
+/** Dibuja las piezas y recorta lo vacío. */
+function trimmed(parts: Part[], yaw: number, density: number) {
+  const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true })!, v = { w: 48, h: 48, density, foot: FOOT }; c.width = c.height = 48 * density;
+  render(g, 0, v, parts, yaw);
+  const { data } = g.getImageData(0, 0, c.width, c.height); let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (data[(y * c.width + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); }
+  const out = document.createElement('canvas'); out.width = Math.max(1, x1 - x0); out.height = Math.max(1, y1 - y0); if (x1) out.getContext('2d')!.drawImage(c, -x0, -y0);
+  return out;
 }
 
-function hairFront(p: Px, k: Look, up: boolean) {
-  const [h, hi] = k.hair;
-  const back = (bottom: number) => p.blob(5, 2, 10, bottom - 2, h).r(7, 3, 5, 1, hi);
-  const crown = () => p.r(6, 1, 8, 1, h).r(5, 2, 10, 4, h).r(7, 2, 5, 1, hi);
-  if (k.style === 'bald') { if (up) p.r(5, 8, 10, 3, h); else p.r(5, 6, 1, 4, h).r(14, 6, 1, 4, h); return; }
-  if (up) {
-    crown();
-    switch (k.style) {
-      case 'long': p.r(4, 4, 12, 11, h).r(5, 15, 10, 2, h).r(6, 5, 1, 9, hi).r(10, 6, 1, 9, hi); break;
-      case 'bob': p.r(4, 4, 12, 8, h).r(5, 12, 10, 1, h).r(6, 5, 1, 6, hi); break;
-      case 'bun': back(10); p.blob(7, -2, 6, 5, h).r(8, -1, 2, 1, hi); break;
-      case 'ponytail': back(10); p.r(8, 5, 4, 11, h).r(9, 6, 1, 9, hi).r(8, 5, 4, 1, k.main); break;
-      case 'afro': p.blob(3, 0, 14, 12, h).d(hi, 6, 2, 9, 3, 12, 2, 5, 6, 13, 7); break;
-      case 'curly': p.blob(4, 1, 12, 10, h).d(hi, 6, 3, 9, 2, 12, 4, 7, 7, 11, 8); break;
-      case 'spiky': back(10); p.d(h, 6, 0, 9, 0, 9, -1, 12, 0, 14, 1); break;
-      case 'undercut': back(7); p.r(5, 7, 10, 2, hi); break;
-      case 'braids': back(11); p.r(4, 10, 3, 8, h).r(13, 10, 3, 8, h).d(hi, 5, 11, 5, 13, 5, 15, 14, 11, 14, 13, 14, 15).r(4, 17, 3, 1, k.accent).r(13, 17, 3, 1, k.accent); break;
-      case 'mohawk': p.r(5, 4, 10, 5, k.skin[1]).r(8, -2, 4, 12, h).r(9, -2, 1, 10, hi); break;
-      default: back(10);
-    }
-    return;
+const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+/** Codo o rodilla: el punto medio, corrido hacia `pole` lo que haga falta para que los huesos midan lo que miden. */
+function joint(a: V3, b: V3, len: number, pole: V3): { mid: V3; end: V3 } {
+  const d: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], n = Math.hypot(...d), k = n > len * 1.98 ? (len * 1.98) / n : 1, end: V3 = [a[0] + d[0] * k, a[1] + d[1] * k, a[2] + d[2] * k], bend = Math.sqrt(Math.max(0, len * len - ((n * k) / 2) ** 2));
+  return { mid: [(a[0] + end[0]) / 2 + pole[0] * bend, (a[1] + end[1]) / 2 + pole[1] * bend, (a[2] + end[2]) / 2 + pole[2] * bend], end };
+}
+
+const enum G { legL = 1, legR, body, armL, armR, head, hair, extra, back, face }
+const HIP = 11.1, SHOULDER = 18.6, HEAD = 24.3, ANKLE = 1.5;
+/** Ensancha una pieza respecto del eje del cuerpo. */
+const widen = (p: Part, x: number, y: number): Part => ({ ...p, c: [p.c[0] * x, p.c[1] * y, p.c[2]], axes: p.axes.map(([a, b, c]) => [a * x, b * y, c]) as Part['axes'] });
+
+/** Arma el cuerpo con su ropa, su pelo y lo que lleva puesto. */
+function build(k: Look, pose: Pose): { parts: Part[]; stamps: Stamp[] } {
+  const parts: Part[] = [], o = k.outfit, [skin, dim] = k.skin, { wide, deep, tall } = k, girl = k.gender === 1, boy = k.gender === 0, tallHip = ANKLE + (HIP - ANKLE) * tall, z = (pose.sit ? 6 - tallHip : 0) + (pose.z ?? 0), hip: V3 = [pose.sway ?? 0, 0, tallHip + z];
+  /** Caderas, piernas y brazos acompañan al ancho del tronco, pero menos. */
+  const hips = wide * (girl ? 1.07 : 1), leg = 1 + (wide - 1) * 0.75, arm = (1 + (wide - 1) * 0.6) * (girl ? 0.93 : boy ? 1.05 : 1), chestX = wide * (girl ? 0.92 : boy ? 1.05 : 1);
+  const bareLegs = o === 'dress' || o === 'jersey', pants = bareLegs ? skin : k.pants, feet = pose.feet ?? STAND;
+
+  // ── Piernas
+  for (const s of [0, 1] as const) {
+    const x = s ? 1 : -1, g = s ? G.legR : G.legL, a: V3 = add(hip, [x * 2 * hips, 0, 0]), goal: V3 = pose.sit ? [x * 2.2 * hips, 5.4 * tall, ANKLE] : add([x * 2.1 * hips, 0, ANKLE], feet[s]), { mid, end } = joint(a, goal, 4.92 * tall, pose.sit ? [0, 0.75, 0.66] : [0, 1, 0]);
+    parts.push(cloth(limb(a, mid, 2.1 * leg, pants, g, 0.95), bareLegs), ball(mid, [1.98 * leg, 1.98 * leg, 1.98 * leg], pants, g), cloth(limb(mid, end, (bareLegs ? 1.7 : 2) * leg, o === 'jersey' ? (_x, _y, h) => (h > -0.1 ? (h > 0.05 && h < 0.3 ? k.main : C.white) : skin) : pants, g, bareLegs ? 0.8 : 1.02), bareLegs, true));
+    if (!bareLegs && k.cut === 'cargo') parts.push(box(add(mid, [x * 1.75 * leg, 0, pose.sit ? 0.2 : 1.1]), [0.65, 1.35, 1.5], (_x, _y, h) => (h > 0.45 ? k.pantsDark : mix(k.pants, k.pantsDark, 0.45)), g));
+    if (!bareLegs && k.cut === 'cuff') parts.push(limb(add(end, [0, 0, 1.5]), add(end, [0, 0, 0.2]), 2.2 * leg, C.ice, g));
+    const toe = pose.sit || !feet[s][2] ? 0 : Math.min(0.5, feet[s][2] * 0.16);
+    parts.push(...shoeOf(k, end, g + 20, leg, skin).map((q) => turn(q, end, 0, toe)));
   }
-  crown();
-  switch (k.style) {
-    case 'long': p.r(4, 4, 2, 12, h).r(14, 4, 2, 12, h).r(5, 6, 4, 1, h).d(hi, 4, 8, 15, 8, 4, 12, 15, 12); break;
-    case 'bob': p.r(4, 4, 2, 8, h).r(14, 4, 2, 8, h).r(5, 6, 7, 1, h).d(hi, 4, 7, 15, 7); break;
-    case 'bun': p.blob(7, -2, 6, 4, h).r(8, -1, 2, 1, hi).r(5, 6, 1, 2, h).r(14, 6, 1, 2, h); break;
-    case 'ponytail': p.r(5, 6, 1, 3, h).r(14, 6, 1, 3, h).r(9, 6, 5, 1, h).r(15, 4, 2, 7, h).d(hi, 16, 5); break;
-    case 'afro': p.blob(3, 0, 14, 6, h).r(3, 4, 2, 6, h).r(15, 4, 2, 6, h).d(hi, 6, 1, 10, 2, 13, 1, 4, 5); break;
-    case 'curly': p.blob(4, 0, 12, 6, h).r(4, 5, 1, 4, h).r(15, 5, 1, 4, h).d(h, 6, 6, 9, 6, 12, 6).d(hi, 6, 1, 9, 2, 13, 2); break;
-    case 'spiky': p.d(h, 6, 0, 9, 0, 9, -1, 12, 0, 14, 1, 7, 6, 10, 6, 13, 6).r(5, 6, 1, 2, h).r(14, 6, 1, 2, h); break;
-    case 'swept': p.r(5, 6, 6, 1, h).r(5, 6, 1, 3, h).r(14, 5, 1, 2, h).r(12, 0, 3, 2, h).d(hi, 12, 1); break;
-    case 'braids': p.r(5, 6, 4, 1, h).r(11, 6, 4, 1, h).r(3, 9, 2, 8, h).r(15, 9, 2, 8, h).r(4, 5, 1, 5, h).r(15, 5, 1, 5, h).d(hi, 3, 10, 3, 12, 3, 14, 16, 10, 16, 12, 16, 14).r(3, 16, 2, 1, k.accent).r(15, 16, 2, 1, k.accent); break;
-    case 'mohawk': p.r(5, 2, 3, 4, k.skin[1]).r(12, 2, 3, 4, k.skin[1]).r(8, -2, 4, 7, h).r(9, -2, 1, 6, hi); break;
-    case 'fringe': p.r(5, 5, 10, 2, h).r(5, 7, 4, 1, h).r(14, 6, 1, 4, h).r(4, 4, 1, 7, h).d(hi, 7, 5, 8, 5, 11, 5); break;
-    case 'undercut': p.clear(5, 5, 1, 1).r(5, 5, 1, 2, hi).r(14, 5, 1, 2, hi).r(6, 0, 8, 1, h); break;
-    default: p.r(5, 6, 1, 2, h).r(14, 6, 1, 2, h).d(h, 7, 6, 8, 6, 12, 6);
+  parts.push(ball(add(hip, [0, 0, 0.4]), [3.9 * hips, 3 * deep, 2.4], o === 'jersey' ? C.white : bareLegs ? k.main : pants, G.body));
+
+  // ── Tronco: se inclina y gira entero sobre la cadera, con brazos y cabeza
+  const upper: Part[] = [], stamps: Stamp[] = [], top = (SHOULDER - HIP) * tall;
+  const chest = clothes(k);
+  const baggy = o === 'hoodie' || o === 'zip' || o === 'raincoat' || o === 'striped' ? 0.35 : 0;
+  upper.push({ ...column(0, 0, -0.6, top - 0.6, 4 + baggy, 3 + baggy, chest, G.body, { taper: girl ? 1.1 : boy ? 1.1 : wide > 1 ? 1.04 - (wide - 1) * 0.45 : 1.04 }), fold: creases }, ball([0, 0, top - 1], [4.15 + baggy, 3.1 + baggy, 1.9], (x, y, h) => chest(x, y, 0.84 + h * 0.16), G.body), column(0, 0, top - 0.4, top + 1.6, 1.6, 1.6, dim, G.head));
+  dress(k, upper, top);
+  // La ropa se ensancha con el cuerpo; el cuello y lo que se lleva puesto, no.
+  if (chestX !== 1 || deep !== 1) upper.forEach((p, i) => { if (p.group !== G.head) upper[i] = widen(p, chestX, deep); });
+  carry(k, upper, top, chestX, deep);
+  if (pose.laptop) { const y = 6 + (deep - 1) * 3, z = top - 1.4 - 4.6 * tall; upper.push(box([0, y, z], [4, 2.5, 0.3], (x, v, h) => (h > 0.5 && Math.abs(x) < 0.8 && v < 0.5 ? (Math.floor(x * 9 + 20) % 2 ? C.slate : C.grey) : C.silver), G.extra + 3), turn(box([0, y + 2.4, z + 2.6], [4, 0.28, 2.6], (x, v, h) => (v > 0 ? (Math.hypot(x * 1.4, h) < 0.24 ? C.white : '#9aa0b0') : Math.abs(x) < 0.86 && Math.abs(h) < 0.82 ? C.sky : C.coal), G.extra + 3), [0, y + 2.4, z], 0, 0.28)); }
+
+  const sleeve = o === 'vest' ? C.bone : o === 'overalls' ? k.accent : o === 'dress' ? skin : o === 'varsity' ? C.white : k.main, short = o === 'tee' || o === 'jersey' || o === 'dress', cuff = o === 'space' || o === 'jacket' || o === 'varsity' || o === 'raincoat' ? k.accent : o === 'suit' || o === 'tux' ? C.white : null, hands = pose.hands ?? REST;
+  for (const s of [0, 1] as const) {
+    const x = s ? 1 : -1, g = s ? G.armR : G.armL, a: V3 = [x * 4.7 * chestX, 0, top - 1.4], reach: V3 = [hands[s][0] - (hands[s][1] > 3 ? x * 4.7 * (chestX - 1) : 0), hands[s][1] + (hands[s][1] > 3 ? 3 * (deep - 1) : 0), hands[s][2] * tall], { mid, end } = joint(a, add(a, reach), 4.1 * tall, hands[s][2] > 2 ? [x * 0.8, -0.2, -0.5] : hands[s][1] > 3 ? [x * 0.3, -0.35, -0.88] : [x * 0.12, -0.96, -0.2]);
+    const band: Paint = o === 'plaid' ? (bx, by, h) => plaid(k, Math.atan2(bx, by) * 0.5, h) : o === 'striped' ? (_x, _y, h) => (Math.floor((h + 1) * 2.6) % 2 ? k.accent : k.main) : sleeve, fat = o === 'hoodie' || o === 'zip' || o === 'varsity' || o === 'coat' || o === 'space' || o === 'raincoat' ? 1.85 * arm : 1.6 * arm;
+    upper.push(ball(a, [fat + 0.15, fat + 0.15, fat + 0.1], o === 'dress' ? k.main : o === 'jacket' || o === 'leather' ? k.shade : sleeve, g), cloth(limb(a, mid, fat, short ? (_x, _y, h) => (h < 0.5 ? (o === 'jersey' && h > 0.2 ? k.accent : sleeve) : skin) : band, g, 0.98), short), ball(mid, [fat * 0.98, fat * 0.98, fat * 0.98], short ? skin : sleeve, g), cloth(limb(mid, end, short ? 1.25 * arm : fat * 0.98, short ? skin : (x2, y2, h) => (h > 0.72 && cuff ? cuff : typeof band === 'string' ? band : band(x2, y2, h)), g, o === 'kimono' ? 1.5 : 0.94), short, true));
+    // Puño tejido.
+    if (!short && o !== 'kimono' && o !== 'space') { const c = cuff ?? sleeve, u: V3 = [end[0] - mid[0], end[1] - mid[1], end[2] - mid[2]], n = Math.hypot(...u) || 1; upper.push({ ...limb([end[0] - (u[0] / n) * 1.1, end[1] - (u[1] / n) * 1.1, end[2] - (u[2] / n) * 1.1], [end[0] + (u[0] / n) * 0.3, end[1] + (u[1] / n) * 0.3, end[2] + (u[2] / n) * 0.3], fat * 0.98, c, g), fold: ribs }); }
+    const palm = add(end, [0, 0, end[2] > a[2] ? 0.7 : -0.5]); upper.push(ball(palm, [1.45, 1.6, 1.6], o === 'space' ? C.silver : skin, g + 20, { fold: (_x, y, h) => (y > 0.2 && h < 0.1 && Math.abs(Math.sin(y * 7)) < 0.3 ? -1 : 0) }));
+    if (pose.cup && s) upper.push(column(palm[0] - 0.4, palm[1] + 1.5, palm[2] - 0.6, palm[2] + 2.2, 1.3, 1.3, (_x, _y, h) => (h > 0.7 ? C.brown : h > -0.2 && h < 0.3 ? C.coral : C.white), G.extra));
+  }
+
+  // ── Cabeza
+  const skull: Part[] = [], H = HEAD - SHOULDER;
+  skull.push(ball([0, 0, 0.2], [5.2, 4.8, 5], skin, G.head, { soft: 0 }), ball([0, 0.55, -2.2], [4.35, 4.05, 3], skin, G.head, { soft: 2.4 }), ball([0, 1.5, -3.4], [2.7, 2.6, 1.9], skin, G.head, { soft: 3.6 }));
+  if (!['long', 'bob', 'afro', 'curly'].includes(k.style)) for (const x of [-1, 1]) skull.push(ball([x * 5.3, -0.7, -1], [1, 1.5, 1.8], skin, G.head + 60, { fold: (_x, y, h) => (Math.hypot(y - 0.1, h) < 0.45 ? -2 : 0) }));
+  const locks: Part[] = [], brim = BRIM[k.extra]; hairOf(k, locks); skull.push(...(brim ? locks.map((p) => under(p, brim)) : locks)); wear(k, skull); faceOf(k, pose, stamps);
+  const headScale = 1.16;
+  const neck: V3 = [0, 0, -3.5], up = (q: V3): V3 => [q[0], q[1], q[2] + top + H];
+  // Los sellos de la cara acompañan los mismos giros que la cabeza.
+  const probe = (at: V3, n: V3) => ball(at, n, C.ink, 0), place = (q: Part) => { const enlarged = widen(q, headScale, 1.12); const h = turn(enlarged, neck, pose.look ?? 0, pose.nod ?? 0, pose.tilt ?? 0), t = turn({ ...h, c: up(h.c) }, [0, 0, 0], pose.twist ?? 0, pose.lean ?? 0, pose.side ?? 0); return { ...t, c: add(t.c, hip) }; };
+  parts.push(...upper.map((q) => { const t = turn(q, [0, 0, 0], pose.twist ?? 0, pose.lean ?? 0, pose.side ?? 0); return { ...t, c: add(t.c, hip) }; }), ...skull.map(place));
+  /** Más esbelto: todo el muñeco un poco más angosto. */
+  const slim = (p: Part) => widen(p, 0.9, 0.93);
+  return { parts: parts.map(slim), stamps: stamps.map((s) => { const a = slim(place(probe(s.at, [1, 1, 1]))), b = slim(place(probe(add(s.at, s.n), [1, 1, 1]))); return { ...s, at: a.c, n: [b.c[0] - a.c[0], b.c[1] - a.c[1], b.c[2] - a.c[2]] }; }) };
+}
+
+/** Pliegues del tronco: dos trazos cortos en la cintura, del lado de la sombra. */
+const creases = (x: number, y: number, z: number) => (y > 0 && x > 0.3 && [-0.5, -0.18].some((h, i) => Math.abs(z - h - (x - 0.3) * 0.45) < 0.05 && x > 0.42 + i * 0.16) ? -1 : 0);
+/** Elástico: una franja más oscura. */
+const ribs = (_x: number, _y: number, z: number) => (z > 0.72 ? -1 : 0);
+/** Un solo pliegue en el codo o la rodilla. */
+const cloth = (p: Part, bare: boolean, end = false): Part => (bare || end ? p : { ...p, fold: (x, y, z) => (y > 0 && x > -0.2 && Math.abs(z - 0.62 - x * 0.3) < 0.08 ? -1 : 0) });
+
+/** Estampado del pecho: x al costado, y adelante, z de la cintura (-1) a los hombros (1). */
+function clothes(k: Look): (x: number, y: number, z: number) => string {
+  const { main: m, shade: d, accent: a, outfit: o, pants } = k, w = (x: number, n: number) => Math.abs(x) < n;
+  return (x, y, z) => {
+    const f = y > 0, belt = z < -0.72;
+    switch (o) {
+      case 'suit': if (f && z > -0.35 && w(x, 0.12 + (z + 0.35) * 0.3)) return w(x, 0.11) ? a : C.bone; if (f && z > -0.45 && w(x, 0.24 + (z + 0.4) * 0.34)) return d; return f && w(x - 0.02, 0.07) && z < -0.4 ? C.cream : f && x > 0.5 && x < 0.76 && z > 0.18 && z < 0.34 ? C.white : belt && y < 0 && w(x, 0.05) ? d : m;
+      case 'tux': if (f && z > -0.5 && w(x, 0.2 + (z + 0.5) * 0.24)) return z > 0.66 && w(x, 0.36) ? a : w(x, 0.06) && Math.floor(z * 6) % 2 ? C.ink : C.white; return f && x > 0.5 && x < 0.72 && z > 0.3 && z < 0.52 ? C.coral : f && w(x, 0.5) && z > -0.4 ? d : m;
+      case 'vest': if (f && z > 0.05 && w(x, 0.1 + z * 0.42)) return w(x, 0.12) ? a : C.bone; return w(x, 0.86) || z < 0.4 ? (f && w(x, 0.06) && z < 0 ? C.cream : f && !w(x, 0.4) && z > -0.4 && z < -0.24 ? d : m) : C.bone;
+      case 'shirt': return f && w(x, 0.07) ? (Math.floor((z + 1) * 5) % 2 ? C.white : d) : f && z > 0.72 && w(x, 0.5) ? C.white : f && x < -0.3 && x > -0.7 && z > 0.1 && z < 0.42 ? d : m;
+      case 'hoodie': return f && ((Math.abs(z + 0.12) < 0.035 && w(x, 0.42)) || (z < -0.12 && z > -0.68 && Math.abs(Math.abs(x) - 0.42 + (z + 0.12) * 0.5) < 0.05)) ? d : f && z > (x < 0 ? 0.34 : 0.14) && z < 0.86 && (w(x - 0.28, 0.07) || w(x + 0.28, 0.07)) ? a : m;
+      case 'tee': return f && z > -0.3 && z < 0.45 && Math.hypot(x, (z - 0.08) * 0.8) < 0.36 ? (Math.hypot(x, (z - 0.08) * 0.8) < 0.16 ? m : a) : z > 0.86 && w(x, 0.5) ? d : m;
+      case 'lab': return f && w(x, 0.3) ? (w(x, 0.08) ? d : a) : f && x > 0.4 && x < 0.74 && z > 0.1 && z < 0.4 ? (z > 0.32 ? C.red : d) : m;
+      case 'jacket': return f && w(x, 0.28) ? a : f && w(x, 0.42) ? d : belt ? d : f && z > 0.05 && z < 0.2 && !w(x, 0.55) ? d : m;
+      case 'leather': return f && w(x, 0.24) ? a : f && w(x, 0.32) ? C.silver : belt ? C.ink : f && z > 0.35 && w(x, 0.66) ? d : f && z > -0.3 && z < -0.18 ? C.silver : m;
+      case 'plaid': return f && w(x, 0.3) ? (w(x, 0.24) ? C.white : d) : f && z > 0.78 && w(x, 0.5) ? d : plaid(k, x, z);
+      case 'denim': return f && w(x, 0.05) ? C.silver : f && z > 0.12 && z < 0.44 && !w(x, 0.3) && w(x, 0.74) ? (z > 0.36 ? (w(Math.abs(x) - 0.52, 0.05) ? C.gold : d) : m) : f && Math.abs(z - 0.08) < 0.035 && !w(x, 0.3) ? d : belt ? d : f && w(x, 0.12) ? d : z > 0.8 && w(x, 0.5) ? a : m;
+      case 'zip': return f && w(x, 0.055) ? (Math.floor((z + 1) * 8) % 2 ? C.silver : d) : f && z < -0.15 && z > -0.6 && Math.abs(Math.abs(x) - 0.5 + (z + 0.15) * 0.3) < 0.05 ? d : f && z > 0.3 && z < 0.84 && w(Math.abs(x) - 0.26, 0.05) ? a : m;
+      case 'sweater': return belt ? d : z > 0.02 && z < 0.4 ? (z < 0.12 || z > 0.3 ? a : d) : z > 0.86 && w(x, 0.5) ? d : m;
+      case 'varsity': return f && w(x, 0.06) ? (Math.floor((z + 1) * 5) % 2 ? C.white : d) : belt ? (Math.floor((z + 1) * 14) % 2 ? a : m) : f && Math.hypot(x - 0.46, z - 0.32) < 0.17 ? a : m;
+      case 'overalls': return z < 0.1 ? (f && z > -0.5 && z < -0.05 && w(x, 0.42) ? k.shade : m) : (f && w(x, 0.62) && z < 0.5) || (Math.abs(Math.abs(x) - 0.5) < 0.13) ? (f && z > 0.32 && z < 0.5 && Math.abs(Math.abs(x) - 0.5) < 0.13 ? C.gold : m) : a;
+      case 'striped': return Math.floor((z + 1) * 3.4) % 2 ? a : m;
+      case 'jersey': return z > 0.86 && w(x, 0.5) ? C.white : !w(x, 0.88) ? a : (f ? z > -0.2 && z < 0.5 : z > -0.35 && z < 0.6) && (z > 0.3 ? w(x + 0.05, 0.26) : w(x - 0.16, 0.12)) ? C.white : m;
+      case 'coat': return f && z > 0 && w(x, 0.1 + z * 0.4) ? a : z < -0.35 && z > -0.62 ? (f && w(x, 0.18) ? C.gold : d) : f && Math.abs(Math.abs(x) - 0.42) < 0.08 && Math.floor((z + 1) * 4) % 2 ? C.gold : m;
+      case 'raincoat': return f && w(x, 0.08) ? d : f && w(x - 0.24, 0.07) && Math.floor((z + 1) * 3.5) % 2 ? C.ink : m;
+      case 'kimono': return z < -0.5 ? a : f && Math.abs(x + z * 0.5 - 0.22) < 0.14 ? a : f && w(x, 0.2) && z > 0.5 ? k.skin[0] : m;
+      case 'space': return f && w(x, 0.5) && z > -0.35 && z < 0.4 ? (z > 0.05 ? (x < -0.1 ? C.lime : x < 0.2 ? C.gold : C.coral) : C.slate) : z > 0.8 ? C.silver : belt ? a : m;
+      case 'dress': return belt ? a : f && z > 0.55 && w(x, 0.34) ? k.skin[0] : f && z > 0.42 && w(x, 0.46) ? a : m;
+      default: return belt && o !== 'poncho' ? pants : m;
+    }
+  };
+}
+/** El calzado de un pie. `at` = tobillo. */
+function shoeOf(k: Look, at: V3, g: number, leg: number, skin: string): Part[] {
+  const c = k.shoes, t = k.shoe, white = c === C.white, boot = t === 'boot', cap = t === 'high' || t === 'skate' ? '#e6e4e8' : white ? '#e6e4e8' : c, lace = white ? '#c3c6d4' : C.silver, sole = t === 'sandal' ? '#5e3428' : t === 'slipper' ? '#e6e4e8' : white || t === 'high' ? '#b3b7ca' : boot ? c : C.ink;
+  const seams = (x: number, y: number, h: number) => (t !== 'sneaker' && t !== 'high' ? 0 : h > -0.42 && Math.abs(y - 0.58) < 0.06 ? -2 : 0);
+  const paint: Paint = boot || t === 'formal' ? (_x, y) => (t === 'formal' && Math.abs(y - 0.45) < 0.06 ? C.ink : c) : t === 'slipper' ? (_x, y, h) => (y < -0.2 && h > 0.1 ? skin : c) : t === 'sandal' ? (x, y, h) => (Math.abs(y - 0.3) < 0.16 || (h > 0.1 && Math.abs(x) < 0.16 && y > 0.3) || Math.abs(y + 0.55) < 0.14 ? c : skin)
+    : (x, y, h) => (y > 0.62 ? cap : h > 0.3 && Math.abs(x) < 0.5 && y > -0.1 && Math.floor((y + 1) * 7) % 2 ? lace : c);
+  const w = (t === 'slipper' ? 1.1 : t === 'formal' ? 0.93 : 1) * (1 + (leg - 1) * 0.5), out = [ball(add(at, [0, 1.15, -0.35]), [2.12 * w, t === 'formal' ? 3.4 : 3.15, t === 'slipper' ? 1.8 : 1.6], paint, g, { flat: true, fold: seams })];
+  if (t === 'skate') for (const y of [-0.7, 2.9]) out.push(ball(add(at, [0, y, -1.15]), [1.5, 1.05, 1.05], (x, u, v) => (Math.hypot(u, v) < 0.45 ? C.white : C.coral), g + 2));
+  else out.push({ ...column(0, 0, -0.45, 0.45, 2.17 * w, 3.35, sole, g), c: add(at, [0, 1.15, -1.25]) });
+  if (boot) out.push(limb(add(at, [0, 0, 2.6]), at, 2.05 * leg, c, g));
+  if (t === 'high' || t === 'skate') out.push(limb(add(at, [0, 0, 2]), at, 2.05 * leg, (_x, y, h) => (h < -0.55 ? '#e6e4e8' : y > 0.5 && Math.floor((h + 1) * 4) % 2 ? lace : c), g));
+  // Pantuflas de conejo.
+  if (t === 'slipper') for (const x of [-0.8, 0.8]) out.push(limb(add(at, [x, 2.6, 0.7]), add(at, [x * 1.5, 1.7, 3]), 0.62, C.white, g + 1, 0.7));
+  return out;
+}
+
+/** Cuadros: dos rayas que se cruzan. */
+const plaid = (k: Look, x: number, z: number) => { const a = Math.abs(((x * 2 + 9) % 1) - 0.5) < 0.17, b = Math.abs(((z * 2 + 9) % 1) - 0.5) < 0.17; return a && b ? mix(k.shade, '#1a1423', 0.45) : a || b ? k.shade : Math.abs(((z * 2 + 9) % 1)) < 0.09 ? k.accent : k.main; };
+/** Lo que cuelga o sobresale de la ropa. */
+function dress(k: Look, out: Part[], top: number) {
+  const { main: m, shade: d, accent: a, outfit: o } = k, open = (x: number, y: number) => y > 0 && Math.abs(x) < 0.14;
+  if (o === 'dress') out.push(column(0, 0, -5, 1, 6.6, 5.6, (x, y, z) => (z < -0.74 ? a : (Math.atan2(y, x) * 5 + 30) % 2 < 0.35 ? d : m), G.body, { taper: 0.56 }));
+  if (o === 'lab' || o === 'coat' || o === 'raincoat') out.push(column(0, 0, o === 'coat' ? -5 : -4, 1, 5, 4.1, (x, y, z) => (open(x, y) ? null : z < -0.8 ? d : y > 0 && Math.abs(Math.abs(x) - 0.62) < 0.16 && z > 0.05 && z < 0.24 ? d : m), G.body, { taper: 0.84 }));
+  if (o === 'kimono') out.push(column(0, 0, -3.6, 0.6, 5, 4, (x, y, z) => (y > 0 && Math.abs(x - 0.16) < 0.09 ? d : z < -0.8 ? a : m), G.body, { taper: 0.82 }), box([0.6, 3.3, -1], [0.7, 0.4, 1.6], a, G.extra));
+  if (o === 'hoodie' || o === 'zip' || o === 'jacket' || o === 'varsity' || o === 'sweater' || o === 'denim') out.push(column(0, 0, -1.9, -0.1, 4.45, 3.45, o === 'hoodie' || o === 'zip' ? m : o === 'varsity' ? a : d, G.body, { fold: ribs }));
+  if (o === 'plaid') out.push(column(0, 0, -2.4, 0.6, 4.5, 3.5, (x, y, z) => (y > 0 && Math.abs(x) < 0.3 ? null : plaid(k, x, z * 0.4 - 0.9)), G.body, { taper: 0.94 }));
+  if (o === 'suit' || o === 'tux') out.push(column(0, 0, -2, 0.6, 4.5, 3.5, (x, y) => (open(x, y) ? null : m), G.body, { taper: 0.94 }));
+  if (o === 'poncho') out.push(column(0, 0, -1.6, top + 0.2, 7.2, 5, (_x, _y, z) => (z < -0.86 ? d : (z > -0.62 && z < -0.44) || (z > -0.1 && z < 0.06) ? a : z > -0.4 && z < -0.18 ? C.cream : m), G.extra, { taper: 0.42 }));
+  // Capucha: el rollo alrededor del cuello, abierto adelante, y la bolsa atrás.
+  if (o === 'hoodie' || o === 'zip' || o === 'raincoat') { out.push(ball([0, -2.5, top + 0.2], [4, 2.7, 2.3], m, G.back)); for (let i = 0; i < 11; i++) { const t = ((i - 5) / 5) * 2.55 + Math.PI, x = Math.sin(t), y = Math.cos(t); out.push(ball([x * 3.5, y * 3 + 0.1, top + 0.55 - Math.max(0, y) * 1.5], [1.5, 1.4, 1.25], m, G.back)); } }
+  if (o === 'suit' || o === 'plaid' || o === 'denim' || o === 'varsity' || o === 'shirt' || o === 'lab' || o === 'jacket' || o === 'leather' || o === 'coat' || o === 'tux') out.push(column(0, 0, top - 0.7, top + 0.9, 2.9, 2.6, (x, y) => (y > 0.25 && Math.abs(x) < 0.4 ? null : o === 'suit' || o === 'tux' || o === 'shirt' ? C.white : d), G.back, { taper: 0.8 }));
+  if (o === 'space') out.push(box([0, -3.8, 4.4], [3.2, 1.6, 3.6], (x, y, z) => (y < 0 && Math.abs(x) < 0.7 && z > -0.2 && z < 0.5 ? (x < 0 ? C.coral : C.lime) : C.silver), G.back), column(0, 0, top - 0.6, top + 1, 3.6, 3.4, C.silver, G.back));
+}
+
+/** Lo que se lleva en la espalda, el cuello o el hombro. `wide` y `deep` = cuánto sobresale el cuerpo. */
+function carry(k: Look, body: Part[], top: number, wide: number, deep: number) {
+  const { extra: e, more } = k, out: Part[] = [], /** La capucha abulta: lo del cuello va por encima. */ hood = k.outfit === 'hoodie' || k.outfit === 'zip' || k.outfit === 'raincoat' ? 1 : 0, back = (1 - deep) * 3.2, front = -back;
+  const [mid, lo, hi] = k.bag ?? [C.red, C.wine, C.coral], gem = k.bag ? C.white : C.gold;
+  if (e === 'backpack' || more === 'backpack') out.push(box([0, -4, 3.6], [3.3, 1.7, 3.8], (x, _y, z) => (z > 0.55 ? hi : z < 0 && z > -0.75 && Math.abs(x) < 0.72 ? lo : mid), G.back), box([0, -5.9, 2.2], [2.2, 0.6, 1.4], (_x, _y, z) => (z > 0.5 ? gem : lo), G.back), ...[-1, 1].map((x) => box([x * 2.9, 2.7, 4.6], [0.6, 0.5, 3], lo, G.extra)));
+  if (e === 'wings') for (const x of [-1, 1]) for (const [n, r, w] of [[6.2, 4.4, 3], [4, 3.6, 0.6], [2.4, 2.8, -1.4]] as const) out.push(turn(ball([x * (2 + n * 0.55), -3.6, 4.6 + w], [r, 0.8, 1.9], (u) => (u * x > 0.55 ? C.ice : C.white), G.back + 30 + Math.round(n)), [0, -3.6, 4.6], x * 0.35, 0, -x * 0.35));
+  if (e === 'scarf' || more === 'scarf') out.push(column(0, 0, top - 0.9, top + 1.2 + hood * 0.6, 3.5 + hood * 1.7, 3.2 + hood * 1.6, (x, y) => (Math.floor(Math.atan2(y, x) * 4 + 20) % 3 ? C.coral : C.peach), G.extra, { taper: 0.9 }), box([-1.7, 3.2 + hood * 0.9, top - 3.4], [1.1, 0.5, 2.6], (_x, _y, z) => (z < -0.7 ? C.red : z > -0.2 && z < 0.2 ? C.peach : C.coral), G.extra));
+  if (more === 'cape') out.push(column(0, -0.7, -6.4, top + 0.4, 6.7, 4.9, (x, y, z) => (y > -0.12 ? null : z < -0.86 ? C.gold : Math.abs(Math.sin(Math.atan2(x, y) * 5)) < 0.2 ? C.wine : C.red), G.back, { taper: 0.68 }), column(0, -0.2, top - 0.5, top + 0.8, 3.7, 3.3, (_x, y, z) => (y > 0.72 ? C.gold : z > 0.6 ? C.wine : C.red), G.extra, { taper: 0.84 }));
+  if (more === 'satchel') out.push(limb([-3.4, 2.7, top + 0.1], [-0.2, 3.9, 3.9], 0.7, (k.bag ? lo : C.brown), G.extra), limb([-0.2, 3.9, 3.9], [3.4, 3.7, 0], 0.7, (k.bag ? lo : C.brown), G.extra), limb([-3.5, -2.2, top - 0.2], [3.4, -3.2, 0], 0.6, (k.bag ? lo : C.brown), G.extra), box([3.3, 3.7, -1.5], [2.3, 0.9, 1.9], (x, _y, z) => (z > -0.1 ? (Math.abs(x) < 0.16 && z < 0.2 ? C.gold : (k.bag ? mid : C.tan)) : (k.bag ? lo : C.wood)), G.extra));
+  if (more === 'guitar') { const at: V3 = [0, -4.4, 3], lean = (p: Part) => turn(p, at, 0, 0, 0.5); out.push(...[ball([0, -4.4, 0.4], [3.5, 1, 3], (x, y, z) => (y < 0 && Math.hypot(x, z - 0.35) < 0.3 ? C.bark : y < 0 && Math.abs(x) < 0.3 && z < -0.35 && z > -0.55 ? C.bark : C.amber), G.back), ball([0, -4.4, 4.2], [2.6, 1, 2.3], (_x, _y, z) => (z < -0.4 ? C.amber : C.gold), G.back), box([0, -4.8, 9], [0.65, 0.5, 4], (_x, _y, z) => (Math.floor(z * 6 + 9) % 3 ? C.brown : C.silver), G.back + 1), box([0, -4.8, 13.6], [1.1, 0.5, 1.2], C.bark, G.back + 1)].map(lean), limb([-3.4, 2, top - 0.4], [3.6, 2.9, 0.2], 0.5, C.bark, G.extra)); }
+  if (more === 'medal') out.push(limb([-2.2, 2.4, top - 0.2], [0, 3.6, 3.6], 0.5, C.red, G.extra), limb([2.2, 2.4, top - 0.2], [0, 3.6, 3.6], 0.5, C.blue, G.extra), ball([0, 3.9, 2.9], [1.5, 0.7, 1.5], (x, _y, z) => (Math.hypot(x, z) < 0.45 ? C.cream : C.gold), G.extra + 1, { shiny: true }));
+  if (more === 'bow') out.push(ball([-1.5, 3.1 + hood * 1.2, top - 0.5 - hood], [1.5, 0.8, 1.15], (x) => (x > 0.35 ? C.wine : C.coral), G.extra), ball([1.5, 3.1 + hood * 1.2, top - 0.5 - hood], [1.5, 0.8, 1.15], (x) => (x < -0.35 ? C.wine : C.coral), G.extra), ball([0, 3.5 + hood * 1.2, top - 0.5 - hood], [0.7, 0.7, 0.8], C.red, G.extra + 1));
+  if (more === 'bird') out.push(ball([8, 0.6, top + 2], [2.3, 2.5, 2.3], (x, y, z) => (y > 0.5 && Math.abs(Math.abs(x) - 0.42) < 0.14 && z > 0.1 && z < 0.45 ? C.ink : z < -0.5 ? C.amber : C.gold), G.extra + 1), ball([8, 3.2, top + 1.8], [0.9, 1.1, 0.6], C.coral, G.extra + 2), limb([8, -1.4, top + 1.8], [8, -3.1, top + 2.9], 1, C.amber, G.extra + 1, 0.4), limb([8, 0.6, top + 3.8], [8.2, 0.2, top + 5.4], 0.6, C.amber, G.extra + 1, 0.3));
+  const hug = more === 'satchel' || more === 'bow' || more === 'scarf' || more === 'cape' || e === 'scarf';
+  for (const p of out) body.push(hug ? widen(p, 1 + (wide - 1) * 0.9, 1 + (deep - 1) * 0.95) : { ...p, c: [p.c[0] * (more === 'bird' ? wide : 1), p.c[1] + (p.c[1] < -2.5 ? back : p.c[1] > 1.5 ? front : 0), p.c[2]] });
+}
+
+function faceOf(k: Look, pose: Pose, out: Stamp[]) {
+  const mood = pose.face ?? k.mood;
+  const [skin, dim] = k.skin, brow = k.style === 'bald' ? '#5e3428' : k.hair[0], e = k.extra;
+  const at = (x: number, z: number): V3 => [x, 4.9 * Math.sqrt(Math.max(0, 1 - (x / 5.3) ** 2 - (z / 5.2) ** 2)) + 0.1, z], stamp = (x: number, z: number, draw: Stamp['draw']) => { const p = at(x, z); out.push({ at: p, n: [p[0] / 28, p[1] / 24, p[2] / 27], draw }); };
+  if (e === 'glasses' || e === 'sunglasses') stamp(0, -0.8, (dot) => dot(-3, -1, 7, 1, C.ink));
+  for (const x of [-2.2, 2.2]) stamp(x, -1.15, (dot, f) => {
+    if (Math.abs(f) > 0.85) return; // De perfil va el otro, más abajo.
+    // El ojo que se aleja se ve más angosto. `out` = para dónde queda la sien.
+    const far = Math.abs(f) > 0.42, w = far ? 4 : 5, l = -2, out = x > 0 ? 1 : -1, iris = far || mood === 'wow' ? 2 : 3, ix = mood === 'think' ? l + w - iris : out > 0 ? l : l + w - iris, shut = pose.blink || mood === 'smile' || (mood === 'happy' && x > 0), eye = k.hair[0] === '#2f5aa0' || k.hair[0] === '#27717a' ? '#2c4a78' : '#4a2c3c';
+    const brows = () => {
+      // Enojo: bajan hacia la nariz. Tristeza: suben. Sorpresa: arriba de todo.
+      if (mood === 'angry' || mood === 'sad') { for (let i = 0; i < w; i++) { const t = (out > 0 ? i : w - 1 - i) / (w - 1), y = mood === 'angry' ? -6 - Math.round(t * 2) : -9 + Math.round(t * 2); dot(l + i, y, 1, k.gender === 0 || mood === 'angry' ? 2 : 1, brow); } return; }
+      if (mood === 'wow' || (mood === 'think' && x > 0)) { dot(l, -10, w, 1, brow); if (k.gender === 0) dot(l, -9, w, 1, brow); return; }
+      dot(l, -8, w, 1, brow); dot(out > 0 ? l + 1 : l, -9, w - 1, 1, brow); dot(out > 0 ? l + w : l - 1, -7, 1, 1, brow); };
+    if (e === 'glasses') dot(l - 1, -4, w + 2, 8, mix(skin, '#e4f4ff', 0.5));
+    if (e === 'patch' && x < 0) { dot(l - 1, -4, w + 2, 8, C.ink); dot(l, -5, w, 1, C.ink); return; }
+    if (e === 'sunglasses') { dot(l - 1, -3, w + 2, 6, C.ink); dot(l, 3, w, 1, C.ink); dot(l, -2, 2, 1, C.sky); dot(l, -1, 1, 1, C.sky); dot(l - 3, -3, w + 6, 1, C.ink); brows(); return; }
+    if (shut && (mood === 'smile' || mood === 'happy' || mood === 'laugh')) { dot(l + 1, -1, w - 2, 1, '#3a2030'); dot(l, 0, 1, 2, '#3a2030'); dot(l + w - 1, 0, 1, 2, '#3a2030'); }
+    else if (shut) { dot(l, 1, w, 1, '#3a2030'); dot(out > 0 ? l + w : l - 1, 0, 1, 1, '#3a2030'); }
+    else {
+      dot(l, -4, w, 1, '#3a2030'); dot(out > 0 ? l + w : l - 1, -3, 1, 2, '#3a2030');
+      dot(l, -3, w, 1, '#b9b4c4'); dot(l, -2, w, 5, '#f7f3f4');
+      dot(ix, -3, iris, 6, '#33202e'); dot(ix, 1, iris, 1, eye); dot(ix, -2, 1, 1, C.white);
+      dot(l + 1, 3, w - 2, 1, dim);
+      if (mood === 'angry') dot(l, -3, w, 1, '#3a2030');
+      if (mood === 'sad') dot(out > 0 ? l + w - 1 : l, 3, 1, 2, C.sky);
+    }
+    if (k.gender === 1 && !shut && e !== 'glasses') { dot(out > 0 ? l + w : l - 1, -4, 1, 1, '#3a2030'); dot(out > 0 ? l + w + 1 : l - 2, -5, 1, 1, '#3a2030'); dot(out > 0 ? l + w + 1 : l - 2, -3, 1, 1, '#3a2030'); }
+    brows(); if (k.gender === 0 && (mood === 'calm' || mood === 'happy' || mood === 'smile' || mood === 'laugh')) dot(l, -7, w, 1, brow);
+    if (e === 'glasses') { dot(l - 1, -5, w + 2, 1, C.ink); dot(l - 1, 4, w + 2, 1, C.ink); dot(l - 2, -4, 1, 8, C.ink); dot(l + w + 1, -4, 1, 8, C.ink); }
+  });
+  // De perfil exacto los ojos de frente quedan escondidos: se dibuja uno angosto, que mira hacia adelante.
+  for (const x of [-4.2, 4.2]) stamp(x, -1.15, (dot, f) => {
+    if (f * x > 0 || Math.abs(f) < 0.45) return;
+    const ahead = f > 0 ? 1 : -1, line = '#3a2030', px = (i: number, y: number, h: number, c: string) => dot(i * ahead, y, 1, h, c), row = (i0: number, i1: number, y: number, h: number, c: string) => { for (let i = i0; i <= i1; i++) px(i, y, h, c); };
+    if (e === 'patch' && x < 0) { row(-1, 2, -4, 8, C.ink); return; }
+    row(-1, 2, mood === 'wow' ? -10 : -8, 1, brow); if (k.gender === 0) row(0, 2, -7, 1, brow);
+    if (e === 'sunglasses') { row(-2, 3, -3, 6, C.ink); row(-1, 2, 3, 1, C.ink); px(2, -2, 1, C.sky); return; }
+    if (e === 'glasses') row(-1, 2, -4, 8, mix(skin, '#e4f4ff', 0.5));
+    if (pose.blink || mood === 'smile') row(0, 2, 0, 1, line);
+    else { row(0, 2, -4, 1, line); px(-1, -3, 2, line); row(0, 2, -3, 6, '#f7f3f4'); row(1, 2, -3, 6, '#33202e'); px(1, -2, 2, C.white); px(2, 1, 1, '#8a5a5e'); }
+    if (e === 'glasses') { row(-1, 2, -5, 1, C.ink); row(-1, 2, 4, 1, C.ink); px(-2, -4, 8, C.ink); px(3, -4, 8, C.ink); }
+  });
+  if (e === 'patch') stamp(0, 1.4, (dot) => { dot(-10, 0, 9, 1, C.ink); dot(-1, -1, 10, 1, C.ink); });
+  const lips = '#b8604e', warm = mix(skin, '#f0705a', 0.3);
+  stamp(0, -2.1, (dot, f) => { dot(f < 0 ? -1 : 0, 0, 1, 1, dim); dot(-1, 1, 3, 1, dim); });
+  for (const x of [-3.3, 3.3]) stamp(x, -2.5, (dot) => { dot(-1, 0, 3, 1, warm); dot(0, 1, 2, 1, warm); });
+  if (e === 'beard' && mood === 'calm') return void stamp(0, -3.5, (dot) => dot(-2, 0, 4, 1, pose.mouth === 'open' ? C.wine : lips));
+  const mouth = pose.mouth ?? (mood === 'laugh' || mood === 'happy' ? 'open' : mood === 'smile' ? 'smile' : mood === 'wow' ? 'o' : mood);
+  stamp(0, -3.5, (dot) => { if (mouth === 'o') { dot(-1, -1, 3, 3, C.wine); dot(0, 1, 1, 1, C.coral); } else if (mouth === 'angry' || mouth === 'sad') { dot(-1, -1, 3, 1, lips); dot(-2, 0, 1, 1, lips); dot(2, 0, 1, 1, lips); } else if (mouth === 'think') { dot(0, 0, 3, 1, lips); dot(3, -1, 1, 1, lips); } else if (mouth === 'open') { dot(-3, -1, 6, 1, C.wine); dot(-2, 0, 5, 1, C.wine); dot(-2, 1, 4, 1, C.coral); dot(-2, -1, 4, 1, C.white); } else if (mouth === 'smile') { dot(-3, -1, 1, 1, lips); dot(-2, 0, 5, 1, lips); dot(3, -1, 1, 1, lips); } else { dot(-2, 0, 4, 1, lips); dot(-1, 1, 2, 1, dim); } });
+}
+const mix = (a: string, b: string, k: number) => { const f = (c: string, s: number) => (parseInt(c.slice(1), 16) >> s) & 255; return `#${[16, 8, 0].map((s) => Math.round(f(a, s) * (1 - k) + f(b, s) * k).toString(16).padStart(2, '0')).join('')}`; };
+
+/** El pelo es un casco con el hueco de la cara, mechones sueltos en el borde y los volúmenes de cada peinado. */
+function hairOf(k: Look, out: Part[]) {
+  const [h, hi] = k.hair, s = k.style, g = G.hair;
+  if (k.outfit === 'space') return;
+  // Pintado a mano: brillo en una corona de puntas, color liso y una sombra que baja en mechones.
+  const a = (x: number, y: number) => Math.atan2(x, y), lock = (x: number, y: number) => { const t = a(x, y) * 3.6 + 60, u = t - Math.floor(t); return (0.5 - Math.abs(u - 0.5)) * 2 * (0.68 + 0.32 * Math.sin(Math.floor(t) * 2.4)); };
+  const low1 = mix(h, '#1c1030', 0.34), strand = (x: number, y: number, z: number) => { const p = lock(x, y); const n = Math.floor(a(x, y) * 3.6 + 60) % 3; return z > 0.5 - p * 0.42 && z < 0.5 + p * (n ? 0.1 : 0.26) && a(x, y) < 0.95 && a(x, y) > -1.9 ? hi : z < -0.02 - p * 0.3 || (x > 0.62 && z < 0.5 - p * 0.4) ? low1 : h; };
+  const hairy = { flat: true };
+  /** front: hasta dónde baja adelante; side: en los costados; back: atrás. */
+  const cap = (front: number, side: number, r: V3 = [5.75, 5.5, 5.6], back = -0.72) => out.push(ball([0, -0.35, 0.5], r, (x, y, z) => (z > (y > 0.42 ? front : y > -0.05 ? side : back) ? strand(x, y, z) : null), g, hairy));
+  /** Un mechón en punta: nace en el ángulo `t` (0 = frente) a la altura z y termina corrido (dx, dz). */
+  const tuft = (t: number, z: number, len: number, r = 1.7, lean = 0.5, out2 = 1.06) => { const x = Math.sin(t), y = Math.cos(t), q = Math.sqrt(Math.max(0.05, 1 - (z / 6) ** 2)); out.push({ ...limb([x * 5.1 * q, y * 4.8 * q - 0.3, z], [x * 5.5 * out2 + lean, y * 5.2 * out2 - 0.3, z - len], r, (_x, _y, w) => (Math.abs(t) > 1.8 ? (w > 0.1 ? low1 : h) : w < -0.45 ? hi : h), g, 0.12), ...hairy }); };
+  const bangs = (list: number[], z = 3.4, lean = 0.6) => list.forEach((len, i) => len && tuft(-1.15 + (i / (list.length - 1)) * 2.3, z, len, 1.85, lean * (i % 2 ? 1 : 0.4)));
+  /** Puntas cortas alrededor de todo el casco, como despeinado. */
+  const tousled = () => { for (const [x, z, dx, dz] of [[-5, 1.6, -1.5, -0.3], [-4.9, 3.4, -1.5, 0.6], [-3.6, 5, -1.1, 1.3], [-1.6, 6, -0.6, 1.2], [0.9, 6.1, 0.9, 2], [3, 5.4, 1, 1.2], [4.6, 4, 1.4, 0.9], [5.1, 2.2, 1.4, 0.2]]) for (const y of [0.4, -2.6]) out.push(limb([x * (y < 0 ? 0.85 : 0.95), y, z * 0.93], [x + dx * (y < 0 ? 0.6 : 1), y - 0.2, z + dz * (y < 0 ? 0.7 : 1)], 1.35, h, g, 0.12)); };
+  const nape = () => { for (const t of [2.2, 2.7, 3.2, 3.7, 4.1]) tuft(t, -1.4, 2.4, 1.6, 0, 0.98); };
+  const low = k.extra === 'beanie' || k.extra === 'cap' || k.extra === 'chef' || k.extra === 'gaucho' || k.extra === 'fisher', topped = low || k.extra === 'party' || k.extra === 'crown';
+  switch (s) {
+    case 'bald': out.push(ball([0, -0.4, -0.2], [5.5, 5.1, 4.6], (_x, y, z) => (y < 0.1 && z < 0.12 && z > -0.55 ? h : null), g, hairy)); break;
+    case 'short': cap(0.42, -0.02, [5.8, 5.6, 6.1]); for (const [t, len] of [[-1.2, 3.6], [-0.9, 2.9], [-0.6, 3.5], [-0.32, 2.6], [-0.05, 3.4], [0.22, 2.5], [0.5, 3.3], [0.78, 2.7], [1.05, 3.4]]) tuft(t, 3.3, len, 1.25, 0.25); tuft(-1.45, 1, 3); tuft(1.45, 1, 3); nape(); if (!low) tousled(); break;
+    case 'swept': cap(0.44, 0); bangs([3.6, 3, 2.2, 1.6, 1, 0, 0], 3.6, -1.2); if (!low) { out.push(turn(ball([1.4, 1.4, 4.9], [4.6, 3.8, 2.3], strand, g, hairy), [0, 0, 0], 0, 0, 0.2)); for (const [x, y] of [[4.6, 2.6], [5, 0.4], [3, 4]]) out.push(limb([x - 1.6, y, 4.8], [x + 1.6, y + 0.4, 6.6], 1.5, hi, g, 0.12)); } nape(); break;
+    case 'fringe': cap(0.36, -0.35); bangs([4.8, 4.2, 4.4, 3.9, 4.3, 4.1, 4.8], 3.6, 0.2); tuft(-1.5, 0.6, 4, 1.7, 0); tuft(1.5, 0.6, 4, 1.7, 0); nape(); break;
+    case 'undercut': out.push(ball([0, -0.35, 0.2], [5.45, 5.15, 5.3], (_x, y, z) => (y < 0.4 && z > -0.45 && z < 0.55 ? mix(h, k.skin[1], 0.35) : null), g)); cap(0.52, 0.4, [5.6, 5.3, 5.6], 0.3); if (!low) { out.push(ball([0, 0.6, 4.8], [4.4, 4.6, 2.1], strand, g, hairy)); for (const [x, y] of [[-2.6, 4], [0, 4.6], [2.6, 4]]) out.push(limb([x, y - 1.6, 5], [x + 0.9, y + 1.1, 5.6], 1.6, hi, g, 0.12)); } break;
+    case 'long': cap(0.4, -0.6); bangs([4.2, 3.4, 2.4, 1.4, 2.2, 3.2, 4.2], 3.8, 0); out.push(ball([0, -2.2, -4], [5.4, 3.2, 8], (x, y, z) => (y > 0.62 ? null : strand(x, y, z * 0.5 + 0.2)), g, hairy)); for (const x of [-1, 1]) out.push(ball([x * 4.9, 0.5, -3.6], [1.5, 2, 5], (u, v, w) => strand(u, v, w * 0.5), g, hairy), limb([x * 4.9, 0.8, -6.6], [x * 4.5, 1.2, -10.4], 1.5, h, g, 0.1)); for (const x of [-3.2, -1, 1.2, 3.4]) out.push(limb([x, -3.4, -9], [x * 1.05, -3.4, -13], 1.8, h, g, 0.12)); break;
+    case 'bob': cap(0.36, -0.6); bangs([4.4, 3.8, 3.4, 3.2, 3.4, 3.8, 4.4], 3.6, 0); out.push(ball([0, -1.4, -1.6], [6.1, 4.7, 4], (x, y, z) => (y > 0.5 ? null : strand(x, y, z * 0.5 + 0.1)), g, hairy)); for (const x of [-1, 1]) out.push(limb([x * 5.2, 0.6, -2.4], [x * 3.9, 2, -5.8], 1.7, h, g, 0.12)); break;
+    case 'bun': cap(0.42, -0.05); bangs([3.4, 2.4, 1.2, 0, 1.2, 2.4, 3.4], 3.6, 0); if (!topped) out.push(ball([0, -1.8, 6.8], [3, 3, 2.7], (x, y, z) => (z > 0.1 && z < 0.5 && Math.sin(a(x, y) * 5) > 0 ? hi : h), g + 40, hairy), column(0, -1.8, 4.5, 5.5, 2.3, 2.3, k.accent, g + 41)); break;
+    case 'ponytail': cap(0.42, -0.05); bangs([3.4, 2.6, 3, 1.6, 2.6, 2, 3.4], 3.6, 0.5); out.push(ball([0, -5.6, 2.4], [1.7, 1.4, 1.7], k.accent, g + 41), ball([0, -7, -1.8], [2.2, 2.2, 5], (x, y, z) => strand(x, y, z * 0.5 + 0.2), g + 40, hairy), limb([0, -7.1, -4.6], [0.4, -7, -9], 1.9, h, g + 40, 0.1)); break;
+    case 'braids': cap(0.42, -0.2); bangs([3.6, 2.6, 1.6, 0, 1.6, 2.6, 3.6], 3.7, 0); for (const x of [-1, 1]) { for (let i = 0; i < 4; i++) out.push(ball([x * (5.1 + i * 0.1), 0.8, -3.4 - i * 2.1], [1.6, 1.6, 1.4], (_x, _y, z) => (z > 0.3 ? hi : h), g + 40 + i)); out.push(ball([x * 5.4, 0.8, -11.2], [1, 1, 0.8], k.accent, g + 46), limb([x * 5.4, 0.8, -11.6], [x * 5.6, 0.8, -14], 1.2, h, g + 47, 0.2)); } break;
+    case 'afro': if (low) cap(0.3, -0.3, [6.6, 6.2, 5.8]); else { out.push(ball([0, -0.9, 1.9], [7.8, 7, 6.8], (x, y, z) => (y > 0.12 && z < 0.16 && Math.abs(x) < 0.74 ? null : Math.sin(x * 13) + Math.sin(z * 14 + 1) + Math.sin(y * 13) > 1.5 && z > -0.2 ? hi : h), g, { fold: (x, y, z) => (Math.sin(x * 15 + 2) + Math.sin(z * 16) + Math.sin(y * 15) > 1.9 ? -1 : 0) })); for (let i = 0; i < 13; i++) { const t = (i / 13) * TAU; out.push(ball([Math.sin(t) * 7.1, -0.9, 2 + Math.cos(t) * 6.2], [1.5, 1.8, 1.5], h, g)); } } break;
+    case 'curly': cap(0.35, -0.3); for (const [x, y, z] of [[-4, 2.8, 3.2], [-1.5, 4.2, 3.6], [1.4, 4.3, 3.4], [4, 2.8, 3.2], [-5.3, 0, 1.4], [5.3, 0, 1.4], [-5.2, 0.6, -1.4], [5.2, 0.6, -1.4], [-2.8, 0.4, 5.6], [0.2, 1.4, 6], [2.8, -0.4, 5.6], [0, -4.8, 3.4], [-3.8, -3.8, 1], [3.8, -3.8, 1], [0, -5.2, -0.6], [-4.4, -2.6, -2], [4.4, -2.6, -2], [-1.8, -4.6, -2.6], [1.8, -4.6, -2.6]] as V3[]) if (!low || z < 3.4) out.push(ball([x, y, z], [2.1, 2, 1.9], (u, _v, w) => (Math.abs(Math.hypot(u + 0.2, w - 0.2) - 0.45) < 0.12 && w > -0.1 ? hi : h), g + 40 + Math.round(x + z))); break;
+    case 'spiky': cap(0.44, 0); bangs([2.8, 3.6, 2.4, 3.4, 2.4, 3.6, 2.8], 3.6, 0); nape(); if (!low) for (const [x, y, dx, dz] of [[0, 2.4, 0.3, 5], [-3, 1.4, -2.2, 4], [3, 1.4, 2.4, 4], [-4.4, -1, -3.2, 2.2], [4.4, -1, 3.2, 2.2], [-1.6, -1.8, -1, 4.8], [1.8, -2, 1.6, 4.6], [0, -4, 0, 3]]) out.push(limb([x, y, 3.6], [x + dx, y * 1.15, 4 + dz], 2.1, (_x, _y, w) => (w > 0 ? hi : h), g, 0.06)); break;
+    case 'mohawk': out.push(ball([0, -0.35, 0.3], [5.4, 5.1, 5.3], (_x, y, z) => (y < 0.3 && z > -0.3 && z < 0.75 ? mix(h, k.skin[1], 0.6) : null), g)); for (let i = 0; i < 6; i++) { const y = 4 - i * 1.9; out.push(limb([0, y, 3.4 - Math.abs(i - 2) * 0.4], [0.2, y - 1 + (i < 2 ? 1 : 0), topped ? 4 : 9.4 - Math.abs(i - 1.8) * 1.2], 1.75, (_x, _y, w) => (w > 0.1 ? hi : h), g, 0.25)); } break;
   }
 }
+
+/** Lo que va en la cabeza. */
+function wear(k: Look, out: Part[]) {
+  const { extra: e } = k, [m, d, a] = k.hat ?? [k.main, k.shade, k.accent], g = G.extra, ring = (z0: number, z1: number, r: number, p: Paint, taper = 1) => out.push(column(0, -0.3, z0, z1, r, r * 0.95, p, g, { taper }));
+  if (k.outfit === 'space') out.push(ball([0, -0.2, 0.2], [7.2, 6.9, 7], (x, y, z) => (y > 0.3 && Math.hypot(x, (z + 0.02) * 0.95) < 0.76 ? (x < -0.3 && z > 0.3 && x + z < 0.24 && x + z > 0.02 ? C.white : null) : Math.abs(x) > 0.86 ? a : C.white), g, { shiny: true }));
+  if (k.outfit === 'space' && e !== 'glasses' && e !== 'sunglasses' && e !== 'beard') return; // El casco no deja lugar.
+  const first = out.length;
+  if (e === 'glasses' || e === 'sunglasses') for (const x of [-1, 1]) for (let i = 0; i < 5; i++) { const on = (t: number): V3 => [x * 5.2 * Math.sin(t), 4.88 * Math.cos(t), -0.6]; out.push(limb(on(0.9 + i * 0.16), on(1.06 + i * 0.16), 0.3, C.ink, g)); }
+  if (e === 'cap') { out.push(ball([0, -0.3, 1.9], [6, 5.8, 4.7], (x, y, z) => (z < 0 ? null : z > 0.94 ? a : y > 0.5 && Math.abs(x) < 0.4 && z > 0.2 && z < 0.6 ? a : Math.abs(Math.sin(Math.atan2(x, y) * 2)) < 0.07 ? d : m), g)); out.push(turn(ball([0, 6, 2.6], [4.4, 3.3, 0.7], d, g + 1), [0, 4, 2.6], 0, 0.06)); }
+  if (e === 'beanie') { out.push(ball([0, -0.4, 1.8], [6, 5.8, 5.4], (x, y, z) => (z < 0.1 ? null : Math.floor(Math.atan2(x, y) * 5 + 40) % 2 ? m : d), g), ball([0, -0.4, 7.6], [1.9, 1.9, 1.7], a, g + 1)); ring(1.4, 3.6, 6.2, (x, y) => (Math.floor(Math.atan2(x, y) * 7 + 50) % 2 ? a : C.white)); }
+  if (e === 'crown') { out.push(column(0, -0.2, 3.6, 5.6, 4.6, 4.4, (x, y, z) => (z > 0.9 ? C.amber : Math.abs(Math.sin(Math.atan2(x, y) * 2.5)) < 0.22 && z < 0.4 ? C.coral : C.gold), g, { shiny: true })); for (let i = 0; i < 7; i++) { const t = (i / 7) * TAU, x = Math.sin(t) * 4.3, y = Math.cos(t) * 4.1; out.push(limb([x, y - 0.2, 5.4], [x * 1.08, y * 1.08 - 0.2, 7.8], 1.05, C.gold, g, 0.3), ball([x * 1.08, y * 1.08 - 0.2, 8], [0.6, 0.6, 0.6], C.cream, g)); } }
+  if (e === 'gaucho') { ring(2.9, 3.7, 9, (_x, _y, z) => (z > 0 ? C.wood : C.brown)); out.push(column(0, -0.3, 3.6, 7.4, 5, 4.7, (_x, _y, z) => (z < -0.45 ? C.bark : C.wood), g, { taper: 0.82 })); }
+  if (e === 'party') out.push(column(0, 0, 4.2, 12, 3.4, 3.3, (_x, _y, z) => (Math.floor((z + 1) * 3) % 2 ? C.gold : C.coral), g, { taper: 0.08 }), ball([0, 0, 12], [1.3, 1.3, 1.2], C.sky, g + 1));
+  if (e === 'cat') for (const x of [-1, 1]) out.push(turn({ ...limb([0, 0, 0], [0, 0, 4.4], 2.3, k.style === 'bald' ? C.coal : k.hair[0], g, 0.05), c: [x * 3.5, 0, 6] }, [x * 3.5, 0, 4], 0, 0, x * 0.3), turn({ ...limb([0, 0, 0], [0, 0, 3], 1.3, C.pink, g, 0.05), c: [x * 3.5, 1.3, 5.6] }, [x * 3.5, 0, 4], 0, 0, x * 0.3));
+  if (e === 'halo') out.push(column(0, 0, 8.4, 9.2, 4.6, 4.4, (x, y) => (Math.hypot(x, y) < 0.7 ? null : C.cream), g));
+  if (e === 'chef') { ring(2.6, 5.4, 5.5, C.white); for (const [x, y] of [[-2.8, 1.6], [2.8, 1.6], [-2.8, -2.4], [2.8, -2.4], [0, 3], [0, -0.4]]) out.push(ball([x, y, 7.4], [3.4, 3.3, 2.9], (_x, _y, z) => (z < -0.5 ? C.silver : C.white), g)); }
+  if (e === 'fisher') { out.push(ball([0, -0.3, 2.6], [5.7, 5.5, 4.4], (x, y, z) => (z < 0 ? null : z < 0.24 ? C.green : y > 0.4 && Math.abs(x + 0.4) < 0.1 && z < 0.5 ? C.coral : C.leaf), g)); ring(1.8, 3, 8.2, (_x, _y, z) => (z > 0.5 ? C.leaf : C.green), 0.72); }
+  if (e === 'headphones') { for (let i = 0; i < 17; i++) { const t = ((i - 8) / 16) * Math.PI; out.push(ball([Math.sin(t) * 6.4, -0.3, 0.2 + Math.cos(t) * 6.4], [1.3, 1.1, 1.1], k.hat ? C.silver : C.slate, g)); } for (const x of [-1, 1]) out.push(ball([x * 6.2, -0.2, -0.7], [1.5, 2.4, 2.6], (u) => (u * x > 0.3 ? (k.hat ? C.white : C.coral) : k.hat ? C.silver : C.coal), g + 1)); }
+  if (e === 'flower') { for (let i = 0; i < 5; i++) { const t = (i / 5) * TAU; out.push(ball([4.2 + Math.cos(t) * 1.4, 2.8, 3.4 + Math.sin(t) * 1.4], [1.05, 0.8, 1.05], C.pink, g)); } out.push(ball([4.3, 3.5, 3.4], [0.8, 0.7, 0.8], C.gold, g + 1)); }
+  if (e === 'beard') out.push(ball([0, 0.5, -2.3], [4.8, 4.5, 3.9], (x, y, z) => (y > -0.1 && z < 0.12 + Math.abs(x) * 0.3 && !(y > 0.6 && Math.abs(x) < 0.3 && z > -0.34 && z < -0.08) && z < 0.5 ? (Math.floor((x + z) * 6 + 20) % 4 ? k.hair[0] : k.hair[1]) : null), G.hair));
+  // Con mucho pelo, lo que va encima se corre hacia afuera para no quedar adentro.
+  const [wide, up] = VOLUME[k.style] ?? [1, 0]; if (wide === 1) return;
+  for (let i = first; i < out.length; i++) { const p = out[i], [x, y, z] = p.c; if (e === 'headphones') out[i] = { ...p, c: [x * wide, y, z > 0 ? z * (1 + up / 6.4) : z] }; else if (e === 'flower') out[i] = { ...p, c: [x * wide, y * wide * 1.06, z * wide] }; else if (e === 'crown' || e === 'party' || e === 'cat' || e === 'halo') out[i] = { ...p, c: [x * (e === 'cat' ? wide : 1), y, z + up] }; }
+}
+/** Peinados que abultan: cuánto más anchos y cuánto más altos que una cabeza peinada. */
+const VOLUME: Partial<Record<Hair, [number, number]>> = { afro: [1.34, 3.3], curly: [1.2, 1.5], spiky: [1.08, 0.9], short: [1.06, 0.6], swept: [1.07, 0.9] };
+/** Hasta qué altura asoma el pelo debajo de cada gorro. */
+const BRIM: Partial<Record<Extra, number>> = { cap: 2.1, beanie: 1.9, chef: 3, gaucho: 3.1, fisher: 2.1 };
+/** Saca de una pieza lo que queda por encima de cierta altura. */
+const under = (p: Part, top: number): Part => ({ ...p, paint: (x, y, z) => (p.c[2] + p.axes[0][2] * x + p.axes[1][2] * y + p.axes[2][2] * z > top ? null : typeof p.paint === 'string' ? p.paint : p.paint(x, y, z)) });

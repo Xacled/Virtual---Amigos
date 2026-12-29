@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { ANIM, FRAME_H, FRAME_W, characterSheet } from '../game/art/character';
+import { useEffect, useRef } from 'react';
+import { DENSITY, characterFrame, framesOf } from '../game/art/character';
 import { C } from '../game/art/palette';
 
 const K: Record<string, string> = { '.': '', k: C.ink, w: C.bone, y: C.gold, o: C.amber, r: C.coral, R: C.red, g: C.leaf, G: C.green, b: C.sky, B: C.blue, l: C.ice, p: C.lilac, P: C.violet, s: C.silver, S: C.slate, t: C.tan, T: C.brown, n: C.peach };
@@ -10,6 +10,7 @@ const ART = {
   music: ['............', '....kkkkkkk.', '....kyyyyyk.', '....kykkkyk.', '....kyk.kyk.', '....kyk.kyk.', '....kyk.kyk.', '.kkkkyk.kykk', 'kyyyyykyyyyk', 'kyoyykkyoyyk', '.kkkk..kkkk.', '............'],
   chat: ['............', '.kkkkkkkkkk.', 'kwwwwwwwwwwk', 'kwSSSSSSSwwk', 'kwwwwwwwwwwk', 'kwSSSSSwwwwk', 'kwwwwwwwwwwk', '.kkkwwkkkkk.', '...kwwk.....', '...kwk......', '...kk.......', '............'],
   voice: ['....kkkk....', '...kwwsSk...', '...kwssSk...', '...kwwsSk...', '...kwssSk...', '.kkkwwsSkkk.', '.kykwssSkyk.', '.kyykkkkyyk.', '..kyyyyyyk..', '...kkyykk...', '...kkyykk...', '..kkkkkkkk..'],
+  bag: ['....kkkk....', '...kTkkTk...', '..kkrrrrkk..', '.krrrrrrrrk.', '.krRRRRRRrk.', '.krrryyrrrk.', '.krrrrrrrrk.', 'kkkkkkkkkkkk', 'kRkrrrrrrkRk', 'kRkryyyyrkRk', 'kRkrrrrrrkRk', '.kkkkkkkkkk.'],
   settings: ['....kkkk....', '.kk.kssk.kk.', 'kskkkssskksk', '.ksssssssk..', '.kssskkssskk', 'ksssk..kssss', 'ksssk..kssss', '.kssskkssskk', '..ksssssssk.', '.kskkssskksk', '.kk.kssk.kk.', '....kkkk....'],
 } as const;
 export type IconName = keyof typeof ART;
@@ -27,22 +28,19 @@ export function iconUrl(name: IconName) {
 }
 export const Icon = ({ name, size = 36 }: { name: IconName; size?: number }) => <img src={iconUrl(name)} width={size} height={size} alt="" className="px" draggable={false} />;
 
-const sheets = new Map<string, HTMLCanvasElement>();
-const sheetOf = (id: string) => { let s = sheets.get(id); if (!s) sheets.set(id, (s = characterSheet(id))); return s; };
+const frames = new Map<string, HTMLCanvasElement>();
+const frameOf = (id: string, i: number) => { const key = `${id}|${i}`; let c = frames.get(key); if (!c) { if (frames.size > 300) frames.clear(); frames.set(key, (c = characterFrame(id, 'down', 'idle', i))); } return c; };
+/** Qué parte del cuadro se ve en la cara y en el cuerpo entero, en píxeles del mapa. */
+const CROP = { face: { x: 6, y: 12, w: 22, h: 18 }, body: { x: 3, y: 1, w: 28, h: 44 } };
 
 /** Retrato vivo: usa los mismos cuadros que el personaje del mapa. */
 export function Portrait({ id, scale = 2, face = false }: { id: string; scale?: number; face?: boolean }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const h = face ? 18 : FRAME_H;
-  const frames = useMemo(() => (face ? [0] : ANIM.idle.down), [face]);
+  const ref = useRef<HTMLCanvasElement>(null), { x, y, w, h } = face ? CROP.face : CROP.body, D = DENSITY;
   useEffect(() => {
-    const g = ref.current!.getContext('2d')!;
-    let i = 0;
-    const draw = () => { g.clearRect(0, 0, FRAME_W, h); g.drawImage(sheetOf(id), frames[i++ % frames.length] * FRAME_W, 0, FRAME_W, h, 0, 0, FRAME_W, h); };
-    draw();
-    if (frames.length < 2) return;
-    const t = setInterval(draw, 1000 / 1.5);
-    return () => clearInterval(t);
-  }, [id, frames, h]);
-  return <canvas ref={ref} width={FRAME_W} height={h} className="px" style={{ width: FRAME_W * scale, height: h * scale }} aria-hidden />;
+    const g = ref.current!.getContext('2d')!; let i = 0;
+    const draw = () => { g.clearRect(0, 0, w * D, h * D); g.drawImage(frameOf(id, i++ % framesOf('idle')), x * D, y * D, w * D, h * D, 0, 0, w * D, h * D); };
+    draw(); if (face) return;
+    const t = setInterval(draw, 200); return () => clearInterval(t);
+  }, [id, face, x, y, w, h, D]);
+  return <canvas ref={ref} width={w * D} height={h * D} className="px" style={{ width: w * scale, height: h * scale }} aria-hidden />;
 }

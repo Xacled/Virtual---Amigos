@@ -35,27 +35,34 @@ La sala manda. El navegador solo adelanta el movimiento propio para que se sient
 | Mover muebles, salas, puertas o escritorios | `core/src/office.ts` |
 | Agregar algo que se pueda usar con E | `THINGS` en `core/src/office.ts` y `onUse` en `web/src/ui/App.tsx` |
 | Cambiar la ciudad: calles, zonas, locales, muebles, personajes | `core/src/city.ts` |
-| Dibujar un mueble nuevo | `web/src/game/art/furniture.ts`, o `outdoor.ts` si es de la ciudad |
+| Dibujar un mueble nuevo | `web/src/game/art/hd/indoor.ts`, u `hd/outdoor.ts` y `hd/coast.ts` si es de la ciudad; después `npm run atlas` |
 | Cambiar el suelo de la ciudad, las torres y los carteles | `web/src/game/art/city.ts` |
 | Dibujar casas, negocios y otros edificios | `web/src/game/art/buildings.ts` |
-| Dibujar autos y colectivos | `web/src/game/art/vehicles.ts` |
+| Dibujar autos, colectivos y el perro | `web/src/game/art/hd/moving.ts`; después `npm run atlas` |
 | Cambiar por dónde van los autos y el remis | `web/src/game/routes.ts` |
 | Cambiar autos, palomas, pelota y fuegos | `web/src/game/CityLife.ts` y `core/src/ball.ts` |
-| Cambiar la voz | `core/src/voice.ts` (quién escucha a quién) y `web/src/net/voice.ts` |
+| Cambiar precios, topes, peces, entregas, puestos o ropa en venta | `core/src/life.ts` |
+| Cambiar las reglas de los trabajos y las compras | `work` en `core/src/room.ts` |
+| Cambiar la mochila, la tienda y los carteles de trabajo | `web/src/ui/life.tsx` |
+| Cambiar la voz | `core/src/voice.ts` (quién escucha a quién) `web/src/net/voice.ts` y `web/public/voz.js` (el sonido que pasa por el servidor) |
+| Cambiar un personaje, su ropa o un movimiento | `web/src/game/art/character.ts`; `solid.ts` convierte los cuerpos en pixel art |
+| Cambiar luces y sombras | `web/src/game/art/lighting.ts` y `lightOn` en `OfficeScene.ts` |
+| Cambiar el show de la pista | `web/src/game/Party.ts`; el compás sale de `beat.ts` |
 | Cambiar pisos, paredes y colores de las salas | `web/src/game/art/world.ts` |
-| Cambiar los muñecos y sus animaciones | `web/src/game/art/character.ts` |
 | Agregar una acción nueva entre jugadores | `types.ts`, `messages.ts` y `room.ts` en `core/src` |
 | Cambiar menús y ventanas | `web/src/ui/panels.tsx` y `web/src/styles.css` |
 | Cambiar cámara, clics y caminata | `web/src/game/OfficeScene.ts` |
 | Agregar un tema de 8 bits | `TRACKS` en `core/src/messages.ts` y `web/src/ui/music.ts` |
 
-Todo el arte se dibuja con código: no hay imágenes que editar. Si movés algo del plano, las pruebas de `core` avisan si una silla o una sala quedó sin paso.
+El arte se dibuja con código. Los muebles y los autos se juntan en una sola imagen, `web/src/assets/atlas.png`, que se rehace con `npm run atlas`: no la edites a mano. Las imágenes sueltas de `arte/gemini` también van ahí adentro, pasadas a colores lisos. El estilo de todo lo que tiene volumen (tres tonos, contorno casi negro y línea entre piezas, como los personajes) sale de `art/solid.ts` y `art/hd/kit.ts`; para copas y matas usá `crown`, que las pinta por mechones. Si movés algo del plano, las pruebas de `core` avisan si una silla o una sala quedó sin paso.
 
 ## Cosas que conviene saber
 
 - El mapa usa coordenadas de baldosas vistas desde arriba. `web/src/game/iso.ts` las pasa a la vista inclinada.
 - Los dos pisos y la ciudad comparten una sola grilla: el segundo piso está corrido 200 baldosas (`F2`) y la ciudad 400 (`CITY`). Los unen el ascensor y la puerta de calle, que en la ciudad da a la parada del remis (`CITY_GATE`).
 - Quien atiende un puesto (`kiosk`, `choripan`, `iceCream`, `beachBar`) va en la fila de atrás del mueble, así queda detrás del mostrador.
+- Los personajes viven en `core/src/people.ts`, uno por persona para todas las salas, y se guardan en `personajes.json`. No viajan en `RoomState`: cada uno le llega solo a su dueño, por `drainMail`, y su clave no se muestra nunca. La plata la calcula siempre el servidor.
+- Para vender ropa nueva hay que dibujarla en `character.ts`, subir `AVATAR_OPTIONS` y sumarla a `CLOTHES`, siempre al final: el número de cada prenda es lo que se guarda.
 - La pelota la mueve el servidor. Autos, palomas y mascotas los anima cada navegador por su cuenta, así que no todos los ven en el mismo lugar.
 - El video de YouTube va detrás del mapa, que le abre un hueco con forma de pantalla (`web/src/game/wallScreen.ts`).
 - En desarrollo, la consola del navegador tiene `__store`, `__scene` y `__ui` para mirar qué está pasando.
@@ -63,7 +70,6 @@ Todo el arte se dibuja con código: no hay imágenes que editar. Si movés algo 
 
 ## Ideas pendientes
 
-- Un servidor TURN para la voz, para las redes donde no conecta directo.
 - Clave opcional para entrar a una sala.
 - Alguien a cargo de cada sala, que pueda sacar a quien moleste.
 - Guardar las salas en una base de datos, para servicios sin disco propio.

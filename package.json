@@ -17,6 +17,7 @@
     "build": "npm run build -w web",
     "start": "npm run build && npm run start -w server",
     "test": "npm run test -w core && npm run test -w server",
+    "atlas": "tsx web/scripts/atlas.ts",
     "typecheck": "tsc -p core && tsc -p server && tsc -p web"
   },
   "devDependencies": {

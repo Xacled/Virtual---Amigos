@@ -1,28 +1,35 @@
 import { type Player, VOICE, type VoiceSignal, hearing } from '@la-ofi/core';
 import type { RoomStore } from './store';
 
-/** Sirven para que dos casas se encuentren en internet. La voz no pasa por ellos: va directo de una a otra. */
+/** Sirven para que dos casas se encuentren en internet. La voz va directo de una a otra; mientras no se pueda, pasa por el servidor del juego. */
 const ICE: RTCIceServer[] = [{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.l.google.com:19302' }];
 /** Se llama un poco antes de llegar a escucharse, y se corta bastante después: así no corta y vuelve al caminar por el borde. */
 const CALL = VOICE.far + 3, HANG = VOICE.far + 8, TRIES = 3;
 type Status = 'off' | 'asking' | 'on';
-interface Meter { node: MediaStreamAudioSourceNode; level: AnalyserNode; until: number }
+/** Voz de alguien que llega por el servidor. */
+interface Relay { play: AudioWorkletNode; gain: GainNode; meter: Meter }
+interface Meter { node: AudioNode; level: AnalyserNode; until: number }
 interface Link { n: string; pc: RTCPeerConnection; audio: HTMLAudioElement; sender: RTCRtpSender | null; sending: MediaStreamTrack | null; meter: Meter | null; queue: RTCIceCandidateInit[]; work: Promise<unknown> }
-export interface VoiceState { status: Status; muted: boolean; /** Entró sin micrófono: solo escucha. */ deaf: boolean; error: string | null; talking: ReadonlySet<string>; failed: ReadonlySet<string>; silenced: ReadonlySet<string> }
-const OFF: VoiceState = { status: 'off', muted: false, deaf: false, error: null, talking: new Set(), failed: new Set(), silenced: new Set() };
+export interface VoiceState { status: Status; muted: boolean; /** Entró sin micrófono: solo escucha. */ deaf: boolean; error: string | null; talking: ReadonlySet<string>; silenced: ReadonlySet<string> }
+const OFF: VoiceState = { status: 'off', muted: false, deaf: false, error: null, talking: new Set(), silenced: new Set() };
 
 /** La charla con quienes están cerca. Cada par de personas se conecta directo; llama siempre la de id menor. */
 export class VoiceChat {
   state: VoiceState = OFF;
   private links = new Map<string, Link>();
   private tries = new Map<string, { n: number; next: number }>();
+  private relays = new Map<string, Relay>();
+  /** A quiénes les va tu voz por el servidor. */
+  private through: string[] = [];
+  private tap: AudioWorkletNode | null = null;
+  private worklet: Promise<boolean> = Promise.resolve(false);
   private mic: MediaStreamTrack | null = null;
   private micMeter: Meter | null = null;
   private ctx: AudioContext | null = null;
   private me: string | null = null;
   private timer = 0;
   private listeners = new Set<() => void>();
-  constructor(private store: RoomStore) { store.onSignal = (from, data) => this.receive(from, data); store.subscribe(() => this.sync()); }
+  constructor(private store: RoomStore) { store.onSignal = (from, data) => this.receive(from, data); store.onVoice = (from, sound) => this.hear(from, sound); for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => this.wake(), true); store.subscribe(() => this.sync()); }
   subscribe = (f: () => void) => { this.listeners.add(f); return () => { this.listeners.delete(f); }; };
   private set(p: Partial<VoiceState>) { this.state = { ...this.state, ...p }; for (const f of this.listeners) f(); }
 
@@ -30,7 +37,8 @@ export class VoiceChat {
   async join() {
     if (this.state.status !== 'off') return;
     this.set({ ...OFF, status: 'asking' });
-    this.ctx = new AudioContext(); void this.ctx.resume();
+    const ctx = (this.ctx = new AudioContext()); void ctx.resume();
+    this.worklet = ctx.audioWorklet ? ctx.audioWorklet.addModule('/voz.js').then(() => true, () => false) : Promise.resolve(false);
     let mic: MediaStreamTrack | null = null, error: string | null = null;
     try {
       if (!navigator.mediaDevices) throw new Error();
@@ -46,11 +54,36 @@ export class VoiceChat {
     this.set({ status: 'on', muted: !mic, deaf: !mic, error });
     this.me = null; this.timer = window.setInterval(() => this.levels(), 100);
     this.sync();
+    if (mic && (await this.worklet) && this.ctx === ctx) this.listen(ctx, mic);
   }
+  /** Corta el micrófono en paquetes, por si hay que mandarlos por el servidor. */
+  private listen(ctx: AudioContext, mic: MediaStreamTrack) {
+    const tap = (this.tap = new AudioWorkletNode(ctx, 'mic', { numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit' })); let until = 0;
+    ctx.createMediaStreamSource(new MediaStream([mic])).connect(tap); tap.connect(ctx.destination); // Sin salida, algunos navegadores no lo hacen andar. No suena: solo escribe silencio.
+    tap.port.onmessage = ({ data }: MessageEvent<{ bytes: Uint8Array; level: number }>) => {
+      const now = performance.now(); if (data.level > 0.004) until = now + 600;
+      if (now < until && !this.state.muted && this.through.length) this.store.sendVoice(this.through, data.bytes);
+    };
+  }
+  private async hear(from: string, sound: Uint8Array<ArrayBuffer>) {
+    const { ctx } = this; if (this.state.status !== 'on' || !ctx || this.links.get(from)?.pc.connectionState === 'connected') return;
+    let r = this.relays.get(from);
+    if (!r) {
+      if (!(await this.worklet) || this.ctx !== ctx) return;
+      r = this.relays.get(from);
+      if (!r) { const play = new AudioWorkletNode(ctx, 'speaker', { numberOfInputs: 0, outputChannelCount: [1] }), gain = ctx.createGain(); gain.gain.value = 0; play.connect(gain).connect(ctx.destination); this.relays.set(from, (r = { play, gain, meter: this.watch(play) })); this.sync(); }
+    }
+    r.play.port.postMessage(sound, [sound.buffer]);
+  }
+  private drop(id: string) { const r = this.relays.get(id); if (!r) return; this.relays.delete(id); r.play.port.postMessage(null); r.play.disconnect(); r.gain.disconnect(); }
+  /** Algunos navegadores no dejan sonar nada hasta el próximo toque. */
+  private wake() { if (this.state.status !== 'on') return; if (this.ctx?.state !== 'running') void this.ctx?.resume(); for (const l of this.links.values()) if (l.audio.srcObject && l.audio.paused) l.audio.play().catch(() => {}); }
   leave() {
     if (this.state.status === 'off') return;
     clearInterval(this.timer);
     for (const id of [...this.links.keys()]) this.hang(id, true);
+    for (const id of [...this.relays.keys()]) this.drop(id);
+    this.tap?.disconnect(); this.tap = null; this.through = [];
     if (this.mic) this.mic.onended = null;
     this.mic?.stop(); this.mic = this.micMeter = null; this.tries.clear();
     void this.ctx?.close(); this.ctx = null; this.me = null;
@@ -70,26 +103,32 @@ export class VoiceChat {
     if (store.me !== this.me) {
       // Tras un corte uno vuelve con otro id: las llamadas empiezan de nuevo.
       for (const id of [...this.links.keys()]) this.hang(id, false);
+      for (const id of [...this.relays.keys()]) this.drop(id);
       this.tries.clear(); this.me = store.me;
-      if (this.state.failed.size) this.set({ failed: new Set() });
       if (this.me) this.announce();
     }
     const me = store.players.find((p) => p.id === this.me);
     if (!me) return;
     const all = new Map(store.players.filter((p) => p.voice && p.id !== me.id).map((p) => [p.id, p]));
     for (const id of [...this.links.keys()]) if (!all.has(id)) this.hang(id, false);
+    for (const id of [...this.relays.keys()]) if (!all.has(id)) this.drop(id);
+    const through: string[] = [];
     for (const [id, p] of all) {
       const link = this.links.get(id), far = Math.hypot(p.x - me.x, p.y - me.y), volume = hearing(me, p);
       if (me.id < id) {
         if (link && far > HANG) this.hang(id, true);
         else if (!link && far < CALL && this.mayCall(id)) this.call(id);
       }
-      const l = this.links.get(id); if (!l) continue;
+      const l = this.links.get(id), direct = l?.pc.connectionState === 'connected', r = this.relays.get(id);
+      if (!direct && volume > 0) through.push(id);
+      if (r) r.gain.gain.value = direct || this.state.silenced.has(id) ? 0 : volume;
+      if (!l) continue;
       l.audio.volume = this.state.silenced.has(id) ? 0 : volume;
       // En iPhone el volumen no se puede tocar: al menos calla a quien no se debería oír.
       l.audio.muted = l.audio.volume === 0;
       this.feed(l, volume > 0);
     }
+    this.through = through;
   }
   /** A quien no puede escucharte directamente no se le manda tu voz. */
   private feed(l: Link, on: boolean) {
@@ -108,16 +147,14 @@ export class VoiceChat {
     pc.ontrack = ({ track }) => { if (!mine()) return; const s = new MediaStream([track]); audio.srcObject = s; audio.play().catch(() => {}); l.meter = this.meter(s); this.sync(); };
     pc.onconnectionstatechange = () => {
       if (!mine()) return;
-      if (pc.connectionState === 'connected') { this.tries.delete(id); this.mark(id, false); }
+      if (pc.connectionState === 'connected') { this.tries.delete(id); this.sync(); }
       if (pc.connectionState === 'failed') { this.hang(id, true); this.missed(id); }
     };
+    // Si del otro lado nadie contesta, el navegador esperaría para siempre.
+    setTimeout(() => { if (mine() && pc.connectionState !== 'connected') { this.hang(id, true); this.missed(id); } }, 20_000);
     return l;
   }
-  private missed(id: string) { const n = (this.tries.get(id)?.n ?? 0) + 1; this.tries.set(id, { n, next: performance.now() + n * 4000 }); if (n >= TRIES || this.me! > id) this.mark(id, true); }
-  private mark(id: string, bad: boolean) { if (this.state.failed.has(id) === bad) return; const s = new Set(this.state.failed); if (bad) s.add(id); else s.delete(id); this.set({ failed: s }); }
-  /** Vuelve a intentar con quienes no se pudo. */
-  retry() { this.tries.clear(); this.set({ failed: new Set() }); this.sync(); }
-
+  private missed(id: string) { const n = (this.tries.get(id)?.n ?? 0) + 1; this.tries.set(id, { n, next: performance.now() + n * 4000 }); }
   private call(id: string) {
     const l = this.link(id, crypto.getRandomValues(new Uint32Array(1))[0].toString(36));
     l.sender = l.pc.addTransceiver('audio', { direction: 'sendrecv' }).sender;
@@ -154,7 +191,8 @@ export class VoiceChat {
   }
 
   /* ───────── Quién está hablando ───────── */
-  private meter(s: MediaStream): Meter { const node = this.ctx!.createMediaStreamSource(s), level = this.ctx!.createAnalyser(); level.fftSize = 512; node.connect(level); return { node, level, until: 0 }; }
+  private meter(s: MediaStream): Meter { return this.watch(this.ctx!.createMediaStreamSource(s)); }
+  private watch(node: AudioNode): Meter { const level = this.ctx!.createAnalyser(); level.fftSize = 512; node.connect(level); return { node, level, until: 0 }; }
   private levels() {
     const now = performance.now(), talking = new Set<string>(), buf = new Float32Array(512);
     const loud = (m: Meter | null) => {
@@ -165,6 +203,7 @@ export class VoiceChat {
     };
     if (this.me && !this.state.muted && loud(this.micMeter)) talking.add(this.me);
     for (const [id, l] of this.links) if (loud(l.meter) && l.audio.volume > 0) talking.add(id);
+    for (const [id, r] of this.relays) if (loud(r.meter) && r.gain.gain.value > 0) talking.add(id);
     const old = this.state.talking;
     if (old.size !== talking.size || [...talking].some((id) => !old.has(id))) this.set({ talking });
     this.sync();

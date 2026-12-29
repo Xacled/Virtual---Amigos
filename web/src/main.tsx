@@ -10,5 +10,6 @@ import { RoomStore } from './net/store';
 
 const store = new RoomStore(), invited = new URLSearchParams(location.search).get('sala');
 const voice = new VoiceChat(store);
+void store.start();
 if (invited) store.open(invited);
 void loadFont().then(() => createRoot(document.getElementById('root')!).render(<App store={store} voice={voice} />));

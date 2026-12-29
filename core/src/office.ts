@@ -33,7 +33,6 @@ export const BUILDING = { x: 4, y: 6, w: 40, h: 20 };
 export interface Place<Id extends RoomId = RoomId> {
   id: Id;
   name: string;
-  motto: string;
   /** Rectángulo de piso caminable. */
   floor: { x: number; y: number; w: number; h: number };
   /** Puerta: dos tiles de ancho desde x, en la fila de pared y. */
@@ -41,18 +40,18 @@ export interface Place<Id extends RoomId = RoomId> {
 }
 
 export const ROOMS: Place<DepartmentId>[] = [
-  { id: 'direccion', name: 'Dirección', motto: 'Para quien se crea que manda', floor: { x: 5, y: 7, w: 10, h: 6 }, door: { x: 11, y: 13 } },
-  { id: 'sistemas', name: 'Sistemas', motto: '¿Probaste apagarlo y prenderlo?', floor: { x: 16, y: 7, w: 15, h: 6 }, door: { x: 28, y: 13 } },
-  { id: 'laboratorio', name: 'Laboratorio', motto: 'No toques el tubo verde', floor: { x: 32, y: 7, w: 11, h: 6 }, door: { x: 37, y: 13 } },
-  { id: 'biblioteca', name: 'Biblioteca', motto: 'Silencio, o casi', floor: { x: 5, y: 19, w: 12, h: 6 }, door: { x: 10, y: 18 } },
-  { id: 'administracion', name: 'Administración', motto: 'Todo por triplicado', floor: { x: 18, y: 19, w: 12, h: 6 }, door: { x: 27, y: 18 } },
-  { id: 'taller', name: 'Taller', motto: 'Se arregla con cinta', floor: { x: 31, y: 19, w: 12, h: 6 }, door: { x: 39, y: 18 } },
+  { id: 'direccion', name: 'Dirección', floor: { x: 5, y: 7, w: 10, h: 6 }, door: { x: 11, y: 13 } },
+  { id: 'sistemas', name: 'Sistemas', floor: { x: 16, y: 7, w: 15, h: 6 }, door: { x: 28, y: 13 } },
+  { id: 'laboratorio', name: 'Laboratorio', floor: { x: 32, y: 7, w: 11, h: 6 }, door: { x: 37, y: 13 } },
+  { id: 'biblioteca', name: 'Biblioteca', floor: { x: 5, y: 19, w: 12, h: 6 }, door: { x: 10, y: 18 } },
+  { id: 'administracion', name: 'Administración', floor: { x: 18, y: 19, w: 12, h: 6 }, door: { x: 27, y: 18 } },
+  { id: 'taller', name: 'Taller', floor: { x: 31, y: 19, w: 12, h: 6 }, door: { x: 39, y: 18 } },
 ];
 export const COMMON_ROOMS: Place<CommonRoomId>[] = [
-  { id: 'reuniones', name: 'Reuniones', motto: 'Lo que se habla acá, queda acá', floor: { x: F2 + 5, y: 7, w: 16, h: 6 }, door: { x: F2 + 11, y: 13 } },
-  { id: 'fiestas', name: 'Salón de Fiestas', motto: 'Música, videos y pista', floor: { x: F2 + 22, y: 7, w: 21, h: 6 }, door: { x: F2 + 27, y: 13 } },
-  { id: 'comedor', name: 'Comedor', motto: 'Almuerzo, café y una ficha', floor: { x: F2 + 5, y: 19, w: 20, h: 6 }, door: { x: F2 + 15, y: 18 } },
-  { id: 'terraza', name: 'Terraza', motto: 'Aire fresco y parrilla', floor: { x: F2 + 26, y: 19, w: 17, h: 6 }, door: { x: F2 + 33, y: 18 } },
+  { id: 'reuniones', name: 'Reuniones', floor: { x: F2 + 5, y: 7, w: 16, h: 6 }, door: { x: F2 + 11, y: 13 } },
+  { id: 'fiestas', name: 'Salón de Fiestas', floor: { x: F2 + 22, y: 7, w: 21, h: 6 }, door: { x: F2 + 27, y: 13 } },
+  { id: 'comedor', name: 'Comedor', floor: { x: F2 + 5, y: 19, w: 20, h: 6 }, door: { x: F2 + 15, y: 18 } },
+  { id: 'terraza', name: 'Terraza', floor: { x: F2 + 26, y: 19, w: 17, h: 6 }, door: { x: F2 + 33, y: 18 } },
 ];
 export const ALL_ROOMS: Place[] = [...ROOMS, ...COMMON_ROOMS, ...CITY_ROOMS];
 /** En qué sala está un punto, o null si es pasillo o calle. */
@@ -140,27 +139,18 @@ export const SEATS: Seat[] = [
 /** Las pantallas donde se ve YouTube: esquina sobre la pared, alto desde el piso (px) y medidas. */
 export interface Screen { id: 'fiestas' | 'disco' | 'cine'; x: number; y: number; top: number; w: number; h: number }
 export const SCREENS: Screen[] = [
-  { id: 'fiestas', x: F2 + 31.5, y: 7, top: 72, w: 5, h: 2.8125 }, { id: 'disco', x: CITY + 88.5, y: 3, top: 72, w: 5, h: 2.8125 }, { id: 'cine', x: CITY + 67.5, y: 3, top: 98, w: 9, h: 5.0625 },
+  { id: 'fiestas', x: F2 + 31.5, y: 7, top: 72, w: 5, h: 2.8125 }, { id: 'disco', x: CITY + 106.5, y: 3, top: 72, w: 5, h: 2.8125 }, { id: 'cine', x: CITY + 85.5, y: 3, top: 98, w: 9, h: 5.0625 },
 ];
 export const DANCE_FLOOR = { x: F2 + 29, y: 9, w: 10, h: 4 };
 
-/** Cosas que un avatar puede usar. De says se elige una frase al azar. */
-export type ThingKind = 'coffee' | 'water' | 'snack' | 'arcade' | 'music' | 'bar' | 'grill' | 'look' | 'film' | 'fireworks' | 'score' | 'ride';
-export interface Thing { kind: ThingKind; x: number; y: number; label: string; says: string[] }
-const thing = (kind: ThingKind, x: number, y: number, label: string, ...says: string[]): Thing => ({ kind, x, y, label, says });
-const COFFEE = ['¡Qué rico café!', 'Ahora sí arranco', 'Uh, me quemé'], WATER = ['Glup', 'A hidratarse'], SNACK = ['¡Alfajor!', 'Se trabó la máquina...', 'Triple de chocolate, obvio'], TUNE = ['¡Temazo!', 'Esta la bailo'];
-const BOOK = ['Leo una página y vuelvo', 'Este ya lo leí', 'Le falta el final'], STARS = ['¡Vi una estrella fugaz!', 'Se ve la casa de mi vieja', 'Está tapado de nubes'];
+/** Cosas que un avatar puede usar: solo las que hacen algo. */
+export type ThingKind = 'coffee' | 'water' | 'snack' | 'music' | 'bar' | 'film' | 'fireworks' | 'score' | 'ride' | 'fish' | 'shop' | 'atm' | 'stall';
+export interface Thing { kind: ThingKind; x: number; y: number; label: string; /** Qué puesto es: id de STALLS. */ stall?: string }
+const thing = (kind: ThingKind, x: number, y: number, label: string): Thing => ({ kind, x, y, label });
 export const THINGS: Thing[] = [
-  thing('coffee', 18, 14, 'Servirte un café', ...COFFEE), thing('snack', 21.5, 14, 'Comprar un alfajor', ...SNACK), thing('water', 24, 14, 'Tomar agua', ...WATER),
-  thing('look', 40.5, 10, 'Mirar el núcleo', 'Oooh...', 'Me parece que respira', 'No toco nada'), thing('look', 12, 7, 'Girar el globo', '¡Nos vamos a Japón!', 'Cayó en el medio del mar', '¡Vacaciones en Brasil!'),
-  thing('look', 5.5, 7, 'Agarrar un libro', ...BOOK), thing('look', 42, 12, 'Mirar por el telescopio', ...STARS), thing('look', 41, 7, 'Mirar el frasco', 'Me guiñó un ojo', '¿Eso se movió?'),
-  thing('look', 15.5, 19, 'Agarrar un libro', ...BOOK), thing('look', 21, 19, 'Usar la impresora', 'Se atascó el papel', 'PC LOAD LETTER', '¡Imprimió a la primera!'), thing('look', 18, 24, 'Probar la caja fuerte', '1, 2, 3, 4... no', '¡Clic! Ah, no', 'Adentro hay un sándwich'),
-  thing('look', 7.5, 14, 'Lustrar los trofeos', 'Empleado del mes: yo', 'Quedó brillante'),
-  thing('water', F2 + 18, 7, 'Tomar agua', ...WATER), thing('look', F2 + 6, 7, 'Dibujar en la pizarra', 'Dibujé un gato', 'Acá está el plan', 'Se secó el marcador'), thing('look', F2 + 19.5, 7, 'Agarrar un libro', ...BOOK),
-  thing('bar', F2 + 24, 7, 'Pedir un trago', '¡Salud!', 'Con mucho hielo', 'La próxima la pagás vos'), thing('music', F2 + 28, 7, 'Elegir la música', ...TUNE), thing('music', F2 + 33.5, 8.5, 'Elegir la música', ...TUNE),
-  thing('bar', F2 + 40.5, 12, 'Probar la torta', 'Mmm, torta', 'Una porción más y listo'), thing('look', F2 + 6.5, 14, 'Lustrar los trofeos', 'Campeones del metegol', 'Quedó brillante'),
-  thing('coffee', F2 + 6, 19, 'Servirte un café', ...COFFEE), thing('snack', F2 + 9, 19, 'Comprar un alfajor', ...SNACK), thing('arcade', F2 + 23.5, 19, 'Jugar una ficha', '¡Nuevo récord!', 'Perdí en el primer nivel', 'Una más y me voy'),
-  thing('grill', F2 + 28, 19, 'Dar vuelta el asado', '¡Un aplauso para el asador!', 'Le falta un ratito', 'Vuelta y vuelta'), thing('look', F2 + 42, 23, 'Mirar por el telescopio', ...STARS),
+  thing('coffee', 18, 14, 'Tomar un café'), thing('snack', 21.5, 14, 'Comer un alfajor'), thing('water', 24, 14, 'Tomar agua'),
+  thing('water', F2 + 18, 7, 'Tomar agua'), thing('bar', F2 + 24, 7, 'Tomar un trago'), thing('music', F2 + 28, 7, 'Elegir la música'), thing('music', F2 + 33.5, 8.5, 'Elegir la música'),
+  thing('bar', F2 + 40.5, 12, 'Comer torta'), thing('coffee', F2 + 6, 19, 'Tomar un café'), thing('snack', F2 + 9, 19, 'Comer un alfajor'),
   ...CITY_THINGS,
 ];
 
