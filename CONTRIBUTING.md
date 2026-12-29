@@ -50,6 +50,8 @@ La sala manda. El navegador solo adelanta el movimiento propio para que se sient
 | Cambiar el show de la pista | `web/src/game/Party.ts`; el compás sale de `beat.ts` |
 | Cambiar pisos, paredes y colores de las salas | `web/src/game/art/world.ts` |
 | Agregar una acción nueva entre jugadores | `types.ts`, `messages.ts` y `room.ts` en `core/src` |
+| Cambiar la pantalla de juego y el mapa | `web/src/ui/hud.tsx` |
+| Agregar o renombrar lugares del mapa | `core/src/places.ts` |
 | Cambiar menús y ventanas | `web/src/ui/panels.tsx` y `web/src/styles.css` |
 | Cambiar cámara, clics y caminata | `web/src/game/OfficeScene.ts` |
 | Agregar un tema de 8 bits | `TRACKS` en `core/src/messages.ts` y `web/src/ui/music.ts` |

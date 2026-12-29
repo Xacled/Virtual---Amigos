@@ -49,11 +49,6 @@ export const CITY_DANCE = { x: CITY + 104, y: 6, w: 10, h: 4 };
 export const TAXI = { x: 13, y: 15, w: 6 };
 /** Baldosas donde se sube y se baja, al lado del auto. */
 export const CITY_GATE = { x: CITY + 14, y: 14, w: 3 };
-/** Los nombres que se leen al mirar la ciudad de lejos. */
-export const ZONES: { name: string; x: number; y: number }[] = [
-  { name: 'Remis a La Ofi', x: 16, y: 16 }, { name: 'Terminal de Colectivos', x: 12, y: 7 }, { name: 'Municipalidad', x: 43, y: 8 }, { name: 'Bodegón El Buen Bife', x: 73, y: 8 }, { name: 'Cine Pixel', x: 90, y: 8 }, { name: 'Discoteca Bit', x: 108, y: 8 },
-  { name: 'Barrio Los Ceibos', x: 12, y: 33 }, { name: 'Plaza Central', x: 43, y: 33 }, { name: 'Biblioteca', x: 73, y: 34 }, { name: 'Centro Comercial', x: 93, y: 33 }, { name: 'Zona Industrial', x: -12, y: 33 }, { name: 'Rotonda Central', x: 29, y: 49 }, { name: 'Paseo Costanera', x: 44, y: 60 }, { name: 'La Canchita', x: 44, y: 78 }, { name: 'El Muelle', x: 69, y: 68 }, { name: 'Playa', x: 82, y: 58 },
-];
 
 /** Mesas con sillas de madera: esquina y ancho. */
 const dining = [[66, 6], [70, 6], [75, 6], [79, 6], [66, 10], [69, 10], [75, 10], [78, 10], [85, 37], [90, 37], [95, 37]] as const, reading = [[68, 33], [74, 33]] as const;

@@ -89,7 +89,7 @@ export function YoutubeTV({ channel, video }: { channel: 'lounge' | 'cine'; vide
   return <>
     <Mosaic />
     {big && <div className="cine-dark" onClick={() => setBig(false)} />}
-    {(cine || offline) && <section className={`tv box ${big ? 'cine' : ''} ${u.panel ? 'beside' : ''}`} aria-label={cine ? 'Película' : 'Música de YouTube'}>
+    {(cine || offline) && u.panel !== 'map' && <section className={`tv box skin ${big ? 'cine' : ''}`} aria-label={cine ? 'Película' : 'Música de YouTube'}>
       <div className="bar-row"><b title={title}>{offline ? 'Sin conexión con YouTube' : title}</b>
         {!offline && <Button tone={big ? undefined : 'main'} onClick={() => setBig(!big)}>{big ? 'Cerrar' : 'Modo cine'}</Button>}
         {cine && !big && <Button onClick={() => ui.open('cine')}>Cambiar</Button>}</div>

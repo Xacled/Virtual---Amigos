@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { type Emote, type Facing, type Player, SEATS, TREATS } from '@la-ofi/core';
 import { DENSITY, FOOT, FRAME_H, type Move, avatarKey, characterFrame, framesOf, tallness } from './art/character';
-import { type VoiceMark, bubbleCanvas, emojiCanvas, tagCanvas } from './art/overlays';
+import { type VoiceMark, bubbleCanvas, emojiCanvas, tagCanvas, textSize } from './art/overlays';
+import { settle } from './seating';
 import { feet } from './iso';
 
 /** Cuánto se lleva dibujado en este instante del juego: pasado el tope, lo que falta queda para el siguiente. */
@@ -27,11 +28,11 @@ export interface Lit { x: number; y: number; long: number; dark: number; shine: 
 class Label {
   private static count = 0;
   readonly img: Phaser.GameObjects.Image;
-  private text = ''; private key: string | null = null;
+  private text = ''; private size = 1; private key: string | null = null;
   constructor(private scene: Phaser.Scene, private draw: (t: string) => HTMLCanvasElement) { this.img = scene.add.image(0, 0, 'shadow').setOrigin(0.5, 1).setVisible(false); }
   set(text: string) {
-    if (text === this.text) return;
-    this.text = text;
+    if (text === this.text && textSize() === this.size) return;
+    this.text = text; this.size = textSize();
     const old = this.key;
     this.key = text ? `label-${Label.count++}` : null;
     if (this.key) this.scene.textures.addCanvas(this.key, this.draw(text));
@@ -46,6 +47,8 @@ export class PlayerActor {
   /** Los pone la escena: qué luz hay en un punto y por qué tiempo va la música. */
   static light: (x: number, y: number) => Lit | null = () => null;
   static beat: number | null = null;
+  /** Con el mapa abierto no van los nombres ni los globos: los muestra la interfaz. */
+  static bare = false;
   x: number; y: number; facing: Facing; moving = false; seated = false; running = false;
   /** Pies ya dibujados, en píxeles del mundo. */
   sx = 0; sy = 0;
@@ -84,13 +87,14 @@ export class PlayerActor {
   render(dt: number, mark: VoiceMark) {
     this.t += dt;
     const { emote, name, job, treat } = this.data, bubble = job === 'bite' ? '❗' : this.data.bubble, at = feet(this.x, this.y - 0.3), { depth } = at;
-    // De espaldas en un sillón, sin esto el respaldo taparía a la persona.
-    const lift = this.seated && this.facing === 'up' && SEATS[this.data.seat ?? -1]?.on?.endsWith('Up') ? 6 : 0;
-    const x = (this.sx = Math.round(at.x)), y = (this.sy = Math.round(at.y) - lift);
+    // Sentado, cada mueble tiene su altura y su lugar donde apoyarse.
+    const chair = this.seated ? SEATS[this.data.seat ?? -1] : undefined, on = chair && settle(chair);
+    const x = (this.sx = Math.round(at.x + (on ? on.u - on.v : 0))), y = (this.sy = Math.round(at.y + (on ? (on.u + on.v) / 2 - on.z : 0)));
     // Las dos vistas de frente y las dos de espalda; flip = mira hacia la izquierda.
     const dir = this.facing === 'up' || this.facing === 'left' ? 'up' : 'down', flip = this.facing === 'down' || this.facing === 'left', rod = job === 'fish' || job === 'bite';
-    const [move, fps]: [Move, number] = this.moving ? [job === 'order' ? 'haul' : this.running ? 'run' : 'walk', this.running ? 26 : 23] : this.seated ? ((emote && SITTING[emote]) ?? (emote || bubble ? ['type', 16] : ['sit', 4])) : rod ? ['fish', 3] : job === 'order' ? ['hold', 1.5]
+    const [action, fps]: [Move, number] = this.moving ? [job === 'order' ? 'haul' : this.running ? 'run' : 'walk', this.running ? 26 : 23] : this.seated ? ((emote && SITTING[emote]) ?? (emote || bubble ? ['type', 16] : ['sit', 4])) : rod ? ['fish', 3] : job === 'order' ? ['hold', 1.5]
       : emote === 'dance' ? ['dance', 0] : emote === 'wave' ? ['wave', 10] : emote === 'sip' ? ['sip', 3] : emote === 'five' ? ['five', 1] : emote === 'clap' ? ['clap', 14] : emote === 'wow' ? ['cheer', 10] : emote === 'laugh' || emote === 'love' ? ['laugh', 11] : emote === 'laptop' ? ['laptop', 14] : emote === 'happy' ? ['happy', 9] : emote === 'think' || emote === 'angry' || emote === 'sad' ? [emote, 3] : bubble ? ['chat', 8] : ['idle', 5];
+    const move = on?.low ? (`${action}Low` as Move) : action;
     // Todos los que bailan van juntos, al compás. De frente, que el paso ya gira solo.
     const facing = move === 'dance' ? 'down' : emote === 'wave' && dir === 'up' ? 'down' : this.facing, frame = move === 'dance' ? Math.floor((PlayerActor.beat ?? this.t * 1.8) * 4) % 32 : Math.floor(this.t * fps) % framesOf(move), key = ensureFrame(this.scene, this.look, facing, move, frame, this.body.texture.key);
     const lit = this.hidden ? null : PlayerActor.light(this.x, this.y);
@@ -108,7 +112,7 @@ export class PlayerActor {
       this.gear.setTexture(key).setOrigin(0.5).setFlipX(false).setScale(0.34).setPosition(x + (flip ? -7 : 7), y - 11 + (this.seated ? 2 : 0)).setDepth(depth + (dir === 'up' ? -0.3 : 0.3));
     }
     const px = 1 / this.scene.cameras.main.zoom; // Un píxel de pantalla, en píxeles del mapa.
-    this.tag.set(name && (mark !== 'npc' || px <= 1.2) ? `${mark}|${name}` : ''); this.bubble.set(bubble ?? '');
+    this.tag.set(name && !PlayerActor.bare && (mark !== 'npc' || px <= 1.2) ? `${mark}|${name}` : ''); this.bubble.set((!PlayerActor.bare && bubble) || '');
     const top = y - 35 - Math.round((tallness(this.data.look) - 1) * 16) + (this.seated ? 5 : 0);
     this.bubble.img.setScale(px).setPosition(x, top).setDepth(9600 + y);
     const above = top - (bubble ? (this.bubble.img.height + 2) * px : 1);

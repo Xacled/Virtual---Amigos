@@ -48,7 +48,10 @@ export function couch(k: Kit, w: number, [c, d]: Cloth, up = false, cushions: st
   for (const x of [0.8, w - 5]) k.soft(x, up ? 1 : 3, 1.6, 4.2, up ? 11.4 : 12, 10, c, 1.9, { s: (u, v) => (Math.abs(Math.hypot(u - 2.1, v - 2) - 1.2) < 0.2 ? d : null) });
   cushions.forEach((q, i) => pillow(k, i ? w - 12.6 : 5.6, 7.2, 7.4, q));
 }
-export const couchBack = (k: Kit, w: number, [c, d]: Cloth) => { k.soft(1, 11, 1.4, w - 2, 4.4, 12.4, c, 2, { s: (u, v) => (v > 9.8 && v < 10.2 ? d : u > 3 && u < w - 5 && Math.abs(((u - 3) % 13) - 6.5) < 0.2 && v > 1.6 && v < 9.8 ? d : null) }); for (const x of [2.5, w - 3.5]) k.cyl(x, 13.6, 0, 2, 0.9, DARK); };
+/** El apoyabrazos de adelante, que tapa el costado de quien está sentado al lado. */
+const arm = (k: Kit, w: number, [c, d]: Cloth, up = false) => k.soft(w - 5, up ? 1 : 3, 1.6, 4.2, up ? 11.4 : 12, 10, c, 1.9, { s: (u, v) => (Math.abs(Math.hypot(u - 2.1, v - 2) - 1.2) < 0.2 ? d : null) });
+export const couchFront = (k: Kit, w: number, c: Cloth) => { arm(k, w, c); };
+export const couchBack = (k: Kit, w: number, [c, d]: Cloth) => { arm(k, w, [c, d], true); k.soft(1, 11, 1.4, w - 2, 4.4, 12.4, c, 2, { s: (u, v) => (v > 9.8 && v < 10.2 ? d : u > 3 && u < w - 5 && Math.abs(((u - 3) % 13) - 6.5) < 0.2 && v > 1.6 && v < 9.8 ? d : null) }); for (const x of [2.5, w - 3.5]) k.cyl(x, 13.6, 0, 2, 0.9, DARK); };
 export const RED: Cloth = ['#cf4a50', '#8f2c44'], TEAL: Cloth = ['#37917a', '#1f5a55'], BLUE: Cloth = ['#4778b8', '#2a4a80'];
 const beanbag = (c: string): Model => ({ w: 16, h: 16, draw: (k) => k.join(() => { k.ball(8, 8, 3.6, 7.2, 7, 4, c, (x, y) => (Math.abs(((Math.atan2(x - y, x + y) + 9) % 1.05) - 0.5) < 0.045 ? dk(c, 0.72) : undefined)).ball(7, 6.8, 7, 5.2, 5, 4.6, c, (x, y, z) => (z < 0.75 && Math.abs(((Math.atan2(x - y, x + y) + 9) % 1.05) - 0.5) < 0.05 ? dk(c, 0.72) : undefined)).ball(6.8, 6.6, 11.4, 1.3, 1.3, 1, dk(c, 0.72)); }) });
 const swivel = (k: Kit) => { for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + 0.5, x = 8 + Math.cos(a) * 5, y = 8 + Math.sin(a) * 5; k.rod([8, 8, 1.8], [x, y, 1], 0.7, '#4b4d63').ball(x, y, 0.8, 0.9, 0.9, 0.8, '#2b2b3e'); } k.cyl(8, 8, 1, 5, 0.9, STEEL).soft(2.6, 2.6, 5.4, 10.8, 10.8, 2.8, '#59607e', 1.3, { t: (u, v) => (Math.abs(u - 5.4) < 4.2 && Math.abs(v - 5.4) < 4.2 ? null : '#454b66') }); };
@@ -162,6 +165,7 @@ export const INDOOR: M = {
     k.box(33, 4, 20, 11, 7, 1, OAK, wood(OAK)); k.soft(34.4, 5.4, 21, 5, 3.6, 1.6, '#c2583e', 0.6).rod([41, 5, 21.4], [41, 10, 21.4], 0.4, STEEL);
   } },
   sofaRed: { w: 48, h: 20, draw: (k) => couch(k, 48, RED, false, [C.gold, '#f1e6d2']) }, sofaTeal: { w: 48, h: 20, draw: (k) => couch(k, 48, TEAL, false, ['#e98a4e', '#f1e6d2']) }, bench: { w: 32, h: 20, draw: (k) => couch(k, 32, BLUE) },
+  sofaRedFront: { w: 48, h: 20, draw: (k) => couchFront(k, 48, RED) }, sofaTealFront: { w: 48, h: 20, draw: (k) => couchFront(k, 48, TEAL) }, benchFront: { w: 32, h: 20, draw: (k) => couchFront(k, 32, BLUE) },
   sofaRedUp: { w: 48, h: 20, draw: (k) => couch(k, 48, RED, true) }, sofaRedUpBack: { w: 48, h: 20, draw: (k) => couchBack(k, 48, RED) }, sofaTealUp: { w: 48, h: 20, draw: (k) => couch(k, 48, TEAL, true) }, sofaTealUpBack: { w: 48, h: 20, draw: (k) => couchBack(k, 48, TEAL) },
   boxes: { w: 16, h: 24, draw: (k) => { const c = '#d3a06a', tape: Faces2 = (x) => ({ t: (_u, v) => (Math.abs(v - x) < 1 ? '#eed2a0' : null), e: (u, v) => (Math.abs(u - x) < 1 && v < 3 ? '#eed2a0' : null), s: (u, v) => (u > 1.4 && u < 4.4 && v > 5 && v < 7.4 ? '#9a6a42' : null) }); k.box(0.8, 1.6, 0, 14.4, 12.8, 10, c, tape(6.4)).box(2.6, 3.4, 10, 10, 9, 8, dk(c, 1.08), tape(4.5)); } },
   workbench: { w: 64, h: 28, draw: (k) => {

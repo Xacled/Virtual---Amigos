@@ -70,7 +70,7 @@ interface Pose {
   z?: number; sway?: number; lean?: number; side?: number;
   /** Metas [costado, adelante, arriba] desde el hombro y desde la cadera. Primero el lado izquierdo del dibujo. */
   hands?: [V3, V3]; feet?: [V3, V3];
-  sit?: boolean; blink?: boolean; mouth?: 'open' | 'smile' | 'o'; cup?: boolean; laptop?: boolean;
+  sit?: boolean; /** Sentado en el piso, con las piernas estiradas. */ low?: boolean; blink?: boolean; mouth?: 'open' | 'smile' | 'o'; cup?: boolean; laptop?: boolean;
   /** Cara de este gesto; sin esto, la que eligió la persona. */
   face?: Mood;
 }
@@ -113,8 +113,11 @@ const MOVES = {
   // Ocho tiempos de música, cuatro cuadros por tiempo.
   dance: [32, (p) => groove(p * 8)],
 } satisfies Record<string, [number, (p: number) => Pose]>;
-export type Move = keyof typeof MOVES;
-export const framesOf = (m: Move) => MOVES[m][0];
+type Base = keyof typeof MOVES;
+/** Los de estar sentado tienen también su versión en el piso, con las piernas estiradas. */
+export type Move = Base | `${Base}Low`;
+const baseOf = (m: Move) => (m.endsWith('Low') ? m.slice(0, -3) : m) as Base;
+export const framesOf = (m: Move) => MOVES[baseOf(m)][0];
 
 /** Un pie al correr: zancada larga, y el talón arriba cuando vuelve. */
 const sprint = (p: number, x: number): V3 => { const up = Math.max(0, -wave(p)); return [x, wave(p, 1, 0.25) * 4.8 - up * 1.6, up * 3.4]; };
@@ -142,8 +145,8 @@ const YAW: Record<Facing, number> = { right: 0.6, down: -0.6, up: Math.PI - 0.72
 export const characterFrame = (id: string, facing: Facing, move: Move, frame: number) => characterView(id, YAW[facing], move, frame, facing === 'right' ? -0.26 : facing === 'down' ? 0.26 : 0);
 /** Lo mismo, desde cualquier ángulo: 0 = de frente. `glance` = cuánto gira la cabeza hacia la cámara. */
 export function characterView(id: string, yaw: number, move: Move, frame: number, glance = 0): HTMLCanvasElement {
-  const [n, at] = MOVES[move] as [number, (p: number) => Pose], c = document.createElement('canvas'); c.width = FRAME_W * DENSITY; c.height = FRAME_H * DENSITY;
-  let pose = at(frame / n);
+  const low = move.endsWith('Low'), [n, at] = MOVES[baseOf(move)] as [number, (p: number) => Pose], c = document.createElement('canvas'); c.width = FRAME_W * DENSITY; c.height = FRAME_H * DENSITY;
+  let pose: Pose = low ? { ...at(frame / n), low } : at(frame / n);
   // El brazo que hace el gesto es el que queda del lado abierto, así la mano no tapa la cara.
   if (yaw < 0 && yaw > -1.5 && ONE_HAND.has(move) && pose.hands) { const [l, r] = pose.hands, flip = ([x, y, z]: V3): V3 => [-x, y, z]; pose = { ...pose, tilt: -(pose.tilt ?? 0), hands: [flip(r), flip(l)] }; }
   const { parts, stamps } = build(LOOKS[id], { ...pose, look: (pose.look ?? 0) + (pose.spin ? 0 : glance) });
@@ -221,14 +224,14 @@ const widen = (p: Part, x: number, y: number): Part => ({ ...p, c: [p.c[0] * x, 
 
 /** Arma el cuerpo con su ropa, su pelo y lo que lleva puesto. */
 function build(k: Look, pose: Pose): { parts: Part[]; stamps: Stamp[] } {
-  const parts: Part[] = [], o = k.outfit, [skin, dim] = k.skin, { wide, deep, tall } = k, girl = k.gender === 1, boy = k.gender === 0, tallHip = ANKLE + (HIP - ANKLE) * tall, z = (pose.sit ? 6 - tallHip : 0) + (pose.z ?? 0), hip: V3 = [pose.sway ?? 0, 0, tallHip + z];
+  const parts: Part[] = [], o = k.outfit, [skin, dim] = k.skin, { wide, deep, tall } = k, girl = k.gender === 1, boy = k.gender === 0, tallHip = ANKLE + (HIP - ANKLE) * tall, z = (pose.sit ? (pose.low ? 2.8 : 6) - tallHip : 0) + (pose.z ?? 0), hip: V3 = [pose.sway ?? 0, 0, tallHip + z];
   /** Caderas, piernas y brazos acompañan al ancho del tronco, pero menos. */
   const hips = wide * (girl ? 1.07 : 1), leg = 1 + (wide - 1) * 0.75, arm = (1 + (wide - 1) * 0.6) * (girl ? 0.93 : boy ? 1.05 : 1), chestX = wide * (girl ? 0.92 : boy ? 1.05 : 1);
   const bareLegs = o === 'dress' || o === 'jersey', pants = bareLegs ? skin : k.pants, feet = pose.feet ?? STAND;
 
   // ── Piernas
   for (const s of [0, 1] as const) {
-    const x = s ? 1 : -1, g = s ? G.legR : G.legL, a: V3 = add(hip, [x * 2 * hips, 0, 0]), goal: V3 = pose.sit ? [x * 2.2 * hips, 5.4 * tall, ANKLE] : add([x * 2.1 * hips, 0, ANKLE], feet[s]), { mid, end } = joint(a, goal, 4.92 * tall, pose.sit ? [0, 0.75, 0.66] : [0, 1, 0]);
+    const x = s ? 1 : -1, g = s ? G.legR : G.legL, a: V3 = add(hip, [x * 2 * hips, 0, 0]), goal: V3 = pose.sit ? [x * 2.2 * hips, (pose.low ? 8.7 : 5.4) * tall, ANKLE] : add([x * 2.1 * hips, 0, ANKLE], feet[s]), { mid, end } = joint(a, goal, 4.92 * tall, pose.sit ? [0, 0.75, 0.66] : [0, 1, 0]);
     parts.push(cloth(limb(a, mid, 2.1 * leg, pants, g, 0.95), bareLegs), ball(mid, [1.98 * leg, 1.98 * leg, 1.98 * leg], pants, g), cloth(limb(mid, end, (bareLegs ? 1.7 : 2) * leg, o === 'jersey' ? (_x, _y, h) => (h > -0.1 ? (h > 0.05 && h < 0.3 ? k.main : C.white) : skin) : pants, g, bareLegs ? 0.8 : 1.02), bareLegs, true));
     if (!bareLegs && k.cut === 'cargo') parts.push(box(add(mid, [x * 1.75 * leg, 0, pose.sit ? 0.2 : 1.1]), [0.65, 1.35, 1.5], (_x, _y, h) => (h > 0.45 ? k.pantsDark : mix(k.pants, k.pantsDark, 0.45)), g));
     if (!bareLegs && k.cut === 'cuff') parts.push(limb(add(end, [0, 0, 1.5]), add(end, [0, 0, 0.2]), 2.2 * leg, C.ice, g));

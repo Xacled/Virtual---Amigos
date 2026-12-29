@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ALL_ROOMS, CITY, CITY_DANCE, CITY_GATE, CITY_ROOMS, DANCE_FLOOR, DESKS, DROPS, type DeskClaim, type Emote, ENTRANCE, FLOORS, type Facing, type FloorId, LIFT, PROPS, type Portal, type Prop, REACTIONS, type RoomId, SCREENS, SEATS, type Screen, THINGS, type Tile, buildWalkable, findPath, floorAt, portalFrom, roomAt, ZONES } from '@la-ofi/core';
+import { ALL_ROOMS, CITY, CITY_DANCE, CITY_GATE, CITY_ROOMS, DANCE_FLOOR, DESKS, DROPS, type DeskClaim, type Emote, ENTRANCE, FLOORS, type Facing, type FloorId, LIFT, PROPS, type Portal, type Prop, REACTIONS, type RoomId, SCREENS, SEATS, type Screen, THINGS, type Tile, buildWalkable, findPath, floorAt, portalFrom, placeName, roomAt, PLACES } from '@la-ofi/core';
 import { CityLife } from './CityLife';
 import { Pet } from './Pet';
 import { Party } from './Party';
@@ -12,7 +12,7 @@ import { ATLAS, type Sprite, deskFrames, litPiece, pieceFrames } from './art/fur
 import atlasUrl from '../assets/atlas.png';
 import { CELL, Lighting } from './art/lighting';
 import { DENSITY } from './art/character';
-import { type VoiceMark, arrowCanvas, deskCanvas, emojiCanvas, keyCanvas, parcelCanvas, rodCanvas, shadowCanvas, tagCanvas } from './art/overlays';
+import { type VoiceMark, arrowCanvas, deskCanvas, emojiCanvas, parcelCanvas, rodCanvas, shadowCanvas, tagCanvas } from './art/overlays';
 import { type Plant, LIFT_STEPS, SCREEN_EDGE, danceFloorFrames, liftDoors, liftSign, lowWalls, haloCanvas, spotCanvas, paintFloor, paintGround, partyScreenFrames, plaque, scanlines, screenHole } from './art/world';
 import { GROUND, LOW, T, WALL, depthAt, iso, pick, shift, siteOf } from './iso';
 import { aim } from './sprites';
@@ -27,6 +27,8 @@ const SOFT = /^(light-|halo$|cloud$|shadow$)/;
 const RIDE_MS = 1900, STREET_MS = 800, STRIP = 16;
 export const ZOOMS = [0.5, 0.75, 1, 2, 3, 4, 5];
 /** Alto que ocupa la barra de abajo. */
+/** Los que muestran su apoyabrazos de adelante aparte. */
+const ARMREST = new Set(['sofaRed', 'sofaTeal', 'bench']);
 const BAR = 100;
 const middleOf = (f: FloorId) => { const { view: v } = siteOf(f); return { x: v.x + v.w / 2, y: v.y + v.h / 2 }; }, MIDDLE = middleOf(1);
 /** Lo que está dibujado en tiras, cada una con su profundidad, para que la gente pase por detrás y por delante. */
@@ -42,11 +44,11 @@ type Strips = { imgs: Phaser.GameObjects.Image[]; key: string };
 export interface SceneBridge {
   store: RoomStore;
   /** Lo que tapan los paneles: a la derecha, a la izquierda y arriba. */
-  view(): { started: boolean; floor: FloorId; light: 'cycle' | 'day' | 'night'; /** Sombras, reflejos y rayos de luz. */ fx: boolean; inset: number; insetLeft: number; insetTop: number };
+  view(): { started: boolean; floor: FloorId; light: 'cycle' | 'day' | 'night'; /** Sombras, reflejos y rayos de luz. */ fx: boolean; /** Está abierto el mapa: se ve la ciudad entera. */ map: boolean; inset: number; insetLeft: number; insetTop: number };
   voice(id: string): VoiceMark;
   /** Qué video le toca ver a esta persona: el del cine si está adentro, o el de la música. */
   channel(): 'lounge' | 'cine' | null;
-  onPlace(floor: FloorId, room: RoomId | null): void;
+  onPlace(floor: FloorId, room: RoomId | null, name: string): void;
   onGoal(score: [number, number]): void;
   onBoom(): void;
   /** Le habló a un personaje del lugar. */
@@ -64,6 +66,8 @@ const SHINE: Partial<Record<RoomId, number>> = { disco: 0.34, fiestas: 0.3, labo
 /** Una dirección del plano, vista en pantalla. */
 const toScreen = (dx: number, dy: number) => ({ x: dx - dy, y: (dx + dy) / 2 });
 
+/** Puestos con alguien adentro: el fondo se dibuja aparte, detrás del vendedor. */
+const STALLS = new Set<string>(['kiosk', 'iceCream', 'choripan', 'beachBar']);
 export class OfficeScene extends Phaser.Scene {
   private desks = new Map<string, Strips>();
   private animated: (Strips & { n: number; fps: number })[] = [];
@@ -110,7 +114,6 @@ export class OfficeScene extends Phaser.Scene {
   private tap = { at: -1e9, x: 0, y: 0 };
   /** El camino elegido con dos toques se hace corriendo. */
   private hurry = false;
-  private keyTag!: Phaser.GameObjects.Image;
   private arrow!: Phaser.GameObjects.Image;
   /** Señala el lugar del pedido: encima si se ve, o hacia dónde ir. */
   private guide!: Phaser.GameObjects.Image;
@@ -165,12 +168,11 @@ export class OfficeScene extends Phaser.Scene {
       this.desks.set(d.id, { ...this.place(`d-${d.id}-0`, frames[0], d.x, d.y), key: `d-${d.id}` });
     }
     for (const s of SEATS) if (!s.on && floorAt(s.tile.x).id !== 3) this.chair(s.tile, s.facing, s.desk === 'ceo');
-    add('key', keyCanvas()); add('shadow', shadowCanvas()); add('arrow', arrowCanvas()); add('gear-order', parcelCanvas()); add('gear-fish', rodCanvas(false)); add('gear-bite', rodCanvas(true));
+    add('shadow', shadowCanvas()); add('arrow', arrowCanvas()); add('gear-order', parcelCanvas()); add('gear-fish', rodCanvas(false)); add('gear-bite', rodCanvas(true));
     for (const r of REACTIONS) add(`label-r-${r.id}`, emojiCanvas(r.icon));
     add('label-r-five', emojiCanvas('✋'));
 
     for (const f of FLOORS) if (f.id !== 3) this.shadeFloor(f);
-    this.keyTag = this.add.image(0, 0, 'key').setOrigin(0.5, 1).setDepth(9995).setVisible(false);
     this.arrow = this.add.image(0, 0, 'arrow').setDepth(9990).setVisible(false); this.guide = this.add.image(0, 0, 'arrow').setDepth(9991).setVisible(false);
 
     this.pets.push({ floor: 1, pet: new Pet(this, 'michi', 'Michi', this.walk, [[20, 16], [10, 16], [30, 16], [38, 17], [40, 15]].map(([x, y]) => ({ x, y })), 'cat0') });
@@ -196,7 +198,10 @@ export class OfficeScene extends Phaser.Scene {
       const strips = this.place(`${key}-0`, frames[0], p.x, p.y);
       // Donde uno se sienta, el mueble va detrás de la persona; el respaldo de los que miran al fondo, adelante.
       if (soft.has(`${p.x},${p.y + p.h - 1}`)) for (const i of strips.imgs) i.setDepth(i.depth - 10);
-      if (p.kind.endsWith('Up')) this.place(this.register(`${key}Back-0`, pieceFrames(`${p.kind}Back`)[0]), this.sprites.get(`${key}Back-0`)!, p.x, p.y);
+      // El apoyabrazos de la punta de adelante va siempre sobre quien está sentado al lado.
+      const end = depthAt(p.x + p.w - 0.5, p.y + 0.5) + 0.5, from = iso(p.x + p.w - 2, p.y).x, over = (i: Phaser.GameObjects.Image) => { if (!STALLS.has(p.kind) && i.x >= from) i.setDepth(Math.max(i.depth, end)); };
+      if (p.kind.endsWith('Up') || STALLS.has(p.kind)) this.place(this.register(`${key}Back-0`, pieceFrames(`${p.kind}Back`)[0]), this.sprites.get(`${key}Back-0`)!, p.x, p.y).imgs.forEach(over);
+      if (ARMREST.has(p.kind)) this.place(this.register(`${key}Front-0`, pieceFrames(`${p.kind}Front`)[0]), this.sprites.get(`${key}Front-0`)!, p.x, p.y).imgs.forEach(over);
       if (frames[0].H > 90 && floorAt(p.x).id === 3) {
         const s = frames[0], o = iso(p.x, p.y), lit = litPiece(p.kind), at = { x: Math.round(o.x) - s.ox, y: Math.round(o.y) - s.oy };
         // Lo que queda más adelante tapa las luces de los que ya se pusieron: se borran de su dibujo.
@@ -247,7 +252,7 @@ export class OfficeScene extends Phaser.Scene {
     for (const t of this.tall) if (t.litCanvas) { this.textures.addCanvas(t.key, t.litCanvas); t.lit = this.add.image(t.x, t.y, t.key).setOrigin(0).setDepth(8001).setAlpha(0); }
     for (const s of SEATS) if (!s.on && floorAt(s.tile.x).id === 3) this.chair(s.tile, s.facing, false, s.chair === 'wood');
     this.shadeFloor(f);
-    for (const z of ZONES) { const at = iso(CITY + z.x, z.y, 40), key = `zone-${z.name}`; this.textures.addCanvas(key, zoneSign(z.name)); this.zones.push(this.add.image(Math.round(at.x), Math.round(at.y), key).setDepth(9500).setVisible(false)); }
+    for (const z of PLACES) { const at = iso(CITY + z.sign.x, z.sign.y, 40), key = `zone-${z.name}`; this.textures.addCanvas(key, zoneSign(z.name)); this.zones.push(this.add.image(Math.round(at.x), Math.round(at.y), key).setDepth(9500).setVisible(false)); }
     this.city = new CityLife(this, this.bridge.store, this.walk, (score) => this.bridge.onGoal(score), () => this.bridge.onBoom());
     this.pets.push({ floor: 3, pet: new Pet(this, 'pancho', 'Pancho', this.walk, [[40, 28], [32, 32], [51, 32], [43, 38], [43, 68], [43, 57], [30, 14], [62, 56], [14, 31], [69, 69], [81, 38]].map(([x, y]) => ({ x: CITY + x, y })), 'dog') });
     this.smooth = null; // Las texturas nuevas también toman el suavizado actual.
@@ -297,6 +302,23 @@ export class OfficeScene extends Phaser.Scene {
     this.browsing = this.whole = true;
     this.target = { x: mid.x + shift(this.shown) + v.inset / 2 / this.zoom, y: mid.y + BAR / 2 / this.zoom };
   }
+  /** El mapa: la ciudad entera, o el barrio donde estás si la pantalla es angosta. */
+  private fitCity() {
+    const { view } = siteOf(3), fit = Math.min(this.scale.width / view.w, this.scale.height / view.h), me = this.avatar, all = fit > 0.27, mid = middleOf(3);
+    this.zoom = Math.max(fit, 0.34 * +!all); this.browsing = true; this.whole = all;
+    const at = !all && me && floorAt(me.x).id === 3 ? iso(me.x, me.y) : { x: mid.x + shift(3), y: mid.y };
+    this.target = at;
+  }
+  /** Entra y sale del mapa de un salto, sin recorrer la ciudad con la cámara. */
+  private toggleMap(on: boolean) {
+    this.mapped = PlayerActor.bare = on;
+    if (on) { this.before = this.zoom; this.enter(3); this.fitCity(); }
+    else { this.zoom = this.before; this.browsing = this.whole = false; if (this.avatar) this.bridge.onFloor(floorAt(this.avatar.x).id); }
+    this.jump = true;
+  }
+  private mapped = false;
+  private before = 2;
+  private jump = false;
   private enter(id: FloorId) {
     if (id === this.shown) return;
     if (id === 3 && !this.city) this.buildCity();
@@ -328,7 +350,7 @@ export class OfficeScene extends Phaser.Scene {
     });
     input.on('pointerup', (p: Phaser.Input.Pointer) => {
       const d = this.drag; this.drag = null;
-      if (!d || d.moved || !this.bridge.view().started) return;
+      if (!d || d.moved || !this.bridge.view().started || this.mapped) return;
       const w = p.positionToCamera(this.cameras.main) as Phaser.Math.Vector2, friend = this.playerAt(p);
       if (friend) return this.approach(friend);
       const at = pick(w.x, w.y);
@@ -351,7 +373,7 @@ export class OfficeScene extends Phaser.Scene {
   zoomBy(step: number, at?: { x: number; y: number }) {
     this.whole = false;
     const next = step > 0 ? ZOOMS.find((z) => z > this.zoom + 0.01) : ZOOMS.findLast((z) => z < this.zoom - 0.01);
-    if (!next) return;
+    if (!next) { if (this.mapped) this.fitCity(); return; }
     if (at) {
       // Mantiene fijo el punto bajo el cursor.
       const ox = at.x - this.scale.width / 2, oy = at.y - this.scale.height / 2;
@@ -435,7 +457,8 @@ export class OfficeScene extends Phaser.Scene {
   private get rideProgress() { return this.ride ? Math.min(1, (performance.now() - this.ride.at) / (this.ride.to.street ? STREET_MS : RIDE_MS)) : null; }
 
   /* ───────── Muñecos ───────── */
-  private free(x: number, y: number) { return [[-0.3, 0], [0.3, 0], [-0.3, -0.25], [0.3, -0.25]].every(([a, b]) => this.walk[Math.floor(y + b)]?.[Math.floor(x + a)]); }
+  /** Si el cuerpo entra ahí. Los pies se dibujan 0.3 más atrás de y, así que el lugar que ocupa va centrado en ese punto. */
+  private free(x: number, y: number) { return [[-0.3, 0], [0.3, 0], [-0.3, -0.6], [0.3, -0.6]].every(([a, b]) => this.walk[Math.floor(y + b)]?.[Math.floor(x + a)]); }
   private get avatar() { return this.meId ? this.players.get(this.meId) : undefined; }
   private open(x: number, y: number) { return !!this.walk[Math.floor(y)]?.[Math.floor(x)]; }
 
@@ -593,7 +616,7 @@ export class OfficeScene extends Phaser.Scene {
     }
     this.findTarget(me);
     const f = floorAt(me.x).id;
-    if (me.moving) this.browsing = false;
+    if (me.moving && !v.map) this.browsing = false;
     if (f !== v.floor && !this.browsing) this.bridge.onFloor(f);
   }
   /** Te subís al remis; la cámara lo sigue hasta que sale del mapa. */
@@ -639,11 +662,10 @@ export class OfficeScene extends Phaser.Scene {
     const { store } = this.bridge;
     if (this.seat !== null) {
       const { desk } = SEATS[this.seat], free = desk && !store.state?.desks.some((d) => d.desk === desk);
-      this.keyTag.setVisible(false);
       return this.setTarget({ type: 'stand', label: 'Levantarte', ...(free && { desk }) });
     }
     const { job } = me.data;
-    if (job === 'fish' || job === 'bite') { this.keyTag.setVisible(false); return this.setTarget({ type: 'pull', now: job === 'bite', label: job === 'bite' ? '¡Tirar de la caña!' : 'Esperando que pique' }); }
+    if (job === 'fish' || job === 'bite') return this.setTarget({ type: 'pull', now: job === 'bite', label: job === 'bite' ? '¡Tirar de la caña!' : 'Esperando que pique' }, { x: me.sx, y: me.topY });
     let best: Target | null = null, near = 1.9, at = { x: 0, y: 0 };
     const taken = new Set(store.players.map((p) => p.seat));
     for (const [id, a] of this.players) {
@@ -667,15 +689,24 @@ export class OfficeScene extends Phaser.Scene {
       if (d < near && !taken.has(index)) { near = d; best = this.seatTarget(index); at = iso(t.x + 0.5, t.y + 0.5, 26); }
     });
     const d = this.drop; if (d && Math.hypot(d.x + 0.5 - me.x, d.y + 0.8 - me.y) < 2.6) { best = { type: 'drop', label: 'Entregar el pedido' }; at = iso(d.x + 0.5, d.y + 0.5, 34); }
-    this.setTarget(best);
-    this.keyTag.setVisible(!!best).setPosition(Math.round(at.x), Math.round(at.y - (Math.floor(this.time.now / 300) % 2)));
+    this.setTarget(best, best && at);
   }
-  private setTarget(t: Target | null) {
-    if (!t) this.keyTag.setVisible(false);
+  /** at = el punto del mapa donde va el botón; null = abajo, en el medio. */
+  private setTarget(t: Target | null, at: { x: number; y: number } | null = null) {
+    this.aimAt = at;
     const same = JSON.stringify(t) === JSON.stringify(this.aim);
     this.aim = t;
     if (!same) this.bridge.onTarget(t);
   }
+  private aimAt: { x: number; y: number } | null = null;
+  /** De un punto del mundo a píxeles de la pantalla. */
+  private toScreen({ x, y }: { x: number; y: number }) { const { zoom, worldView: w } = this.cameras.main; return { x: (x - w.x) * zoom, y: (y - w.y) * zoom }; }
+  /** Dónde va el botón de lo que tenés al alcance. */
+  promptAt() { return this.aimAt && this.toScreen(this.aimAt); }
+  /** Dónde va el cartel de un lugar de la ciudad. */
+  signAt({ x, y }: Tile) { return this.toScreen(iso(CITY + x, y, 40)); }
+  /** Vuelve a dibujar los carteles, porque cambió el tamaño de la letra. */
+  relabel() { this.claims = null; }
   /** Carteles de los puestos elegidos. */
   private label(claims: DeskClaim[]) {
     this.claims = claims;
@@ -712,7 +743,7 @@ export class OfficeScene extends Phaser.Scene {
     for (const { pet, floor } of this.pets) if (floor === this.shown) pet.update(dt);
     this.city?.update(dt, this.shown === 3, music, store.players.filter((p) => p.x > CITY - 50));
     const me = this.avatar;
-    if (me) { const f = floorAt(me.x).id, r = roomAt(me.x, me.y)?.id ?? null, key = `${f}-${r}`; if (key !== this.place_) { this.place_ = key; this.bridge.onPlace(f, r); } } else this.place_ = '';
+    if (me) { const f = floorAt(me.x).id, r = roomAt(me.x, me.y)?.id ?? null, name = placeName(me.x, me.y), key = `${f}-${r}-${name}`; if (key !== this.place_) { this.place_ = key; this.bridge.onPlace(f, r, name); } } else this.place_ = '';
     if (this.city) this.townView(dt);
 
     const m = this.mark;
@@ -735,7 +766,7 @@ export class OfficeScene extends Phaser.Scene {
       t.lit?.setAlpha(night * a);
     }
     for (const n of this.neons) n.setVisible(!far);
-    for (const z of this.zones) z.setVisible(far).setScale(1 / this.cameras.main.zoom);
+    for (const z of this.zones) z.setVisible(far && !this.mapped).setScale(1 / this.cameras.main.zoom);
   }
   private sea: Phaser.GameObjects.Rectangle | null = null;
   private tintSea() { const o = this.shades[2]?.map.outdoor ?? 0xffffff, k = (b: number) => Math.round((((SEA >> b) & 255) * ((o >> b) & 255)) / 255); this.sea?.setFillStyle(Phaser.Display.Color.GetColor(k(16), k(8), k(0))); }
@@ -743,21 +774,25 @@ export class OfficeScene extends Phaser.Scene {
 
   private moveCamera(dt: number, now: number, v: ReturnType<SceneBridge['view']>) {
     const cam = this.cameras.main, me = this.avatar;
+    if (v.map && v.floor !== 3) this.bridge.onFloor(3);
+    if (v.map !== this.mapped) this.toggleMap(v.map);
     this.enter(this.bridge.view().floor);
     if (!v.started) {
       // Pantalla de título: paseo lento alrededor del edificio.
       this.overview();
       this.target = { x: middleOf(this.shown).x + shift(this.shown) + Math.cos(now / 9000) * 60, y: middleOf(this.shown).y + Math.sin(now / 7000) * 30 };
       this.center = { ...this.target };
-    } else if (!this.wasStarted || this.whole) this.overview();
+    } else if (this.mapped) { if (this.whole) this.fitCity(); } else if (!this.wasStarted || this.whole) this.overview();
     this.wasStarted = v.started;
-    if (me && !this.hadAvatar) { this.zoom = Math.max(this.zoom, 2); this.browsing = false; }
+    if (me && !this.hadAvatar) { if (this.mapped) this.before = 2; else { this.zoom = Math.max(this.zoom, 2); this.browsing = false; } }
+    if (this.mapped) this.browsing = true;
     if (!this.browsing) this.whole = false;
     this.hadAvatar = !!me;
     if (me && v.started && !this.browsing) { const p = iso(me.x, me.y - 0.3); this.target = { x: p.x + (v.inset - v.insetLeft) / 2 / this.zoom, y: p.y - 12 - v.insetTop / 2 / this.zoom }; }
     // Se puede mover libremente, pero sin perder de vista el edificio.
     const { view: VIEW } = siteOf(this.shown), side = v.inset / 2 / this.zoom, left = VIEW.x + shift(this.shown);
     this.target.x = Phaser.Math.Clamp(this.target.x, left, left + VIEW.w + side); this.target.y = Phaser.Math.Clamp(this.target.y, VIEW.y - v.insetTop / 2 / this.zoom, VIEW.y + VIEW.h);
+    if (this.jump) { this.center = { ...this.target }; cam.setZoom(this.zoom); this.jump = false; }
     const e = 1 - Math.exp(-dt * 9);
     this.center = { x: this.center.x + (this.target.x - this.center.x) * e, y: this.center.y + (this.target.y - this.center.y) * e };
     const z = Math.abs(cam.zoom - this.zoom) < 0.01 ? this.zoom : cam.zoom + (this.zoom - cam.zoom) * (1 - Math.exp(-dt * 14));

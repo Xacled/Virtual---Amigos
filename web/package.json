@@ -8,9 +8,11 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@la-ofi/core": "^1.0.0",
+    "@fontsource/jersey-15": "^6.0.0",
+    "@fontsource/jersey-25": "^6.0.0",
     "@fontsource/pixelify-sans": "^6.0.0",
     "@fontsource/vt323": "^6.0.1",
+    "@la-ofi/core": "^1.0.0",
     "phaser": "^3.90.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

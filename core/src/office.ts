@@ -125,7 +125,7 @@ export const PROPS: Prop[] = [
 ];
 
 /** Dónde se puede sentar alguien. desk = es la silla de un puesto. */
-export interface Seat { tile: Tile; facing: 'up' | 'down'; desk?: string; /** Es parte de un mueble: no lleva silla. */ on?: string; /** Silla de madera en vez de la de oficina. */ chair?: 'wood' }
+export interface Seat { tile: Tile; facing: 'up' | 'down'; desk?: string; /** Es parte de un mueble: no lleva silla. */ on?: string; /** Qué lugar es, de cuántos tiene el mueble. */ spot?: [i: number, of: number]; /** Silla de madera en vez de la de oficina. */ chair?: 'wood' }
 /** Muebles donde uno se puede sentar, y hacia dónde mira. */
 const SOFT: Record<string, 'up' | 'down'> = { sofaRed: 'down', sofaTeal: 'down', sofaRedUp: 'up', sofaTealUp: 'up', bench: 'down', cineUp: 'up', beanbagA: 'down', beanbagB: 'down', banco: 'down', bancoUp: 'up', grada: 'down', manta: 'down', picnic: 'down', reposeraA: 'down', reposeraB: 'down', lonaA: 'down', lonaB: 'down' };
 const softFacing = (f: Prop) => (f.kind === 'stool' ? (f.x > F2 - 50 ? 'up' : 'down') : SOFT[f.kind]);
@@ -134,7 +134,7 @@ export const SEATS: Seat[] = [
   ...[9, 11, 13, 15, 17].flatMap((x): Seat[] => [{ tile: { x: F2 + x, y: 8 }, facing: 'down' }, { tile: { x: F2 + x, y: 11 }, facing: 'up' }]),
   ...[6, 12, 18].flatMap((x) => [0, 3].flatMap((i): Seat[] => [{ tile: { x: F2 + x + i, y: 21 }, facing: 'down' }, { tile: { x: F2 + x + i, y: 23 }, facing: 'up' }])),
   ...CITY_SEATS,
-  ...PROPS.filter(softFacing).flatMap((f) => Array.from({ length: f.w }, (_, i): Seat => ({ tile: { x: f.x + i, y: f.y + f.h - 1 }, facing: softFacing(f), on: f.kind }))),
+  ...PROPS.filter(softFacing).flatMap((f) => Array.from({ length: f.w }, (_, i): Seat => ({ tile: { x: f.x + i, y: f.y + f.h - 1 }, facing: softFacing(f), on: f.kind, spot: [i, f.w] }))),
 ];
 /** Las pantallas donde se ve YouTube: esquina sobre la pared, alto desde el piso (px) y medidas. */
 export interface Screen { id: 'fiestas' | 'disco' | 'cine'; x: number; y: number; top: number; w: number; h: number }

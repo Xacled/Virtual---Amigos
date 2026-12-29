@@ -1,51 +1,25 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
-import { ANCHOA, CITY, DESKS, ENTRANCE, FLOORS, PITCH, TANO, THINGS, type Tile, MAX, MAX_PLAYERS, ROOMS, TAPS, TRACKS, roomOfDesk, tempoOf, youtubeId } from '@la-ofi/core';
+import { DESKS, type Tile, MAX, MAX_PLAYERS, ROOMS, placeName, TAPS, TRACKS, roomOfDesk, tempoOf, youtubeId } from '@la-ofi/core';
 import { beat } from '../game/beat';
 import { useFrom, usePeople, useRoom, useStore, useUi, useVoice } from './hooks';
 import { Creator } from './creator';
 import { Button, Face, Tag, Window } from './kit';
 import { MyCode } from './life';
 import { play } from './sound';
-import { type LightMode, hearsMusic, ui } from './state';
+import { type LightMode, SIZES, hearsMusic, ui } from './state';
 import { isLocal, share } from './share';
 
 export interface PanelProps { /** Lleva la cámara hasta ahí. */ look: (at: { player: string } | { desk: string } | { spot: { x: number; y: number } }) => void; /** Manda a tu muñeco hasta ahí. */ go: (at: Tile) => void }
 
-const thingAt = (f: (t: (typeof THINGS)[number]) => boolean): Tile => THINGS.find(f)!;
-/** A dónde se puede ir y qué hay. */
-const PLACES: { name: string; about: string; at: Tile }[][] = [[
-  { name: 'Entrada', about: 'Piso 1, escritorios', at: { x: ENTRANCE.x - 4, y: 16 } },
-  { name: 'Salón de Fiestas', about: 'Piso 2, música y videos', at: thingAt((t) => t.kind === 'music' && t.x < CITY - 50) },
-], [
-  { name: 'Plaza Central', about: 'Helados y kiosco', at: { x: CITY + 43, y: 41 } },
-  { name: 'Discoteca Bit', about: 'Música y videos', at: thingAt((t) => t.stall === 'disco') },
-  { name: 'Cine Pixel', about: 'Películas', at: thingAt((t) => t.kind === 'film') },
-  { name: 'Bodegón El Buen Bife', about: 'Restaurante y pizzería', at: thingAt((t) => t.stall === 'resto') },
-  { name: 'La Moda', about: 'Ropa y accesorios', at: thingAt((t) => t.kind === 'shop') },
-  { name: 'Jueguitos', about: 'Récord de la sala', at: thingAt((t) => t.stall === 'juegos') },
-  { name: 'Puesto del Tano', about: 'Trabajo de reparto', at: TANO },
-  { name: 'Muelle', about: 'Trabajo de pesca', at: ANCHOA },
-  { name: 'Paseo Costanera', about: 'Juegos y merendero', at: { x: CITY + 43, y: 60 } },
-  { name: 'Cancha', about: 'Fútbol', at: { x: PITCH.x + 9, y: PITCH.y + 9 } },
-]];
-export function MapPanel({ go }: PanelProps) {
-  const people = usePeople(), me = useFrom((s) => s.me), desk = useFrom((s) => s.myDesk), d = desk && DESKS.find((x) => x.id === desk.desk);
-  const count = (city: boolean) => people.filter((p) => p.id !== me && (p.floor === 3) === city).length;
-  const row = (p: { name: string; about: string; at: Tile }) => <button key={p.name} type="button" className="slot line" onClick={() => go(p.at)}><span className="grow"><b>{p.name}</b><small>{p.about}</small></span><span className="go">Ir</span></button>;
-  return <Window title="Mapa" icon="map">
-    {[1, 0].map((i) => { const name = ['Oficina', 'Ciudad'][i]; return <div key={name} className="group"><h3>{name}{count(i === 1) > 0 && <small> {count(i === 1) === 1 ? '1 amigo' : `${count(i === 1)} amigos`}</small>}</h3>
-      {PLACES[i].map(row)}{i === 0 && d && row({ name: 'Mi puesto', about: desk.title, at: { x: d.x + 1, y: d.y } })}</div>; })}
-  </Window>;
-}
-
 export function FriendsPanel({ look }: PanelProps) {
-  const people = usePeople(), store = useStore(), room = useRoom(), me = useFrom((s) => s.me);
-  return <Window title={room.name} icon="friends">
+  const people = usePeople(), where = (id: string) => { const p = store.players.find((x) => x.id === id); return p ? placeName(p.x, p.y) : ''; }, store = useStore(), room = useRoom(), me = useFrom((s) => s.me);
+  return <Window title={room.name}>
     <h3>En la sala <small>{people.length} de {MAX_PLAYERS}</small></h3>
     {people.map((p) => { const desk = room.desks.find((d) => d.owner === p.owner); return (
       <button key={p.id} type="button" className="slot agent-row" onClick={() => { play('click'); look({ player: p.id }); }}>
-        <span className="face"><Face look={p.look} /></span><span className="grow"><b>{p.name}</b>{desk && <small>{desk.title}</small>}</span><Tag tone={p.id === me ? 'gold' : 'calm'}>{p.id === me ? 'Vos' : FLOORS[p.floor - 1].name}</Tag>
+        <span className="face"><Face look={p.look} /></span><span className="grow"><b>{p.name}</b><small>{where(p.id)}{desk && `. ${desk.title}`}</small></span>{p.id === me && <Tag tone="gold">Vos</Tag>}
       </button>); })}
+    <Button className="wide" onClick={() => { play('click'); ui.open('voice'); }}>Opciones de voz</Button>
     <h3>Invitar</h3>
     <div className="slot form">
       <p className="line spread"><span className="dim">Código</span><b className="code">{room.code}</b></p>
@@ -57,7 +31,7 @@ export function FriendsPanel({ look }: PanelProps) {
 
 export function DesksPanel({ look }: PanelProps) {
   const room = useRoom(), owner = useFrom((s) => s.owner), mine = room.desks.find((d) => d.owner === owner);
-  return <Window title="Puestos" icon="desks">
+  return <Window title="Puestos">
     {mine && <p className="dim">Tu puesto: {mine.title}</p>}
     {ROOMS.map((r) => <div key={r.id} className="group"><h3>{r.name}</h3>
       {DESKS.filter((d) => roomOfDesk(d.id).id === r.id).map((d, i) => { const c = room.desks.find((x) => x.desk === d.id); return (
@@ -74,7 +48,7 @@ export function DeskPanel() {
   const [title, setTitle] = useState(own ? claim.title : mine?.title ?? '');
   if (!desk) return null;
   const save = (e: FormEvent) => { e.preventDefault(); store.act({ type: 'desk.claim', desk, title }); play('done'); if (!own) ui.close(); };
-  return <Window title={claim ? claim.title : 'Escritorio libre'} icon="desks">
+  return <Window title={claim ? claim.title : 'Escritorio libre'}>
     <p className="dim">{roomOfDesk(desk).name}</p>
     {claim && !own ? <p>Puesto de {claim.name}</p> : <form className="slot form" onSubmit={save}>
       <label htmlFor="d-title">Nombre de tu puesto</label>
@@ -89,7 +63,7 @@ export function DeskPanel() {
 
 export function MusicPanel() {
   const room = useRoom(), store = useStore(), u = useUi(), { track, video } = room.lounge;
-  return <Window title="Música y videos" icon="music">
+  return <Window title="Música y videos">
     {video && <Button className="wide" onClick={() => store.act({ type: 'music.next', ...video })}>Siguiente video</Button>}
     {video && u.music && hearsMusic(u.place) && <TapBeat key={video.id} id={video.id} />}
     {(track || video) && !u.music && <p className="note">La música está apagada en Ajustes.</p>}
@@ -134,7 +108,7 @@ function AddVideo({ to = 'playlist.add' }: { to?: 'playlist.add' | 'film.add' })
 }
 export function CinePanel() {
   const room = useRoom(), store = useStore(), u = useUi(), { cinema } = room;
-  return <Window title="Cine Pixel" icon="music">
+  return <Window title="Cine Pixel">
     {!u.music && <p className="note">La música y los videos están apagados en Ajustes.</p>}
     {cinema && <Button tone="bad" className="wide" onClick={() => store.act({ type: 'cinema.stop' })}>Cortar la película</Button>}
     <h3>Películas</h3>
@@ -150,9 +124,9 @@ export function CinePanel() {
 
 export function ChatPanel() {
   const { chat } = useRoom(), store = useStore(), [text, setText] = useState(''), end = useRef<HTMLDivElement>(null), last = chat.at(-1)?.id ?? 0;
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); if (last !== ui.state.read) ui.set({ read: last }); }, [last]);
+  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [last]);
   const say = (e: FormEvent) => { e.preventDefault(); if (text.trim()) store.act({ type: 'player.say', text }); setText(''); };
-  return <Window title="Chat" icon="chat" footer={<form className="line grow" onSubmit={say}><input className="grow" value={text} maxLength={MAX.say} onChange={(e) => setText(e.target.value)} placeholder="Escribir mensaje" aria-label="Mensaje" autoComplete="off" autoFocus /><Button tone="main" type="submit" disabled={!text.trim()}>Enviar</Button></form>}>
+  return <Window title="Chat" footer={<form className="line grow" onSubmit={say}><input className="grow" value={text} maxLength={MAX.say} onChange={(e) => setText(e.target.value)} placeholder="Escribir mensaje" aria-label="Mensaje" autoComplete="off" autoFocus /><Button tone="main" type="submit" disabled={!text.trim()}>Enviar</Button></form>}>
     {chat.length === 0 && <p className="empty">Todavía no hay mensajes.</p>}
     <ol className="lines" aria-live="polite">{chat.map((c) => <li key={c.id}><b>{c.name}</b> <time>{new Date(c.at).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })}</time><p>{c.text}</p></li>)}</ol>
     <div ref={end} />
@@ -161,7 +135,7 @@ export function ChatPanel() {
 
 export function VoicePanel() {
   const { voice, status, muted, deaf, error, talking, silenced } = useVoice(), people = usePeople(), me = useFrom((s) => s.me), inside = people.filter((p) => p.voice);
-  return <Window title="Voz" icon="voice">
+  return <Window title="Voz">
     {status !== 'on' ? <>
       <p>Se escucha a los que están cerca.</p>
       <Button tone="main" className="wide" disabled={status === 'asking'} onClick={() => void voice.join()}>{status === 'asking' ? 'Esperando el permiso...' : 'Entrar a la voz'}</Button>
@@ -184,11 +158,14 @@ export function VoicePanel() {
 export const AvatarPanel = () => <div className="title over"><Creator title="Tu personaje" action="Guardar" onClose={() => ui.close()} onDone={() => { ui.close(); play('start'); }} /></div>;
 
 const Toggle = ({ label, on, set }: { label: string; on: boolean; set: (v: boolean) => void }) => (
-  <button type="button" role="switch" aria-checked={on} className="slot toggle" onClick={() => { play('click'); set(!on); }}><span className="grow">{label}</span><i className={on ? 'on' : ''}>{on ? 'SÍ' : 'NO'}</i></button>
+  <button type="button" role="switch" aria-checked={on} className="slot toggle" onClick={() => { play('click'); set(!on); }}><span className="grow">{label}</span><i className={on ? 'on' : ''}>{on ? 'Sí' : 'No'}</i></button>
 );
 export function SettingsPanel() {
-  const room = useRoom(), store = useStore(), u = useUi(), [name, setName] = useState(room.name);
-  return <Window title="Ajustes" icon="settings">
+  const room = useRoom(), store = useStore(), u = useUi(), [name, setName] = useState(room.name), step = SIZES.indexOf(u.size);
+  const resize = (n: number) => { play('click'); ui.set({ size: SIZES[step + n] }); };
+  return <Window title="Ajustes">
+    <h3>Tamaño de la interfaz</h3>
+    <div className="slot line sizes" role="group" aria-label="Tamaño de la interfaz"><Button aria-label="Más chica" disabled={step === 0} onClick={() => resize(-1)}>-</Button><output className="grow">{Math.round(u.size * 100)} %</output><Button aria-label="Más grande" disabled={step === SIZES.length - 1} onClick={() => resize(1)}>+</Button></div>
     <h3>Sala</h3>
     <form className="slot form" onSubmit={(e) => { e.preventDefault(); if (name.trim()) store.act({ type: 'room.rename', name }); }}>
       <label htmlFor="c-name">Nombre de la sala</label>
@@ -201,7 +178,7 @@ export function SettingsPanel() {
     <Toggle label="Sonidos" on={u.sound} set={(sound) => ui.set({ sound })} />
     <MyCode />
     <h3>Teclas</h3>
-    <dl className="keys">{[['WASD', 'Caminar'], ['Shift', 'Correr'], ['Clic', 'Ir hasta ahí'], ['E', 'Usar o sentarse'], ['Enter', 'Escribir'], ['B', 'Bailar'], ['F', 'Saludar'], ['L', 'Notebook'], ['M', 'Micrófono'], ['Esc', 'Cerrar']].map(([k, t]) => <div key={k}><dt><kbd>{k}</kbd></dt><dd>{t}</dd></div>)}</dl>
+    <dl className="keys">{[['WASD', 'Caminar'], ['Shift', 'Correr'], ['Clic', 'Ir hasta ahí'], ['E', 'Usar o sentarse'], ['Enter', 'Escribir'], ['B', 'Bailar'], ['F', 'Saludar'], ['L', 'Notebook'], ['M', 'Micrófono'], ['+ -', 'Zoom'], ['1 a 4', 'Menú'], ['Esc', 'Cerrar']].map(([k, t]) => <div key={k}><dt><kbd>{k}</kbd></dt><dd>{t}</dd></div>)}</dl>
     <Button className="wide" onClick={() => { ui.set({ started: false, panel: null, target: null }); store.close(); }}>Salir de la sala</Button>
   </Window>;
 }

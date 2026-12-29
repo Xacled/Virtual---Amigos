@@ -18,32 +18,33 @@ export interface UiState {
   /** Piso que se está mirando. */
   floor: FloorId;
   /** Dónde está tu muñeco: decide qué se escucha. */
-  place: { floor: FloorId; room: RoomId | null };
+  place: { floor: FloorId; room: RoomId | null; /** El nombre que va en el cartel. */ name: string };
   target: Target | null;
   avatar: { name: string; look: AvatarLook };
   /** Salas donde estuviste, la última primero. */
   rooms: { code: string; name: string }[];
-  /** Último mensaje del chat que viste. */
-  read: number;
   music: boolean;
   sound: boolean;
   light: LightMode;
   /** Sombras, reflejos y rayos de luz. */
   fx: boolean;
+  /** Tamaño de la interfaz: 1 = normal. */
+  size: number;
 }
+export const SIZES = [0.8, 0.9, 1, 1.15, 1.3];
 const KEY = 'la-ofi-ui';
 let saved: Partial<UiState> = {};
 try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { /* sin almacenamiento */ }
 
 /** Estado propio de la interfaz: nunca viaja al servidor. */
 class UiStore {
-  state: UiState = { started: false, panel: null, desk: null, stall: null, floor: 3, place: { floor: 3, room: null }, target: null, read: 0, avatar: saved.avatar ?? { name: '', look: { skin: 0, hair: 1, style: 0, outfit: 1, color: 1 } }, rooms: saved.rooms ?? [], music: saved.music ?? true, sound: saved.sound ?? true, light: saved.light ?? 'cycle', fx: saved.fx ?? true };
+  state: UiState = { started: false, panel: null, desk: null, stall: null, floor: 3, place: { floor: 3, room: null, name: '' }, target: null, avatar: saved.avatar ?? { name: '', look: { skin: 0, hair: 1, style: 0, outfit: 1, color: 1 } }, rooms: saved.rooms ?? [], music: saved.music ?? true, sound: saved.sound ?? true, light: saved.light ?? 'cycle', fx: saved.fx ?? true, size: SIZES.includes(saved.size!) ? saved.size! : 1 };
   private listeners = new Set<() => void>();
   subscribe = (f: () => void) => { this.listeners.add(f); return () => { this.listeners.delete(f); }; };
   set(p: Partial<UiState>) {
     this.state = { ...this.state, ...p };
-    const { avatar, rooms, music, sound, light, fx } = this.state;
-    try { localStorage.setItem(KEY, JSON.stringify({ avatar, rooms, music, sound, light, fx })); } catch { /* idem */ }
+    const { avatar, rooms, music, sound, light, fx, size } = this.state;
+    try { localStorage.setItem(KEY, JSON.stringify({ avatar, rooms, music, sound, light, fx, size })); } catch { /* idem */ }
     for (const f of this.listeners) f();
   }
   open(panel: Panel | null) { this.set({ panel, desk: null }); }
@@ -53,4 +54,4 @@ class UiStore {
 }
 export const ui = new UiStore();
 /** La música se escucha solo adentro de los lugares que la pasan. */
-export const hearsMusic = ({ room }: UiState['place']) => room === 'disco' || room === 'fiestas';
+export const hearsMusic = ({ room }: Pick<UiState['place'], 'room'>) => room === 'disco' || room === 'fiestas';

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AVATAR_DEFAULTS, ANCHOA, ALL_ROOMS, AVATAR_OPTIONS, Ball, CATCHES, CITY, CLOTHES, COINS, DROPS, FISHING, FREE, TANO, makeOrder, pickCatch, CITY_GATE, ENTRANCE, NPCS, People, PITCH, TAPS, tempoOf, PROPS, CORRIDOR, DESKS, F2, FLOORS, MAX_PLAYERS, Room, SEATS, STALLS, THINGS, TREATS, TREAT_MS, buildWalkable, findPath, hearing, isCode, parseMessage, youtubeId } from './index';
+import { PLACES, cityAt, AVATAR_DEFAULTS, ANCHOA, ALL_ROOMS, AVATAR_OPTIONS, Ball, CATCHES, CITY, CLOTHES, COINS, DROPS, FISHING, FREE, TANO, makeOrder, pickCatch, CITY_GATE, ENTRANCE, NPCS, People, PITCH, TAPS, tempoOf, PROPS, CORRIDOR, DESKS, F2, FLOORS, MAX_PLAYERS, Room, SEATS, STALLS, THINGS, TREATS, TREAT_MS, buildWalkable, findPath, hearing, isCode, parseMessage, youtubeId } from './index';
 
 const look = { skin: 0, hair: 0, style: 0, outfit: 0, color: 0 }, token = 'a'.repeat(20);
 const make = () => Room.fresh('ABC234', 'Prueba');
@@ -251,4 +251,13 @@ test('el ritmo de una canción sale de los toques y queda en la lista', () => {
   r.handle('x', { type: 'playlist.add', url: 'https://youtu.be/dQw4w9WgXcQ' }, 0, NOON); r.handle('x', { type: 'music.beat', id: 'dQw4w9WgXcQ', bpm: 113, at: 0.4 }, 0, NOON);
   assert.deepEqual(r.save().playlist[0].beat, { bpm: 113, at: 0.4 }); r.renameSong('dQw4w9WgXcQ', 'Tema'); assert.equal(r.state.playlist[0].beat!.bpm, 113);
   assert.equal(parseMessage({ type: 'music.beat', id: 'dQw4w9WgXcQ', bpm: 900, at: 0 }), null); assert.ok(parseMessage({ type: 'music.beat', id: 'dQw4w9WgXcQ', bpm: 90, at: 1 }));
+});
+
+test('se puede ir caminando a todos los lugares del mapa, y cada uno sabe su nombre', () => {
+  const walk = buildWalkable();
+  for (const p of PLACES) {
+    assert.equal(cityAt(CITY + p.area.x + p.area.w / 2, p.area.y + p.area.h / 2)?.id, p.id, p.name);
+    for (const s of p.stops) assert.ok([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2]].some(([a, b]) => { const x = Math.floor(s.at.x) + a, y = Math.floor(s.at.y) + b; return walk[y]?.[x] && findPath(walk, door, { x, y }); }), `${p.name}: ${s.name}`);
+  }
+  assert.equal(cityAt(door.x, door.y), null);
 });

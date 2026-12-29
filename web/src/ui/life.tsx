@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { ANCHOA, BAG, CATCHES, CLOTHES, COINS, type Cloth, DROPS, INVITE, STALLS, TANO, TREATS, bagSize, wearable } from '@la-ofi/core';
 import { avatarKey } from '../game/art/character';
 import type { PanelProps } from './panels';
@@ -26,7 +26,7 @@ function Catches() {
 export function BagPanel({ go }: PanelProps) {
   const p = useProfile(), desk = useFrom((s) => s.myDesk);
   if (!p) return null;
-  return <Window title="Personaje" icon="bag">
+  return <Window title="Tu mochila">
     <div className="sheet"><div className="stage"><Portrait key={avatarKey(p.look)} id={avatarKey(p.look)} scale={3} /></div>
       <div className="grow"><h4>{p.name}</h4><p><Coins n={p.coins} /></p><p className="dim">{desk?.title ?? 'Sin puesto'}</p></div></div>
     <div className="line pair"><Button onClick={() => ui.open('avatar')}>Cambiar aspecto</Button><Button onClick={() => ui.open('desks')}>{desk ? 'Mi puesto' : 'Elegir puesto'}</Button></div>
@@ -47,7 +47,7 @@ export function MyCode() {
 
 export function DeliveryPanel() {
   const store = useStore(), order = useFrom((s) => s.order);
-  return <Window title="Puesto del Tano" icon="bag">
+  return <Window title="Puesto del Tano">
     <h3>Reparto</h3>
     <p className="dim">Seguí la flecha hasta el destino. Si llegás a tiempo, hay propina.</p>
     <Today job="order" />
@@ -57,7 +57,7 @@ export function DeliveryPanel() {
 }
 export function FishPanel() {
   const store = useStore(), p = useProfile(), sum = CATCHES.reduce((n, c) => n + c.price * (p?.items[c.id] ?? 0), 0);
-  return <Window title="Don Anchoa" icon="bag">
+  return <Window title="Don Anchoa">
     <p className="dim">Pescá en la punta del muelle y vendé acá lo que saques.</p>
     <Today job="fish" />
     <h3>Tu pesca</h3><Catches />
@@ -68,11 +68,11 @@ export function FishPanel() {
 }
 
 export function ShopPanel() {
-  const store = useStore(), p = useProfile(), { avatar } = useUi(), [pick, setPick] = useState<Cloth | null>(null);
+  const store = useStore(), p = useProfile(), [pick, setPick] = useState<Cloth | null>(null);
   if (!p) return null;
-  const base = wearable(avatar.look, p.wardrobe), worn = (c: Cloth) => (base[c.part] ?? 0) === c.index, on = pick ? { ...base, [pick.part]: pick.index } : base, mine = !!pick && p.wardrobe.includes(pick.id);
-  const wear = (c: Cloth) => { const look = { ...base, [c.part]: worn(c) ? 0 : c.index }; ui.set({ avatar: { ...avatar, look } }); store.join(avatar.name, look); };
-  return <Window title="La Moda" icon="bag" footer={pick ? <>{mine ? <Button tone="main" onClick={() => wear(pick)}>{worn(pick) ? 'Sacármelo' : 'Ponérmelo'}</Button> : <Button tone="main" disabled={p.coins < pick.price} onClick={() => store.act({ type: 'work.buy', item: pick.id })}>{p.coins < pick.price ? `Te faltan ${pick.price - p.coins}` : `Comprar por ${pick.price}`}</Button>}</> : undefined}>
+  const base = wearable(p.look, p.wardrobe), worn = (c: Cloth) => (base[c.part] ?? 0) === c.index, on = pick ? { ...base, [pick.part]: pick.index } : base, mine = !!pick && p.wardrobe.includes(pick.id);
+  const wear = (c: Cloth) => { const look = { ...base, [c.part]: worn(c) ? 0 : c.index }; ui.set({ avatar: { name: p.name, look } }); store.join(p.name, look); };
+  return <Window title="La Moda" footer={pick ? <>{mine ? <Button tone="main" onClick={() => wear(pick)}>{worn(pick) ? 'Sacármelo' : 'Ponérmelo'}</Button> : <Button tone="main" disabled={p.coins < pick.price} onClick={() => store.act({ type: 'work.buy', item: pick.id })}>{p.coins < pick.price ? `Te faltan ${pick.price - p.coins}` : `Comprar por ${pick.price}`}</Button>}</> : undefined}>
     <div className="sheet"><div className="stage"><Portrait key={avatarKey(on)} id={avatarKey(on)} scale={3} /></div>
       <div className="grow"><p><Coins n={p.coins} /></p><p>{pick ? pick.name : 'Elegí una prenda'}</p></div></div>
     {(['outfit', 'extra'] as const).map((part) => <div key={part} className="group"><h3>{part === 'outfit' ? 'Ropa' : 'Accesorios'}</h3>
@@ -83,7 +83,7 @@ export function ShopPanel() {
 export function StallPanel() {
   const p = useProfile(), { stall } = useUi(), record = useFrom((s) => s.state?.record);
   if (!p || !stall) return null;
-  return <Window title={STALLS[stall].name} icon="bag">
+  return <Window title={STALLS[stall].name}>
     <p className="line spread"><span className="dim">Tus monedas</span><Coins n={p.coins} /></p>
     {stall === 'juegos' && <p className="line spread"><span className="dim">Récord</span><b>{record ? `${record.score}, de ${record.name}` : 'Sin récord'}</b></p>}
     <Buy stall={stall} />
@@ -105,14 +105,17 @@ function Buy({ stall }: { stall: string }) {
 
 /** El pedido en curso, siempre a la vista. */
 export function OrderCard({ onLook }: { onLook: () => void }) {
-  const store = useStore(), order = useFrom((s) => s.order), [, tick] = useState(0);
+  const store = useStore(), order = useFrom((s) => s.order), [, tick] = useState(0), whole = useRef({ until: 0, s: 1 });
   useEffect(() => { if (!order) return; const t = setInterval(() => tick((n) => n + 1), 500); return () => clearInterval(t); }, [order]);
   if (!order) return null;
   const to = DROPS[order.to], left = Math.max(0, Math.ceil((order.until - store.now()) / 1000));
-  return <section className="order box" aria-label="Pedido en curso">
-    <div className="line"><p className="grow"><b>{to.name[0].toUpperCase() + to.name.slice(1)}</b><small>{to.where}</small></p><p className="pay"><Coins n={left ? order.pay + order.tip : order.pay} /><small>{left ? `${left} s` : 'Sin propina'}</small></p></div>
-    <div className="line"><Button onClick={onLook}>Ver en el mapa</Button><Button onClick={() => store.act({ type: 'work.leave' })}>Cancelar</Button></div>
-  </section>;
+  if (whole.current.until !== order.until) whole.current = { until: order.until, s: Math.max(1, left) };
+  return <div className="ticket"><section className="order" aria-label="Pedido en curso">
+    <div className="line"><p className="grow"><b>{to.name[0].toUpperCase() + to.name.slice(1)}</b><small>{to.where}</small></p><p className="pay"><Coins n={left ? order.pay + order.tip : order.pay} /></p></div>
+    <div className="left" aria-hidden><i style={{ width: `${(left / whole.current.s) * 100}%` }} /></div>
+    <small>{left ? `Quedan ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} para la propina` : 'Se acabó el tiempo de propina'}</small>
+    <div className="line"><Button onClick={onLook}>Ver destino</Button><Button onClick={() => store.act({ type: 'work.leave' })}>Cancelar</Button></div>
+  </section></div>;
 }
 
 /** Para volver con el personaje de siempre desde otro navegador. */

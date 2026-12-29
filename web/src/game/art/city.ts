@@ -186,9 +186,9 @@ export function neonSign(name: string, color: string): HTMLCanvasElement {
   p.ctx.drawImage(t.canvas, 0, 0, w, 9, 10, 7, w * 2, 18);
   return lean(p.canvas);
 }
-/** Cartelito con el nombre de una zona. */
+/** Cartel de calle con el nombre de una zona. */
 export function zoneSign(name: string): HTMLCanvasElement {
-  const w = textWidth(name) + 12, p = new Px(w + 2, 17); p.r(0, 0, w + 2, 17, C.ink).r(1, 1, w, 15, C.night).r(1, 1, w, 1, C.gold).r(1, 15, w, 1, C.gold); drawText(p, name, 7, 5, C.cream); return p.canvas;
+  const w = textWidth(name) + 12, p = new Px(w + 2, 17); p.r(0, 0, w + 2, 17, C.ink).r(1, 1, w, 15, '#23478c').r(2, 2, w - 2, 1, '#cfe0ff').r(2, 14, w - 2, 1, '#cfe0ff').r(2, 2, 1, 13, '#cfe0ff').r(w - 1, 2, 1, 13, '#cfe0ff'); drawText(p, name, 7, 5, C.white); return p.canvas;
 }
 /** Los números van inclinados, como el cartel. */
 export function scoreCanvas([a, b]: [number, number]): HTMLCanvasElement {
