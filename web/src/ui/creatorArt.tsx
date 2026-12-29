@@ -36,24 +36,6 @@ export function Glyph({ name, size = 24 }: { name: GlyphName; size?: number }) {
   return <i className="glyph" style={{ width: size, height: size, maskImage: u, WebkitMaskImage: u }} aria-hidden />;
 }
 
-/** El atardecer de la ciudad, para el encabezado. */
-export function skyline() {
-  return paint('skyline', 200, 36, (g) => {
-    const px = (c: string, x: number, y: number, w: number, h: number) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
-    ['#4b2f78', '#643a86', '#83468c', '#a5528a', '#c96483', '#e67f78', '#f49b70', '#f9b96f'].forEach((c, i) => px(c, 0, i * 4, 200, 8));
-    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    px('#fbe28a', 128, 17, 12, 12); px('#fbe28a', 126, 19, 16, 8); px('#fbe28a', 130, 15, 8, 16);
-    for (const [x, y, w] of [[20, 9, 26], [66, 5, 20], [98, 12, 24], [150, 7, 30], [176, 14, 20]]) { px('#e79aa8', x, y, w, 2); px('#f2b7b4', x + 4, y - 2, w - 11, 2); px('#c97a9c', x + 2, y + 2, w - 6, 1); }
-    // Dos filas de edificios: la de atrás, más clara.
-    for (const [color, light, top, gap] of [['#6d3f7e', '#f4a071', 10, 0], ['#33234f', '#fbd066', 5, 3]] as const) for (let x = -2; x < 200;) {
-      const w = 7 + Math.floor(rnd() * 9), h = top + Math.floor(rnd() * 11); px(color, x, 36 - h, w, h);
-      if (rnd() > 0.6) px(color, x + Math.floor(w / 2), 33 - h, 1, 3);
-      for (let j = 38 - h; j < 35; j += 3) for (let i = x + 1; i < x + w - 1; i += 2) if (rnd() > 0.55) px(light, i, j, 1, 1);
-      x += w + (gap && rnd() > 0.6 ? gap : 0);
-    }
-  });
-}
-
 /** Qué parte del cuadro se ve, en píxeles del mapa. */
 const CROPS = { all: [0, 0, FRAME_W, FRAME_H], body: [4, 6, 26, 38], face: [10, 14, 14, 12] } as const;
 export type Crop = keyof typeof CROPS;

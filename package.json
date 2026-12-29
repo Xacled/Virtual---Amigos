@@ -16,8 +16,9 @@
     "dev": "concurrently -k -n server,web -c yellow,cyan \"npm run dev -w server\" \"npm run dev -w web\"",
     "build": "npm run build -w web",
     "start": "npm run build && npm run start -w server",
-    "test": "npm run test -w core && npm run test -w server",
+    "test": "npm run test -w core && npm run test -w server && npm run test -w web",
     "atlas": "tsx web/scripts/atlas.ts",
+    "numeros": "tsx web/scripts/numeros.ts",
     "typecheck": "tsc -p core && tsc -p server && tsc -p web"
   },
   "devDependencies": {

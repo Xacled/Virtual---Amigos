@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { DESKS, type Tile, MAX, MAX_PLAYERS, ROOMS, placeName, TAPS, TRACKS, roomOfDesk, tempoOf, youtubeId } from '@la-ofi/core';
 import { beat } from '../game/beat';
+import { FPS, pace } from '../game/pace';
 import { useFrom, usePeople, useRoom, useStore, useUi, useVoice } from './hooks';
 import { Creator } from './creator';
 import { Button, Face, Tag, Window } from './kit';
@@ -123,11 +124,12 @@ export function CinePanel() {
 }
 
 export function ChatPanel() {
-  const { chat } = useRoom(), store = useStore(), [text, setText] = useState(''), end = useRef<HTMLDivElement>(null), last = chat.at(-1)?.id ?? 0;
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [last]);
+  const chat = useFrom((s) => s.chat), store = useStore(), [text, setText] = useState(''), end = useRef<HTMLDivElement>(null), last = chat.at(-1)?.id ?? 0, first = useRef(true);
+  // Si subiste a leer lo de antes, un mensaje nuevo no te lleva abajo.
+  useEffect(() => { const box = end.current?.parentElement; if (box && (first.current || box.scrollHeight - box.scrollTop - box.clientHeight < 140)) box.scrollTop = box.scrollHeight; first.current = false; }, [last]);
   const say = (e: FormEvent) => { e.preventDefault(); if (text.trim()) store.act({ type: 'player.say', text }); setText(''); };
   return <Window title="Chat" footer={<form className="line grow" onSubmit={say}><input className="grow" value={text} maxLength={MAX.say} onChange={(e) => setText(e.target.value)} placeholder="Escribir mensaje" aria-label="Mensaje" autoComplete="off" autoFocus /><Button tone="main" type="submit" disabled={!text.trim()}>Enviar</Button></form>}>
-    {chat.length === 0 && <p className="empty">Todavía no hay mensajes.</p>}
+    {chat.length === 0 && <p className="empty">Acá queda lo que se hable desde que entraste.</p>}
     <ol className="lines" aria-live="polite">{chat.map((c) => <li key={c.id}><b>{c.name}</b> <time>{new Date(c.at).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })}</time><p>{c.text}</p></li>)}</ol>
     <div ref={end} />
   </Window>;
@@ -155,30 +157,34 @@ export function VoicePanel() {
   </Window>;
 }
 
-export const AvatarPanel = () => <div className="title over"><Creator title="Tu personaje" action="Guardar" onClose={() => ui.close()} onDone={() => { ui.close(); play('start'); }} /></div>;
+export const AvatarPanel = () => <div className="title over skin"><Creator title="Tu personaje" action="Guardar" onClose={() => ui.close()} onDone={() => { ui.close(); play('start'); }} /></div>;
 
 const Toggle = ({ label, on, set }: { label: string; on: boolean; set: (v: boolean) => void }) => (
   <button type="button" role="switch" aria-checked={on} className="slot toggle" onClick={() => { play('click'); set(!on); }}><span className="grow">{label}</span><i className={on ? 'on' : ''}>{on ? 'Sí' : 'No'}</i></button>
 );
+/** A cuánto va de verdad ahora. */
+function Pace() { const [n, set] = useState(pace.now); useEffect(() => { const t = setInterval(() => set(pace.now), 1000); return () => clearInterval(t); }, []); return n ? <small>Ahora va a {n}. Con 30 se ve menos suave, pero gasta menos batería.</small> : null; }
 export function SettingsPanel() {
   const room = useRoom(), store = useStore(), u = useUi(), [name, setName] = useState(room.name), step = SIZES.indexOf(u.size);
   const resize = (n: number) => { play('click'); ui.set({ size: SIZES[step + n] }); };
   return <Window title="Ajustes">
     <h3>Tamaño de la interfaz</h3>
     <div className="slot line sizes" role="group" aria-label="Tamaño de la interfaz"><Button aria-label="Más chica" disabled={step === 0} onClick={() => resize(-1)}>-</Button><output className="grow">{Math.round(u.size * 100)} %</output><Button aria-label="Más grande" disabled={step === SIZES.length - 1} onClick={() => resize(1)}>+</Button></div>
+    <h3>Gráficos</h3>
+    <fieldset className="slot"><legend>Cuadros por segundo</legend>{FPS.map((n) => <Button key={n} aria-pressed={u.fps === n} onClick={() => { play('click'); ui.set({ fps: n }); }}>{n}</Button>)}<Pace /></fieldset>
+    <Toggle label="Sombras y reflejos" on={u.fx} set={(fx) => ui.set({ fx })} />
+    <fieldset className="slot"><legend>Iluminación</legend>{([['cycle', 'Según la hora'], ['day', 'Día'], ['night', 'Noche']] as [LightMode, string][]).map(([k, t]) => <Button key={k} aria-pressed={u.light === k} onClick={() => ui.set({ light: k })}>{t}</Button>)}</fieldset>
     <h3>Sala</h3>
     <form className="slot form" onSubmit={(e) => { e.preventDefault(); if (name.trim()) store.act({ type: 'room.rename', name }); }}>
       <label htmlFor="c-name">Nombre de la sala</label>
       <div className="line"><input id="c-name" className="grow" value={name} maxLength={MAX.room} onChange={(e) => setName(e.target.value)} /><Button type="submit" disabled={!name.trim() || name.trim() === room.name}>Guardar</Button></div>
     </form>
-    <h3>Preferencias</h3>
-    <fieldset className="slot"><legend>Iluminación</legend>{([['cycle', 'Según la hora'], ['day', 'Día'], ['night', 'Noche']] as [LightMode, string][]).map(([k, t]) => <Button key={k} aria-pressed={u.light === k} onClick={() => ui.set({ light: k })}>{t}</Button>)}</fieldset>
-    <Toggle label="Sombras y reflejos" on={u.fx} set={(fx) => ui.set({ fx })} />
+    <h3>Sonido</h3>
     <Toggle label="Música y videos" on={u.music} set={(music) => ui.set({ music })} />
     <Toggle label="Sonidos" on={u.sound} set={(sound) => ui.set({ sound })} />
     <MyCode />
     <h3>Teclas</h3>
-    <dl className="keys">{[['WASD', 'Caminar'], ['Shift', 'Correr'], ['Clic', 'Ir hasta ahí'], ['E', 'Usar o sentarse'], ['Enter', 'Escribir'], ['B', 'Bailar'], ['F', 'Saludar'], ['L', 'Notebook'], ['M', 'Micrófono'], ['+ -', 'Zoom'], ['1 a 4', 'Menú'], ['Esc', 'Cerrar']].map(([k, t]) => <div key={k}><dt><kbd>{k}</kbd></dt><dd>{t}</dd></div>)}</dl>
+    <dl className="keys">{[['WASD', 'Caminar'], ['Shift', 'Correr'], ['Clic', 'Ir hasta ahí'], ['Clic en alguien', 'Saludar o bailar'], ['E', 'Usar o sentarse'], ['Enter', 'Escribir'], ['B', 'Bailes'], ['F', 'Saludar'], ['L', 'Notebook'], ['M', 'Micrófono'], ['+ -', 'Zoom'], ['1 a 4', 'Menú'], ['Esc', 'Cerrar']].map(([k, t]) => <div key={k}><dt><kbd>{k}</kbd></dt><dd>{t}</dd></div>)}</dl>
     <Button className="wide" onClick={() => { ui.set({ started: false, panel: null, target: null }); store.close(); }}>Salir de la sala</Button>
   </Window>;
 }

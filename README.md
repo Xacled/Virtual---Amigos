@@ -52,7 +52,7 @@ La voz va directo entre los navegadores, así que quienes hablan entre sí podr�
 
 - Una sala admite 16 personas, una por escritorio.
 - El personaje es uno por persona y se guarda aparte de las salas; el puesto sí es de cada sala. Se reconocen por el navegador. Para seguir desde otro, o desde otro link, copiá tu código personal desde Ajustes y usalo en «Usar mi código personal». Quien tenga ese código puede usar tu personaje.
-- Cada sala es un archivo en `server/salas`. El chat no se guarda: se borra cuando se va el último. Las salas sin uso se borran a los 60 días.
+- Cada sala es un archivo en `server/salas`. El chat no se guarda en el servidor: cada uno ve lo que se habló desde que entró. Las salas sin uso se borran a los 60 días.
 - Las monedas son solo del juego: no se compran ni valen plata real.
 - No hay usuarios ni contraseñas. Quien tenga el código entra, y cualquiera de la sala puede cambiarle el nombre o la música.
 

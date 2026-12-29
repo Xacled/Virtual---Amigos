@@ -1,7 +1,7 @@
-import { type AvatarLook, type BallState, CODE_CHARS, type ClientMessage, type FloorId, type Order, type Player, type Profile, type RoomState, type ServerMessage, type VoiceMode, type VoiceSignal, cleanCode, floorAt } from '@la-ofi/core';
+import { type AvatarLook, type BallState, CODE_CHARS, type ChatLine, type ClientMessage, type Facing, type FloorId, type Order, type Player, type Profile, type RoomState, type ServerMessage, type VoiceMode, type VoiceSignal, cleanCode, floorAt } from '@la-ofi/core';
 
 /** idle = todavía no elegiste sala. missing y full no se reintentan. */
-export type Connection = 'idle' | 'connecting' | 'online' | 'offline' | 'missing' | 'full';
+export type Connection = 'idle' | 'connecting' | 'online' | 'offline' | 'missing' | 'full' | 'moved';
 /** Quién está y en qué piso. Cambia mucho menos que las posiciones, así la interfaz no se redibuja a cada paso. */
 export interface Person { id: string; name: string; look: AvatarLook; owner: string; floor: FloorId; seated: boolean; voice: VoiceMode | null }
 
@@ -19,9 +19,16 @@ function typedKey(raw: string): string | null {
   return /^[0-9a-f]{36}$/i.test(v) ? v.toLowerCase() : v.length === 16 ? grouped(v.toUpperCase()) : null;
 }
 
+const CHAT = 'la-ofi-chat', CHAT_LINES = 300;
+function savedChat(code: string): ChatLine[] {
+  try { const s = JSON.parse(sessionStorage.getItem(CHAT) ?? 'null'); return s?.code === code && Array.isArray(s.lines) ? s.lines : []; } catch { return []; }
+}
+
 /** La sala vista desde este navegador. La usan por igual React y Phaser. */
 export class RoomStore {
   state: RoomState | null = null;
+  /** Lo que se habló desde que entraste. Lo guarda esta pestaña, para no perderlo al recargar. */
+  chat: ChatLine[] = [];
   connection: Connection = 'idle';
   code: string | null = null;
   players: Player[] = [];
@@ -37,6 +44,11 @@ export class RoomStore {
   /** El servidor ya dijo si tenés un personaje. */
   recalled = false;
   recoverError = '';
+  /** Alguien espera que le contestes si querés bailar. */
+  invite: { from: string; name: string } | null = null;
+  private inviteTimer = 0;
+  /** Aceptaron bailar: hay que ir a ese lugar de la pista. */
+  onDuo: ((at: { x: number; y: number; facing: Facing }) => void) | null = null;
   gain: { coins: number; n: number } | null = null;
   /** Avisos de otro navegador para conectarse por voz. */
   onSignal: ((from: string, data: VoiceSignal) => void) | null = null;
@@ -87,15 +99,17 @@ export class RoomStore {
   /** Con enter, entra apenas abre. Sin eso, primero muestra quién está. */
   open(raw: string, enter = false) {
     this.close(); if (enter && this.profile) this.wanted = { name: this.profile.name, look: this.profile.look };
-    this.code = cleanCode(raw); this.connection = 'connecting';
+    this.code = cleanCode(raw); this.connection = 'connecting'; this.chat = savedChat(this.code);
     history.replaceState(null, '', `?sala=${this.code}`);
     this.dial(); this.ping();
   }
+  /** Trae a tu muñeco de vuelta a esta pestaña, donde estaba. */
+  resume() { if (this.connection !== 'moved') return; this.connection = 'connecting'; this.dial(); this.ping(); }
   /** Vuelve a la pantalla de inicio. */
   close() {
     clearTimeout(this.timer);
     const ws = this.ws; this.ws = null; ws?.close();
-    Object.assign(this, { state: null, connection: 'idle', code: null, players: [], people: [], me: null, owner: null, wanted: null, spot: null, seat: null, rejection: null, retry: 500, order: null, recoverError: '', gain: null });
+    Object.assign(this, { state: null, chat: [], connection: 'idle', code: null, players: [], people: [], me: null, owner: null, wanted: null, spot: null, seat: null, rejection: null, retry: 500, order: null, recoverError: '', gain: null, invite: null });
     history.replaceState(null, '', location.pathname); this.ping();
   }
   private dial() {
@@ -108,7 +122,7 @@ export class RoomStore {
     };
     ws.onclose = (e) => {
       if (this.ws !== ws) return;
-      this.connection = e.code === 4404 ? 'missing' : e.code === 4429 ? 'full' : 'offline';
+      this.connection = e.code === 4404 ? 'missing' : e.code === 4429 ? 'full' : e.code === 4409 ? 'moved' : 'offline'; if (this.connection === 'moved') this.me = null;
       if (this.connection === 'offline') { this.timer = window.setTimeout(() => this.dial(), this.retry); this.retry = Math.min(this.retry * 2, 8000); }
       this.ping();
     };
@@ -128,6 +142,7 @@ export class RoomStore {
     if (m.type === 'player.move') { this.spot = { x: m.x, y: m.y }; this.seat = null; } else if (m.type === 'player.sit') this.seat = m.seat;
     this.send(m);
   }
+  answer(yes: boolean) { const i = this.invite; if (!i) return; this.invite = null; clearTimeout(this.inviteTimer); this.act({ type: 'player.answer', id: i.from, yes }); this.ping(); }
   notice(text: string) { this.rejection = { text, n: ++this.n }; this.ping(); }
 
   private receive(m: ServerMessage) {
@@ -137,6 +152,10 @@ export class RoomStore {
         if (this.wanted) this.send({ type: 'player.join', ...this.wanted, token: this.token, ...this.spot });
         break;
       case 'profile': this.recalled = true; this.profile = m.profile; this.order = m.order; break;
+      case 'chat':
+        this.chat = [...this.chat, { ...m.line, id: (this.chat.at(-1)?.id ?? 0) + 1 }].slice(-CHAT_LINES);
+        try { sessionStorage.setItem(CHAT, JSON.stringify({ code: this.code, lines: this.chat })); } catch { /* sin almacenamiento */ }
+        break;
       case 'news': if (m.coins) this.gain = { coins: m.coins, n: ++this.n }; return this.notice(m.text);
       case 'joined': {
         const back = !this.me && this.seat !== null;
@@ -148,6 +167,8 @@ export class RoomStore {
       case 'players': this.setPlayers(m.players); break;
       case 'ball': this.ball = m.ball; return;
       case 'fireworks': this.shows++; return;
+      case 'invite': clearTimeout(this.inviteTimer); this.invite = { from: m.from, name: this.players.find((p) => p.id === m.from)?.name ?? 'Alguien' }; this.inviteTimer = window.setTimeout(() => { this.invite = null; this.ping(); }, m.ms); break;
+      case 'duo': clearTimeout(this.inviteTimer); this.invite = null; this.onDuo?.(m); break;
       case 'voice.signal': this.onSignal?.(m.from, m.data); return;
       case 'rejected': if (!this.me) this.wanted = null; return this.notice(m.reason);
     }
@@ -156,6 +177,7 @@ export class RoomStore {
   private setPlayers(players: Player[]) {
     this.players = players;
     const people = players.map(({ id, name, look, owner, x, seat, voice }): Person => ({ id, name, look, owner, floor: floorAt(x).id, seated: seat !== null, voice }));
+    if (this.invite && !players.some((p) => p.id === this.invite!.from)) this.invite = null;
     if (JSON.stringify(people) !== JSON.stringify(this.people)) this.people = people;
   }
 }

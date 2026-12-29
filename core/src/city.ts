@@ -65,7 +65,7 @@ export const CITY_PROPS: Prop[] = [
   // Discoteca
   ...group(47, 0, p('bar', 53, 3, 5), p('stool', 54, 4), p('stool', 56, 4), p('speaker', 58, 4), p('djBooth', 60, 4, 4), p('speaker', 65, 4), p('jukebox', 67, 3), p('plant', 69, 3), p('sofaRed', 67, 7, 3), p('sofaTealUp', 54, 11, 3), p('sofaRedUp', 65, 11, 3), p('plant', 53, 11), p('plant', 69, 11), p('neonPalm', 53, 7), p('neonPalm', 69, 9)),
   // Biblioteca
-  ...group(46, 26, ...[20, 22, 24, 26, 28, 30].map((x) => p('bookshelf', x, 3, 2)), p('globe', 32, 3), p('plant', 33, 3), p('reception', 20, 11, 3), p('lamp', 33, 9), p('sofaTealUp', 30, 11, 3), p('plant', 33, 11), p('beanbagA', 24, 11), p('books', 20, 5), p('books', 33, 6)), ...reading.map(([x, y]) => p('reading', x, y, 4)),
+  ...group(46, 26, ...[20, 22, 24, 26, 28, 30].map((x) => p('bookshelf', x, 3, 2)), p('globe', 32, 3), p('plant', 33, 3), p('receptionSide', 22, 9, 1, 3), p('lamp', 33, 9), p('sofaTealUp', 30, 11, 3), p('plant', 33, 11), p('beanbagA', 30, 9), p('books', 20, 5), p('books', 33, 6)), ...reading.map(([x, y]) => p('reading', x, y, 4)),
   ...[[65, 24], [69, 25], [73, 24], [77, 25], [81, 24]].map(([x, y], i) => p(['treeA', 'treeB', 'treeC'][i % 3], x, y)), p('banco', 67, 40, 2), p('banco', 77, 40, 2), p('planter', 70, 39), p('planter', 75, 39), p('flowers', 65, 42, 2), p('flowers', 79, 42, 2), p('treeB', 64, 40),
   // Centro comercial: los locales, sus mesas y el estacionamiento
   ...LOCALS.map((x, i) => p(`local${i + 1}`, x, 29, 5, 6)), ...[84, 89, 95, 100].map((x, i) => p(['treeB', 'treeA', 'treeC'][i % 3], x, 26)), p('board', 88, 36), p('planter', 82, 37), p('planter', 99, 37), p('atm', 102, 36), p('autoA', 84, 40, 2, 3), p('autoB', 88, 40, 2, 3), p('autoC', 96, 40, 2, 3),
@@ -112,11 +112,12 @@ export const CITY_SEATS: Seat[] = [
 
 /** Personajes del lugar. */
 /** Los que venden van en la fila de atrás de su puesto, con el mostrador adelante. */
-export interface Npc { id: string; name: string; look: AvatarLook; x: number; y: number; facing: Facing; /** Lo que ofrece al acercarte. Sin esto, solo está de adorno. */ does?: string }
+export interface Npc { id: string; name: string; look: AvatarLook; x: number; y: number; facing: Facing; /** Lo que ofrece al acercarte. Sin esto, se lo saluda. */ does?: string }
+export const npcLabel = (n: Npc) => n.does ?? `Saludar a ${n.name}`;
 const npc = (id: string, name: string, x: number, y: number, facing: Facing, look: number[], does?: string): Npc => at({ id: `npc-${id}`, name, x, y, facing, ...(does && { does }), look: { skin: look[0], hair: look[1], style: look[2], outfit: look[3], color: look[4], pants: look[5] ?? 1, extra: look[6] ?? 0 } });
 export const NPCS: Npc[] = [
-  npc('mozo', 'Tito el mozo', 69, 4, 'down', [1, 0, 8, 4, 6, 1]),
-  npc('libros', 'Norma', 67, 36, 'down', [0, 4, 3, 5, 4, 1, 1]),
+  npc('mozo', 'Tito el mozo', 69, 4, 'down', [1, 0, 8, 4, 6, 1], 'Pedir la comida'),
+  npc('libros', 'Norma', 67, 36, 'right', [0, 4, 3, 5, 4, 1, 1]),
   npc('cine', 'Rulo', 93, 9, 'down', [2, 2, 4, 9, 1, 0, 4], 'Elegir la película'),
   npc('dj', 'DJ Bitácora', 109, 3, 'down', [3, 6, 12, 1, 2, 1, 3], 'Elegir la música'),
   npc('puerta', 'Mole', 106, 13, 'down', [4, 0, 9, 0, 6, 1, 2]),
@@ -125,8 +126,8 @@ export const NPCS: Npc[] = [
   npc('chori', 'El Tano', 54, 52, 'down', [1, 1, 0, 8, 1, 0, 4], 'Pedidos y comida'),
   npc('barra', 'Marea', 61, 52, 'down', [3, 7, 11, 5, 8, 3, 7], 'Pedir un licuado'),
   npc('pesca', 'Don Anchoa', 69, 69, 'right', [2, 4, 0, 8, 3, 2, 6], 'Vender la pesca'),
-  npc('muni', 'Doña Trámite', 41, 11, 'down', [1, 5, 5, 4, 4, 1, 1]),
-  npc('terminal', 'Quique', 8, 10, 'down', [2, 1, 2, 9, 3, 1, 6]),
+  npc('muni', 'Doña Trámite', 39, 11, 'down', [1, 5, 5, 4, 4, 1, 1], 'Pedir un puesto en la oficina'),
+  npc('terminal', 'Quique', 6, 10, 'down', [2, 1, 2, 9, 3, 1, 6], 'Ver el mapa'),
   npc('barrio', 'Doña Elsa', 18, 41, 'right', [0, 4, 6, 5, 8, 3, 9]),
   npc('fabrica', 'Beto', -16, 32, 'down', [2, 2, 1, 8, 0, 2, 6]),
   npc('noria', 'Lola', 89, 57, 'down', [3, 3, 7, 3, 7, 0, 7]),
@@ -138,7 +139,7 @@ export const CITY_THINGS: Thing[] = [
   t('ride', 15, 15, 'Volver a la oficina'), stall('cafe', 66, 3, 'Pedir un café'), stall('resto', 75, 3, 'Pedir la comida'),
   stall('cine', 95, 10, 'Comprar pochoclos'), ...[[93, 10], [87, 13], [92, 13]].map(([x, y]) => t('film', x, y, 'Elegir la película')),
   stall('disco', 102, 3, 'Pedir un trago'), t('music', 108.5, 4, 'Elegir la música'), t('music', 114, 3, 'Elegir la música'),
-  stall('kiosco', 47, 24, 'Comprar en el kiosco'), stall('helado', 39, 24, 'Comprar un helado'), stall('chori', 54.5, 53, 'Pedidos y comida'), stall('playa', 61.5, 53, 'Pedir un licuado'),
+  stall('kiosco', 47, 24, 'Comprar en el kiosco'), stall('helado', 39, 24, 'Comprar un helado'), stall('chori', 54.5, 53, 'Pedidos y comida'), stall('playa', 61, 53, 'Pedir un licuado'),
   t('score', 44, 70, 'Poner el marcador en cero'), t('fireworks', 43, 40, 'Tirar fuegos artificiales'), t('fish', 68.5, 71, 'Pescar'),
   // Centro comercial
   stall('pan', 85, 34, 'Comprar facturas'), stall('flores', 90, 34, 'Comprar flores'), stall('juegos', 95, 34, 'Jugar una ficha'), t('shop', 100, 34, 'Comprar ropa'), t('atm', 102, 36, 'Ver mis monedas'),

@@ -1,14 +1,15 @@
 import { type FormEvent, type RefObject, useEffect, useRef, useState } from 'react';
-import { type CityPlace, DESKS, DROPS, type Emote, MAX, PLACES, REACTIONS, type Tile, cityAt, placeName } from '@la-ofi/core';
+import { type CityPlace, DESKS, DROPS, type Emote, MAX, PLACES, REACTIONS, type Tile, cityAt, inDisco, placeName } from '@la-ofi/core';
 import type { OfficeScene } from '../game/OfficeScene';
 import type { RoomStore } from '../net/store';
 import type { VoiceChat } from '../net/voice';
-import { useFrom, usePeople, useRoom, useStore, useUi, useVoice } from './hooks';
+import { useFrom, usePeople, useStore, useUi, useVoice } from './hooks';
 import { type IconName, Icon } from './icons';
 import { Button, Face } from './kit';
 import { Coins } from './life';
 import { play } from './sound';
 import { type Panel, ui } from './state';
+import { DanceWheel, toggleWheel } from './wheel';
 
 export const MENU: { id: Panel & IconName; label: string }[] = [{ id: 'map', label: 'Mapa' }, { id: 'bag', label: 'Mochila' }, { id: 'music', label: 'Música' }, { id: 'settings', label: 'Ajustes' }];
 export const roll = (store: RoomStore) => { play('open'); store.act({ type: 'player.roll' }); };
@@ -42,7 +43,7 @@ function PlaceSign() {
 function Friends({ walkTo }: { walkTo: (at: Tile) => void }) {
   const store = useStore(), people = usePeople(), me = useFrom((s) => s.me), { voice, status, muted, talking, silenced } = useVoice(), narrow = useNarrow();
   const [open, setOpen] = useState<string | null>(null), box = useRef<HTMLDivElement>(null); useEvery(700);
-  const others = people.filter((p) => p.id !== me), shown = others.slice(0, narrow ? 1 : 5), more = others.length - shown.length, friend = others.find((p) => p.id === open), at = store.players.find((p) => p.id === open);
+  const others = people.filter((p) => p.id !== me), shown = others.slice(0, narrow ? 1 : 5), more = others.length - shown.length, friend = others.find((p) => p.id === open), mine = store.players.find((p) => p.id === me), at = store.players.find((p) => p.id === open);
   useEffect(() => {
     if (!open) return;
     const away = (e: Event) => { if (!box.current?.contains(e.target as Node)) setOpen(null); }, esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(null); };
@@ -57,6 +58,7 @@ function Friends({ walkTo }: { walkTo: (at: Tile) => void }) {
     {friend && at && <section className="card box" aria-label={friend.name}>
       <div className="line"><span className="face"><Face look={friend.look} /></span><p className="grow"><b>{friend.name}</b><small>{placeName(at.x, at.y)}</small></p></div>
       <Button tone="main" onClick={() => { setOpen(null); walkTo({ x: at.x, y: at.y }); }}>Ir con {friend.name}</Button>
+      {mine && inDisco(mine) && inDisco(at) && mine.duo !== friend.id && <Button onClick={() => { setOpen(null); play('click'); store.act({ type: 'player.invite', id: friend.id }); }}>Invitar a bailar</Button>}
       {status === 'on' && friend.voice && <Button onClick={() => voice.silence(friend.id)}>{silenced.has(friend.id) ? 'Volver a escuchar' : 'Silenciar su voz'}</Button>}
     </section>}
   </div>;
@@ -64,7 +66,7 @@ function Friends({ walkTo }: { walkTo: (at: Tile) => void }) {
 
 /** Los últimos mensajes, siempre a la vista, y el cuadro para escribir. */
 function Talk({ onEmote }: { onEmote: (e: Emote) => void }) {
-  const store = useStore(), { panel } = useUi(), { chat } = useRoom(), seated = usePeople().find((p) => p.id === store.me)?.seated ?? false, [text, setText] = useState(''), [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null);
+  const store = useStore(), { panel } = useUi(), chat = useFrom((s) => s.chat), seated = usePeople().find((p) => p.id === store.me)?.seated ?? false, [text, setText] = useState(''), [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null);
   const say = (e: FormEvent) => { e.preventDefault(); if (text.trim()) store.act({ type: 'player.say', text }); setText(''); (document.activeElement as HTMLElement | null)?.blur(); };
   useEffect(() => {
     if (!open) return;
@@ -76,11 +78,12 @@ function Talk({ onEmote }: { onEmote: (e: Emote) => void }) {
   return <div className="talk" ref={box}>
     {open ? <div className="gestures box" role="group" aria-label="Gestos">
       {REACTIONS.map((r, i) => <Button key={r.id} aria-label={r.name} title={i < 4 ? `${r.name} (${'7890'[i]})` : r.name} onClick={act(() => onEmote(r.id))}>{r.icon}</Button>)}
-      <Button className="half" onClick={act(() => onEmote('wave'))}>Saludar</Button><Button className="half" disabled={seated} onClick={act(() => onEmote('dance'))}>Bailar</Button><Button className="half" onClick={act(() => onEmote('laptop'))}>Notebook</Button><Button className="half" onClick={act(() => roll(store))} aria-label="Tirar un dado">Dado</Button>
+      <Button className="half" onClick={act(() => onEmote('wave'))}>Saludar</Button><Button className="half" disabled={seated} onClick={act(() => toggleWheel(seated, (t) => store.notice(t)))}>Bailar</Button><Button className="half" onClick={act(() => onEmote('laptop'))}>Notebook</Button><Button className="half" onClick={act(() => roll(store))} aria-label="Tirar un dado">Dado</Button>
     </div> : chat.length > 0 && panel !== 'chat' && <button type="button" className="said" title="Ver todo el chat" onClick={() => toggle('chat')}><span className="sr">Ver todo el chat</span><span aria-live="polite">{chat.slice(-3).map((c) => <span key={c.id} className="said-line"><b>{c.name}</b> {c.text}</span>)}</span></button>}
     <form className="box" onSubmit={say}>
       <button type="button" className="smile" aria-label="Gestos" title="Gestos" aria-expanded={open} onClick={() => { play('click'); setOpen(!open); }}>🙂</button>
       <input id="say" aria-label="Mensaje" value={text} maxLength={MAX.say} onChange={(e) => setText(e.target.value)} placeholder="Escribí algo" autoComplete="off" />
+      <button type="button" className="past" title="Ver todo lo que se habló" aria-expanded={panel === 'chat'} onClick={() => toggle('chat')}>Historial</button>
     </form>
   </div>;
 }
@@ -96,18 +99,27 @@ function Prompt({ scene, onUse }: { scene: Scene; onUse: () => void }) {
     e.style.transform = `translate(${Math.round(x - w / 2)}px, ${Math.round(y - h)}px)`;
   });
   if (!target) return null;
-  const desk = target.type === 'stand' ? target.desk : undefined;
-  return <div className="prompt" ref={el}><Button tone={target.type === 'pull' && !target.now ? 'plain' : 'main'} onClick={onUse}><kbd>E</kbd><span>{target.label}</span></Button>{desk && <Button onClick={() => ui.openDesk(desk)}>Elegir este puesto</Button>}</div>;
+  const desk = target.type === 'stand' ? target.desk : undefined, friend = target.type === 'player' && target.dance ? target.id : null;
+  return <div className="prompt" ref={el}><Button tone={target.type === 'pull' && !target.now ? 'plain' : 'main'} onClick={onUse}><kbd>E</kbd><span>{target.label}</span></Button>{desk && <Button onClick={() => ui.openDesk(desk)}>Elegir este puesto</Button>}{friend && <Button onClick={() => scene.current?.use({ type: 'player', id: friend, label: '' })}>Chocar los cinco</Button>}</div>;
+}
+/** Alguien te invita a bailar. Mientras esperás, la E es para decir que sí. */
+function Invitation() {
+  const store = useStore(), invite = useFrom((s) => s.invite), look = usePeople().find((p) => p.id === invite?.from)?.look;
+  if (!invite) return null;
+  return <section className="invitation box" role="alert"><div className="line">{look && <span className="face"><Face look={look} /></span>}<p className="grow"><b>{invite.name}</b><small>Te invita a bailar</small></p></div>
+    <div className="line"><Button tone="main" onClick={() => store.answer(true)}><kbd>E</kbd> Bailar</Button><Button onClick={() => { play('click'); store.answer(false); }}>Ahora no</Button></div></section>;
 }
 
 export function Hud({ scene, onEmote, onUse, walkTo }: { scene: Scene; onEmote: (e: Emote) => void; onUse: () => void; walkTo: (at: Tile) => void }) {
-  const { panel, target } = useUi(), coins = useFrom((s) => s.profile?.coins ?? 0);
+  const { panel, target, wheel } = useUi(), coins = useFrom((s) => s.profile?.coins ?? 0), invited = useFrom((s) => !!s.invite);
   if (panel === 'map') return null;
   return <>
     <PlaceSign />
     {!panel && <Friends walkTo={walkTo} />}
     <Talk onEmote={onEmote} />
-    {(!panel || target?.type === 'pull') && <Prompt scene={scene} onUse={onUse} />}
+    {wheel && <DanceWheel onEmote={onEmote} />}
+    <Invitation />
+    {!wheel && !invited && (!panel || target?.type === 'pull') && <Prompt scene={scene} onUse={onUse} />}
     <div className="corner">
       <div className="purse"><Coins n={coins} /></div>
       <nav className="menu box" aria-label="Menú">{MENU.map((m, i) => <button type="button" key={m.id} className={panel === m.id ? 'active' : ''} aria-label={m.label} title={`${m.label} (${i + 1})`} onClick={() => toggle(m.id)}><Icon name={m.id} size={24} /><span>{m.label}</span></button>)}</nav>

@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { PLAYER_H, PLAYER_W, wallScreen } from '../game/wallScreen';
 import { beat } from '../game/beat';
 import { useRoom, useStore, useUi } from './hooks';
 import { Button } from './kit';
 import { hearsMusic, ui } from './state';
 
-interface YTPlayer { loadVideoById(o: { videoId: string; startSeconds: number }): void; setVolume(v: number): void; mute(): void; unMute(): void; seekTo(s: number, ahead: boolean): void; getCurrentTime(): number; getDuration(): number; getVideoData?(): { isLive?: boolean }; destroy(): void }
+interface YTPlayer { loadVideoById(o: { videoId: string; startSeconds: number }): void; setVolume(v: number): void; mute(): void; unMute(): void; seekTo(s: number, ahead: boolean): void; getCurrentTime(): number; getDuration(): number; getVideoData?(): { isLive?: boolean }; destroy(): void; setOption?(module: string, option: string, value: object): void; unloadModule?(module: string): void }
 interface YTApi { Player: new (el: HTMLElement, o: object) => YTPlayer }
 declare global { interface Window { YT?: YTApi; onYouTubeIframeAPIReady?: () => void } }
 
@@ -22,6 +22,9 @@ const loadApi = () => (api ??= new Promise<YTApi>((ok, fail) => {
 const ENDED = 0, PLAYING = 1;
 /** Video inexistente, privado o que no permite reproducirse en otros sitios. */
 const UNPLAYABLE = [2, 100, 101, 150];
+
+/** YouTube prende los subtítulos según la cuenta de cada uno, y no hay un ajuste oficial para apagarlos: se sacan apenas los carga. */
+const noCaptions = (p: YTPlayer) => { try { p.setOption?.('captions', 'track', {}); p.unloadModule?.('captions'); } catch { /* este video no tiene */ } };
 
 /** Mosaico: toma un punto por cuadro de 5×5 y lo estira hasta llenarlo. */
 const Mosaic = () => (
@@ -45,6 +48,7 @@ export function YoutubeTV({ channel, video }: { channel: 'lounge' | 'cine'; vide
   const docked = useSyncExternalStore(wallScreen.subscribe, () => wallScreen.docked), [wide, setBig] = useState(false), big = wide && cine, frame = useRef<HTMLDivElement>(null);
   current.current = video;
   useEffect(() => { wallScreen.attach(frame.current); return () => wallScreen.attach(null); }, []);
+  useLayoutEffect(() => { wallScreen.sharp = cine; }, [cine]);
   useEffect(() => { if (!cine) setBig(false); }, [cine]);
   useEffect(() => {
     if (!big) return;
@@ -65,7 +69,9 @@ export function YoutubeTV({ channel, video }: { channel: 'lounge' | 'cine'; vide
         playerVars: { playsinline: 1, rel: 0, origin: location.origin },
         events: {
           onReady: () => { if (alive) { player.current = p; setReady(true); } },
+          onApiChange: () => noCaptions(p),
           onStateChange: (e: { data: number }) => {
+            if (e.data === PLAYING) noCaptions(p);
             if (e.data === ENDED) store.act(where.current === 'cine' ? { type: 'cinema.stop', startedAt: current.current.startedAt } : { type: 'music.next', ...current.current });
             // Si tardó en cargar quedó atrasado: se pone a la par de los demás.
             const now = performance.now(), at = offset();
@@ -94,6 +100,6 @@ export function YoutubeTV({ channel, video }: { channel: 'lounge' | 'cine'; vide
         {!offline && <Button tone={big ? undefined : 'main'} onClick={() => setBig(!big)}>{big ? 'Cerrar' : 'Modo cine'}</Button>}
         {cine && !big && <Button onClick={() => ui.open('cine')}>Cambiar</Button>}</div>
     </section>}
-    <div className={`yt ${docked ? 'docked' : ''} ${big ? 'cine' : ''}`} ref={frame} hidden={offline}><div className="yt-in" ref={host} /><div className="mosaic" /></div>
+    <div className={`yt ${docked ? 'docked' : ''} ${cine ? 'sharp' : ''} ${big ? 'cine' : ''}`} ref={frame} hidden={offline}><div className="yt-in" ref={host} /><div className="mosaic" /></div>
   </>;
 }

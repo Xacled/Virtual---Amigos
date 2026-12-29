@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { DESKS, DROPS, type Emote, REACTIONS, THINGS, floorAt } from '@la-ofi/core';
+import { DANCES, DESKS, DROPS, type Emote, REACTIONS, THINGS, floorAt } from '@la-ofi/core';
 import type { RoomStore } from '../net/store';
 import type { VoiceChat } from '../net/voice';
 import type { OfficeScene } from '../game/OfficeScene';
@@ -15,15 +15,16 @@ import { musicBox } from './music';
 import { AvatarPanel, ChatPanel, CinePanel, DeskPanel, DesksPanel, FriendsPanel, MusicPanel, type PanelProps, SettingsPanel, VoicePanel } from './panels';
 import { play } from './sound';
 import { type Target, hearsMusic, ui } from './state';
+import { toggleWheel } from './wheel';
 
 const PANELS = { friends: FriendsPanel, desks: DesksPanel, desk: DeskPanel, music: MusicPanel, chat: ChatPanel, voice: VoicePanel, cine: CinePanel, settings: SettingsPanel, bag: BagPanel, delivery: DeliveryPanel, fish: FishPanel, shop: ShopPanel, stall: StallPanel };
 /** Quien atiende un puesto muestra lo que vende. */
-const SELLERS: Record<string, string> = { 'npc-helado': 'helado', 'npc-kiosco': 'kiosco', 'npc-barra': 'playa' };
+const SELLERS: Record<string, string> = { 'npc-helado': 'helado', 'npc-kiosco': 'kiosco', 'npc-barra': 'playa', 'npc-mozo': 'resto' };
 
 /** Lo que pasa al usar algo que no es sentarse; de eso se ocupa el mapa. */
 function onUse(store: RoomStore, t: Target) {
   if (t.type === 'desk') { play('open'); ui.openDesk(t.desk); return; }
-  if (t.type === 'player') { const p = store.people.find((x) => x.id === t.id); if (p) { store.act({ type: 'player.five', id: p.id }); play('done'); } return; }
+  if (t.type === 'player') { const p = store.people.find((x) => x.id === t.id); if (p) { store.act({ type: t.dance ? 'player.invite' : 'player.five', id: p.id }); play(t.dance ? 'click' : 'done'); } return; }
   if (t.type === 'pull') { store.act({ type: 'work.pull' }); play('click'); return; }
   if (t.type === 'drop') { store.act({ type: 'work.deliver' }); return; }
   if (t.type !== 'thing') return;
@@ -55,17 +56,18 @@ function Game() {
       onPlace: (floor, room, name) => ui.set({ place: { floor, room, name } }),
       onGoal: ([a, b]) => { if (ui.state.place.floor === 3) { play('goal'); store.notice(`¡Gooool! ${a} a ${b}`); } },
       onBoom: () => play('boom'),
-      onTalk: (id) => { if (id === 'npc-cine') ui.open('cine'); else if (id === 'npc-dj') ui.open('music'); else if (id === 'npc-chori') ui.open('delivery'); else if (id === 'npc-pesca') ui.open('fish'); else if (SELLERS[id]) ui.openStall(SELLERS[id]); },
+      onTalk: (id) => { if (id === 'npc-cine') ui.open('cine'); else if (id === 'npc-dj') ui.open('music'); else if (id === 'npc-chori') ui.open('delivery'); else if (id === 'npc-pesca') ui.open('fish'); else if (id === 'npc-muni') ui.open('desks'); else if (id === 'npc-terminal') ui.open('map'); else if (SELLERS[id]) ui.openStall(SELLERS[id]); },
       onFloor: (floor) => { if (ui.state.floor !== floor) ui.set({ floor }); },
       onTarget: (target) => ui.set({ target }),
       onUse: (t) => onUse(store, t),
       onSit: () => play('click'),
       onLift: () => play('lift'),
       onEmpty: () => ui.close(),
-    });
+    }, () => ui.state.fps);
     scene.current = g.scene;
     if (import.meta.env.DEV) Object.assign(window, { __store: store, __voice: voice, __scene: g.scene, __ui: ui });
-    return () => g.destroy();
+    store.onDuo = (at) => { ui.close(); play('start'); g.scene.duo(at); };
+    return () => { store.onDuo = null; g.destroy(); };
   }, [store, voice]);
 
   // Entraste: arranca el juego. Tras un corte sigue como estaba.
@@ -74,7 +76,7 @@ function Game() {
     const p = store.players.find((x) => x.id === me); ui.set({ started: true, floor: p ? floorAt(p.x).id : 3, panel: null, ...(p && { avatar: { name: p.name, look: p.look } }) }); play('start');
   }, [me, store]);
   useEffect(() => { if (me && name && store.code) ui.set({ rooms: [{ code: store.code, name }, ...ui.state.rooms.filter((r) => r.code !== store.code)].slice(0, 4) }); }, [me, name, store]);
-  useEffect(() => { if (connection === 'missing' || connection === 'full') ui.set({ started: false, panel: null }); }, [connection]);
+  useEffect(() => { if (connection === 'missing' || connection === 'full' || connection === 'moved') ui.set({ started: false, panel: null }); }, [connection]);
   useEffect(() => { document.title = name ? `${name} · LA OFI` : 'LA OFI'; }, [name]);
 
   const track = (u.started && u.music && lounge?.track) || null;
@@ -96,15 +98,21 @@ function Game() {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement, key = e.key.toLowerCase();
       if (!ui.state.started) return;
-      if (e.key === 'Escape') { el.blur(); ui.close(); return; }
+      if (e.key === 'Escape') { el.blur(); ui.close(); scene.current?.unpick(); return; }
       // Con el mapa abierto, caminar lo cierra.
       if (ui.state.panel === 'map' && /^([wasd]|arrow.+)$/.test(key)) ui.close();
       if (/INPUT|TEXTAREA|SELECT/.test(el.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+      // Con la rueda abierta, los números eligen baile y la B de nuevo es al azar.
+      if (ui.state.wheel) {
+        const pick = key === 'b' ? 'mix' : DANCES[+e.key - 1]?.id;
+        if (pick) { e.preventDefault(); if (!e.repeat) { ui.set({ wheel: false }); play('click'); emote(pick); } return; }
+        if (/^([wasd]|arrow.+)$/.test(key)) ui.set({ wheel: false });
+      }
       if (key === '+' || key === '=') scene.current?.zoomBy(1);
       else if (key === '-') scene.current?.zoomBy(-1);
       // Sin esto, la letra terminaría escrita en el cuadro que se abre.
-      else if (key === 'e') { e.preventDefault(); if (!e.repeat) scene.current?.use(); }
-      else if (key === 'b') { if (!e.repeat) emote('dance'); }
+      else if (key === 'e') { e.preventDefault(); if (e.repeat) return; if (store.invite) store.answer(true); else scene.current?.use(); }
+      else if (key === 'b') { if (!e.repeat) toggleWheel(store.people.find((p) => p.id === store.me)?.seated ?? false, (t) => store.notice(t)); }
       else if (key === 'f') { if (!e.repeat) emote('wave'); }
       else if (key === 'l') { if (!e.repeat) emote('laptop'); }
       else if (key === 'g') { if (!e.repeat) roll(store); }
@@ -120,6 +128,7 @@ function Game() {
 
   const gain = useFrom((s) => s.gain), job = useFrom((s) => s.players.find((p) => p.id === s.me)?.job ?? null);
   useEffect(() => { if (gain) { play('coin'); scene.current?.gain(gain.coins); } }, [gain]);
+  const invite = useFrom((s) => s.invite); useEffect(() => { if (invite) play('done'); }, [invite]);
   useEffect(() => { if (job === 'bite') play('bite'); }, [job]);
   const lookOrder = () => { const o = store.order; if (o) { ui.close(); look({ spot: DROPS[o.to] }); } };
 
@@ -147,7 +156,7 @@ function Game() {
 function Toasts() {
   const store = useStore(), people = usePeople(), me = useFrom((s) => s.me), n = useFrom((s) => s.rejection?.n);
   const [shown, setShown] = useState<{ id: number; text: string }[]>([]), next = useRef(0), before = useRef<Map<string, string> | null>(null);
-  const add = (text: string) => { const id = ++next.current; setShown((x) => [...x, { id, text }].slice(-3)); setTimeout(() => setShown((x) => x.filter((t) => t.id !== id)), 5000); };
+  const add = (text: string) => { const id = ++next.current; setShown((x) => [...x.filter((t) => t.text !== text), { id, text }].slice(-3)); setTimeout(() => setShown((x) => x.filter((t) => t.id !== id)), 5000); };
   useEffect(() => {
     const old = before.current, now = new Map(people.map((p) => [p.id, p.name]));
     before.current = me ? now : null;

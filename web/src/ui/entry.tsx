@@ -8,7 +8,7 @@ import { Coins } from './life';
 import { Creator } from './creator';
 import { Button, Face } from './kit';
 
-const Frame = ({ children }: { children: ReactNode }) => <div className="title"><h1><span>LA</span> <span>OFI</span></h1>{children}</div>;
+const Frame = ({ children }: { children: ReactNode }) => <div className="title skin"><h1><span>LA</span> <span>OFI</span></h1>{children}</div>;
 
 export function Entry() {
   const store = useStore(), connection = useFrom((s) => s.connection), known = useFrom((s) => s.recalled), profile = useFrom((s) => s.profile), here = useFrom((s) => !!s.state && !s.me), [edit, setEdit] = useState(false);
@@ -18,7 +18,8 @@ export function Entry() {
   if (connection === 'idle') return <Lobby onEdit={() => setEdit(true)} />;
   if (here && connection === 'online' && !store.entering) return <EnterRoom onEdit={() => setEdit(true)} />;
   return <Frame><div className="box entry">
-    <p>{{ missing: `No existe ninguna sala con el código ${store.code}.`, full: 'La sala está llena. Probá en un rato.', offline: 'Sin conexión. Reconectando...', connecting: 'Abriendo la sala...', online: 'Entrando...' }[connection]}</p>
+    <p>{{ missing: `No existe ninguna sala con el código ${store.code}.`, full: 'La sala está llena. Probá en un rato.', moved: 'Entraste a esta sala desde otra pestaña u otro aparato.', offline: 'Sin conexión. Reconectando...', connecting: 'Abriendo la sala...', online: 'Entrando...' }[connection]}</p>
+    {connection === 'moved' && <Button tone="main" onClick={() => store.resume()}>Seguir acá</Button>}
     <Button onClick={() => store.close()}>Volver al inicio</Button>
   </div></Frame>;
 }
@@ -26,7 +27,7 @@ export function Entry() {
 /** Crear el personaje, o cambiarlo, sin estar en ninguna sala. */
 function Character({ onDone }: { onDone: () => void }) {
   const profile = useFrom((s) => s.profile), key = useFrom((s) => s.key);
-  return <div className="title"><Creator key={key} recover title={profile ? 'Tu personaje' : 'Creá tu personaje'} action={profile ? 'Guardar' : 'Continuar'} onDone={onDone} onClose={profile ? onDone : undefined} /></div>;
+  return <div className="title skin"><Creator key={key} recover title={profile ? 'Tu personaje' : 'Creá tu personaje'} action={profile ? 'Guardar' : 'Continuar'} onDone={onDone} onClose={profile ? onDone : undefined} /></div>;
 }
 /** Quién sos, arriba de las salas. */
 function Mine({ onEdit }: { onEdit: () => void }) {
@@ -60,14 +61,14 @@ function Lobby({ onEdit }: { onEdit: () => void }) {
         <Button tone="main" type="submit" disabled={!isCode(typed)}>Entrar</Button>
       </form>
     </div>
-    {rooms.length > 0 && <div className="recent"><span>Recientes</span>{rooms.map((r) => <Button key={r.code} onClick={() => store.open(r.code, true)}>{r.name}</Button>)}</div>}
+    {rooms.length > 0 && <div className="recent"><span>Recientes</span>{rooms.map((r) => <Button key={r.code} onClick={() => store.open(r.code, true)}>{r.name}<small>{r.code}</small></Button>)}</div>}
   </Frame>;
 }
 
 /** Al llegar por un link: quién está, y a entrar. */
 function EnterRoom({ onEdit }: { onEdit: () => void }) {
   const store = useStore(), room = useRoom(), people = usePeople(), profile = useFrom((s) => s.profile)!;
-  return <div className="title"><div className="box entry">
+  return <div className="title skin"><div className="box entry">
     <div className="line"><div className="grow"><h2>{room.name}</h2><small>{people.length ? `En la sala: ${people.map((p) => p.name).join(', ')}` : 'No hay nadie todavía'}</small></div><Button onClick={() => store.close()}>Volver</Button></div>
     <div className="stage big"><Portrait key={avatarKey(profile.look)} id={avatarKey(profile.look)} scale={5} /></div>
     <Mine onEdit={onEdit} />

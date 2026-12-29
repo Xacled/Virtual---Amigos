@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PLACES, cityAt, AVATAR_DEFAULTS, ANCHOA, ALL_ROOMS, AVATAR_OPTIONS, Ball, CATCHES, CITY, CLOTHES, COINS, DROPS, FISHING, FREE, TANO, makeOrder, pickCatch, CITY_GATE, ENTRANCE, NPCS, People, PITCH, TAPS, tempoOf, PROPS, CORRIDOR, DESKS, F2, FLOORS, MAX_PLAYERS, Room, SEATS, STALLS, THINGS, TREATS, TREAT_MS, buildWalkable, findPath, hearing, isCode, parseMessage, youtubeId } from './index';
+import { DANCES, danceAt, PLACES, cityAt, AVATAR_DEFAULTS, ANCHOA, ALL_ROOMS, AVATAR_OPTIONS, Ball, CATCHES, CITY, CLOTHES, COINS, DROPS, FISHING, FREE, TANO, makeOrder, pickCatch, CITY_GATE, ENTRANCE, NPCS, People, PITCH, TAPS, tempoOf, PROPS, CORRIDOR, DESKS, F2, FLOORS, MAX_PLAYERS, Room, SEATS, STALLS, THINGS, TREATS, TREAT_MS, buildWalkable, findPath, hearing, isCode, parseMessage, youtubeId } from './index';
 
 const look = { skin: 0, hair: 0, style: 0, outfit: 0, color: 0 }, token = 'a'.repeat(20);
 const make = () => Room.fresh('ABC234', 'Prueba');
+/** Lo que le llegó del chat a cada uno. */
+const heard = (r: Room, id: string) => r.drainMail().flatMap(({ to, m }) => (to === id && m.type === 'chat' ? [m.line] : []));
 const enter = (r: Room, id: string, at?: { x: number; y: number }) => r.join(id, { type: 'player.join', name: id, look, token, ...at }, `o-${id}`, 0);
 const door = { x: CORRIDOR.x + 30, y: 16 };
 
@@ -19,6 +21,14 @@ test('se puede llegar caminando a todas las sillas, salas y cosas', () => {
   const seen = new Map<string, string>(); for (const f of PROPS) for (let y = f.y; y < f.y + f.h; y++) for (let x = f.x; x < f.x + f.w; x++) { assert.ok(!seen.has(`${x},${y}`), `${f.kind} pisa a ${seen.get(`${x},${y}`)} en ${x},${y}`); seen.set(`${x},${y}`, f.kind); }
   for (const s of SEATS) if (!s.on) assert.ok(!seen.has(`${s.tile.x},${s.tile.y}`), `silla sobre ${seen.get(`${s.tile.x},${s.tile.y}`)}`);
   for (const r of ALL_ROOMS) for (const x of [0, 1]) assert.ok(walk[r.door.y][r.door.x + x] && walk[r.door.y - 1][r.door.x + x] && walk[r.door.y + 1][r.door.x + x], `puerta tapada: ${r.id}`);
+});
+test('una persona, un muñeco; y nadie llena el chat', () => {
+  const r = make(); enter(r, 'a'); r.join('a2', { type: 'player.join', name: 'a', look, token }, 'o-a', 0); enter(r, 'b');
+  assert.deepEqual(r.twins('a2', 'o-a'), ['a']); assert.deepEqual(r.twins('b', 'o-b'), []);
+  const say = (now: number) => r.handle('b', { type: 'player.say', text: 'hola' }, now, 0);
+  for (let i = 0; i < 5; i++) assert.equal(say(100), null);
+  assert.match(say(200)!, /Esperá/); assert.equal(heard(r, 'b').length, 5); assert.equal(say(1700), null); assert.match(say(1800)!, /Esperá/);
+  assert.equal(r.handle('a', { type: 'player.say', text: 'yo sí' }, 200, 0), null);
 });
 test('no se atraviesan paredes ni se salta de lugar', () => {
   const r = make(); enter(r, 'a', { x: 20.5, y: 16.5 });
@@ -48,13 +58,14 @@ test('una silla es de quien se sentó primero, y caminar la libera', () => {
   r.handle('a', { type: 'player.move', ...near, facing: 'right', moving: true }, 0, 0);
   assert.equal(r.handle('b', { type: 'player.sit', seat }, 0, 0), null);
 });
-test('la charla queda anotada y el globo se borra solo', () => {
+test('la charla les llega a los que están, no a los que entran después, y el globo se borra solo', () => {
   const r = make(); enter(r, 'a'); r.drainPlayers(0);
   r.handle('a', { type: 'player.say', text: 'hola' }, 0, 5);
   assert.equal(r.drainPlayers(10)![0].bubble, 'hola'); assert.equal(r.drainPlayers(20_000)![0].bubble, null);
-  assert.deepEqual(r.state.chat.map((c) => [c.name, c.text, c.at]), [['a', 'hola', 5]]);
-  for (let i = 0; i < 100; i++) r.handle('a', { type: 'player.say', text: `${i}` }, 0, 0);
-  assert.equal(r.state.chat.length, 60);
+  enter(r, 'b'); const mail = r.drainMail().filter(({ m }) => m.type === 'chat');
+  assert.deepEqual(mail.map(({ to, m }) => [to, m.type === 'chat' && [m.line.name, m.line.text, m.line.at]]), [['a', ['a', 'hola', 5]]]);
+  r.handle('b', { type: 'player.say', text: 'llegué' }, 9000, 6); assert.equal(heard(r, 'a').length, 1);
+  assert.ok(!('chat' in r.state));
 });
 test('los videos siguen en orden y dos avisos a la vez cuentan una sola vez', () => {
   const r = make(); enter(r, 'a');
@@ -97,13 +108,32 @@ test('los mensajes de afuera se validan', () => {
   assert.ok(isCode('ABC234')); assert.ok(!isCode('ABC10O'));
   assert.equal(youtubeId('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=3'), 'dQw4w9WgXcQ');
 });
+test('en la disco se invita a bailar, y si aceptan hacen lo mismo frente a frente', () => {
+  const r = make(), at = (x: number, y: number) => ({ x: CITY + x, y }); enter(r, 'a', at(103.5, 6.8)); enter(r, 'b', at(110.5, 8.8)); enter(r, 'c', at(106.5, 7.8)); enter(r, 'd', { x: 20.5, y: 16 });
+  const go = (id: string, m: unknown, now = 0) => r.handle(id, parseMessage(m) as never, now, 0), mail = () => r.drainMail().filter((x) => x.m.type === 'invite' || x.m.type === 'duo'), who = (id: string) => r.list().find((p) => p.id === id)!; mail();
+  assert.match(go('a', { type: 'player.invite', id: 'd' })!, /discoteca/); assert.match(go('b', { type: 'player.answer', id: 'a', yes: true })!, /venció/);
+  assert.equal(go('a', { type: 'player.invite', id: 'b' }), null); assert.deepEqual(mail().map((x) => [x.to, x.m.type]), [['b', 'invite']]); assert.match(go('a', { type: 'player.invite', id: 'b' })!, /Ya invitaste/); assert.match(go('c', { type: 'player.invite', id: 'b' })!, /invitando/);
+  assert.equal(go('b', { type: 'player.answer', id: 'a', yes: false }), null); assert.match(go('a', { type: 'player.invite', id: 'b' })!, /no quiere/);
+  assert.equal(go('a', { type: 'player.invite', id: 'b' }, 30_000), null); assert.match(go('b', { type: 'player.answer', id: 'a', yes: true }, 60_000)!, /venció/);
+  assert.equal(go('a', { type: 'player.invite', id: 'b' }, 70_000), null); mail(); assert.equal(go('b', { type: 'player.answer', id: 'a', yes: true }, 71_000), null);
+  const [p, q] = mail().map((x) => x.m as { x: number; y: number; facing: string }); assert.deepEqual([q.x - p.x, q.y - p.y, p.facing, q.facing], [1, -1, 'right', 'down']); assert.ok(Math.hypot(p.x - who('c').x, p.y - who('c').y) > 0.8);
+  go('a', { type: 'player.emote', emote: 'mix' }); go('b', { type: 'player.emote', emote: 'mix' }); assert.equal(who('a').duo, 'b'); go('a', { type: 'player.emote', emote: 'robot' }); assert.equal(who('b').emote, 'robot');
+  go('b', { type: 'player.move', x: who('b').x, y: who('b').y, facing: 'up', moving: true }); assert.deepEqual([who('a').duo, who('a').emote, who('b').emote], [null, 'robot', null]);
+  // Los dos se invitan a la vez: cuenta como un sí. Y si uno se va, el otro queda suelto.
+  go('a', { type: 'player.invite', id: 'c' }, 99_000); assert.equal(go('c', { type: 'player.invite', id: 'a' }, 99_500), null); assert.equal(who('c').duo, 'a');
+  // El que ya bailaba tiene que caminar hasta su lugar sin soltar a la pareja.
+  go('a', { type: 'player.move', x: who('a').x + 0.1, y: who('a').y, facing: 'up', moving: true }); assert.equal(who('a').duo, 'c'); r.leave('c'); assert.equal(who('a').duo, null);
+});
 test('chocar los cinco necesita estar cerca, y el dado sale para todos', () => {
   const r = make(); enter(r, 'a', { x: 20.5, y: 16 }); enter(r, 'b', { x: 21.5, y: 16 }); enter(r, 'c', { x: 30.5, y: 16 });
   assert.equal(r.handle('a', { type: 'player.five', id: 'b' }, 0, 0), null);
   assert.deepEqual(r.list().slice(0, 2).map((p) => [p.emote, p.facing]), [['five', 'right'], ['five', 'left']]);
   assert.match(r.handle('a', { type: 'player.five', id: 'c' }, 0, 0)!, /lejos/); assert.equal(r.handle('a', { type: 'player.five', id: 'nadie' }, 0, 0), null);
+  // A quien está bailando no se le corta el baile
+  r.handle('b', { type: 'player.emote', emote: 'robot' }, 0, 0); r.handle('a', { type: 'player.five', id: 'b' }, 0, 0);
+  assert.deepEqual(r.list().slice(0, 2).map((p) => p.emote), ['five', 'robot']); assert.ok(r.drainMail().some(({ to, m }) => to === 'b' && m.type === 'news' && /chocar los cinco/.test(m.text)));
   for (let i = 0; i < 40; i++) r.handle('a', { type: 'player.roll' }, 0, 0);
-  assert.ok(r.state.chat.every((c) => /^🎲 Saqué un [1-6]$/.test(c.text)));
+  const dice = heard(r, 'c'); assert.equal(dice.length, 5); assert.ok(dice.every((c) => /^🎲 Saqué un [1-6]$/.test(c.text)));
 });
 test('la voz baja con la distancia y no sale de Reuniones ni cambia de piso', () => {
   const a = { x: 20, y: 16 }, room = { x: F2 + 10, y: 12.5 };
@@ -143,9 +173,9 @@ test('cada cosa y cada personaje se puede usar desde algún lugar', () => {
   // La misma cuenta que hace el mapa para elegir qué ofrecer con la tecla E.
   const walk = buildWalkable(), found = new Set<string>(), SPOTS = [0.05, 0.31, 0.5, 0.69, 0.95].flatMap((fx) => [0.05, 0.3, 0.55, 0.8, 0.98].map((fy) => [fx, fy]));
   for (let y = 0; y < walk.length; y++) for (let x = 0; x < walk[y].length; x++) if (walk[y][x]) for (const [fx, fy] of SPOTS) {
-    const mx = x + fx, my = y + fy; if (![[-0.3, 0], [0.3, 0], [-0.3, -0.25], [0.3, -0.25]].every(([a, b]) => walk[Math.floor(my + b)]?.[Math.floor(mx + a)])) continue;
+    const mx = x + fx, my = y + fy; if (![[-0.3, 0], [0.3, 0], [-0.3, -0.6], [0.3, -0.6]].every(([a, b]) => walk[Math.floor(my + b)]?.[Math.floor(mx + a)])) continue;
     let best = '', near = 1.9; const at = (px: number, py: number, extra: number, id: string) => { const d = Math.hypot(px - mx, py - my) + extra; if (d < near) { near = d; best = id; } };
-    NPCS.forEach((n) => at(n.x + 0.5, n.y + 0.8, 0, n.name)); THINGS.forEach((q, i) => at(q.x + 0.5, q.y + 0.8, 0.2, `${i} ${q.label}`)); SEATS.forEach((s, i) => at(s.tile.x + 0.5, s.tile.y + 0.8, 0.3, `silla ${i}`));
+    NPCS.forEach((n) => at(n.x + 0.5, n.y + 0.8, -0.15, n.name)); THINGS.forEach((q, i) => at(q.x + 0.5, q.y + 0.8, 0.2, `${i} ${q.label}`)); SEATS.forEach((s, i) => at(s.tile.x + 0.5, s.tile.y + 0.8, 0.3, `silla ${i}`));
     found.add(best);
   }
   const missing = [...NPCS.map((n) => n.name), ...THINGS.map((q, i) => `${i} ${q.label}`), ...SEATS.map((_, i) => `silla ${i}`)].filter((id) => !found.has(id));
@@ -260,4 +290,18 @@ test('se puede ir caminando a todos los lugares del mapa, y cada uno sabe su nom
     for (const s of p.stops) assert.ok([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2]].some(([a, b]) => { const x = Math.floor(s.at.x) + a, y = Math.floor(s.at.y) + b; return walk[y]?.[x] && findPath(walk, door, { x, y }); }), `${p.name}: ${s.name}`);
   }
   assert.equal(cityAt(door.x, door.y), null);
+});
+
+test('los bailes: siguen hasta parar, no se baila sentado y al azar nunca repite', () => {
+  const seat = SEATS.findIndex((s) => !s.desk), t = SEATS[seat].tile, r = make(); enter(r, 'a', { x: t.x + 1.5, y: t.y + 0.5 });
+  for (const emote of [...DANCES.map((d) => d.id), 'mix'] as const) {
+    assert.ok(parseMessage({ type: 'player.emote', emote }));
+    r.handle('a', { type: 'player.emote', emote }, 0, 0); assert.equal(r.drainPlayers(1e9)![0].emote, emote);
+  }
+  assert.equal(parseMessage({ type: 'player.emote', emote: 'nada' }), null);
+  r.handle('a', { type: 'player.sit', seat }, 0, 0); r.handle('a', { type: 'player.emote', emote: 'twist' }, 0, 0);
+  assert.equal(r.list()[0].emote, null);
+  const mix = Array.from({ length: 9 }, (_, i) => danceAt('mix', 'a', i * 8));
+  for (let i = 1; i < 9; i++) assert.notEqual(mix[i], mix[i - 1]);
+  assert.equal(new Set(mix).size, DANCES.length);
 });

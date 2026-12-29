@@ -1,6 +1,6 @@
 import { CLOTHES, TREATS } from './life';
 import { DESKS, SEATS } from './office';
-import type { AvatarLook, ClientMessage, Emote, Facing, Reaction, TrackId, VoiceMode, VoiceSignal } from './types';
+import type { AvatarLook, ClientMessage, Dance, Emote, Facing, Reaction, TrackId, VoiceMode, VoiceSignal } from './types';
 
 export const TRACKS: { id: TrackId; name: string }[] = [
   { id: 'cumbia', name: 'Cumbia pixelada' }, { id: 'regueton', name: 'Reguetón de oficina' },
@@ -21,7 +21,20 @@ export const REACTIONS: { id: Reaction; icon: string; name: string }[] = [
   { id: 'happy', icon: '😊', name: 'Ponerte contento' }, { id: 'think', icon: '🤔', name: 'Pensar' }, { id: 'angry', icon: '😠', name: 'Enojarte' }, { id: 'sad', icon: '😢', name: 'Ponerte triste' },
 ];
 /** 'five' no está: necesita a otra persona. */
-const EMOTES: Emote[] = ['dance', 'wave', 'sip', 'laptop', ...REACTIONS.map((r) => r.id)], FACINGS: Facing[] = ['up', 'down', 'left', 'right'];
+/** Los bailes de la rueda, en el orden en que aparecen: el primero arriba, y siguen como el reloj. */
+export const DANCES: { id: Dance; name: string }[] = [
+  { id: 'dance', name: 'Clásico' }, { id: 'disco', name: 'Disco' }, { id: 'robot', name: 'Robot' }, { id: 'cumbia', name: 'Cumbia' },
+  { id: 'pogo', name: 'Pogo' }, { id: 'twist', name: 'Twist' }, { id: 'trompo', name: 'Trompo' }, { id: 'ola', name: 'Ola' }, { id: 'bachata', name: 'Bachata' },
+];
+export const isDance = (e: Emote | null | undefined): e is Dance | 'mix' => e === 'mix' || DANCES.some((d) => d.id === e);
+/** Qué baila cada uno en ese tiempo de la música. Al azar, pero todos ven lo mismo y nunca repite el anterior. */
+export function danceAt(emote: Dance | 'mix', who: string, beat: number): Dance {
+  if (emote !== 'mix') return emote;
+  // El salto no puede tener divisores en común con la cantidad de bailes: si no, algunos no saldrían nunca.
+  let seed = 0; for (const c of who) seed = (seed * 31 + c.charCodeAt(0)) >>> 0;
+  return DANCES[(seed + Math.floor(beat / 8) * 2) % DANCES.length].id;
+}
+const EMOTES: Emote[] = [...DANCES.map((d) => d.id), 'mix', 'wave', 'sip', 'laptop', ...REACTIONS.map((r) => r.id)], FACINGS: Facing[] = ['up', 'down', 'left', 'right'];
 export const cleanText = (v: unknown, max: number) => (typeof v === 'string' ? [...v.replace(/\p{C}/gu, '').replace(/\s+/g, ' ').trim()].slice(0, max).join('') : '');
 const video = (v: unknown): v is string => typeof v === 'string' && /^[\w-]{11}$/.test(v);
 
@@ -60,6 +73,8 @@ export function parseMessage(raw: unknown): ClientMessage | null {
     case 'player.emote': return m.emote === null || EMOTES.includes(m.emote as Emote) ? { type: 'player.emote', emote: m.emote as Emote | null } : null;
     case 'player.say': { const text = cleanText(m.text, MAX.say); return text ? { type: 'player.say', text } : null; }
     case 'player.five': return playerId(m.id) ? { type: 'player.five', id: m.id } : null;
+    case 'player.invite': return playerId(m.id) ? { type: 'player.invite', id: m.id } : null;
+    case 'player.answer': return playerId(m.id) && typeof m.yes === 'boolean' ? { type: 'player.answer', id: m.id, yes: m.yes } : null;
     case 'player.roll': case 'player.kick': case 'player.score': case 'player.fireworks': return { type: m.type };
     case 'work.order': case 'work.deliver': case 'work.leave': case 'work.cast': case 'work.pull': case 'work.sell': return { type: m.type };
     case 'work.buy': return CLOTHES.some((c) => c.id === m.item) ? { type: 'work.buy', item: m.item as string } : null;

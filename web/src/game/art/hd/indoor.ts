@@ -139,6 +139,12 @@ export const INDOOR: M = {
     k.box(1, 1.4, 0, 46, 12.6, 1.4, DARK).box(0.6, 1, 1.4, 46.8, 13, 11.6, OAK, { ...wood(OAK), s: art(46.8, 11.6, OAK, (a) => { for (let i = 0; i < 16; i++) a.r(i * 3, 0, 1 / 3, 11.6, dk(OAK, 0.78)); a.p(16.4, 2.6, 14, 6, WALNUT).text('HOLA', 23.4, 3.8, C.gold, 2 / 3); }) }).soft(0, 0.4, 13, 48, 14.2, 1.8, dk(OAK, 1.14), 0.6, wood(dk(OAK, 1.14)));
     monitor(k, 5, 4, 14.8, 12, 8, 'off', true); keyboard(k, 6, 1, 14.8, 9); k.ball(36, 9, 14.8, 2.2, 2.2, 2, C.gold).ball(36, 9, 17, 0.6, 0.6, 0.6, C.amber); sheet(k, 23, 5, 14.8); pot(k, 43, 6, 2, 0.1, C.coral); k.cyl(43, 6, 14.8, 3, 1.6, C.coral, 1.2); leaves(k, 43, 6, 17.6, 6, 3, '#4fa35e', 1.3);
   } },
+  // La misma, girada: quien atiende está a la izquierda y el frente mira a la derecha.
+  receptionSide: { w: 16, d: 48, h: 28, draw: (k) => {
+    k.box(2, 1, 0, 12.6, 46, 1.4, DARK).box(2, 0.6, 1.4, 13, 46.8, 11.6, OAK, { ...wood(OAK), e: art(46.8, 11.6, OAK, (a) => { for (let i = 0; i < 16; i++) a.r(i * 3, 0, 1 / 3, 11.6, dk(OAK, 0.78)); a.p(16.4, 2.6, 14, 6, WALNUT).text('HOLA', 23.4, 3.8, C.gold, 2 / 3); }) }).soft(1.4, 0, 13, 14.2, 48, 1.8, dk(OAK, 1.14), 0.6, wood(dk(OAK, 1.14)));
+    k.cyl(10.4, 9, 14.8, 0.6, 2.6, '#4b4d63').box(10, 8.2, 14.8, 1.4, 1.6, 3.4, '#5a5c74').soft(9.8, 3, 17.2, 1.8, 12, 8, '#3a3a4f', 0.5, { e: (u, v) => (v > 1.4 && v < 6.4 && u > 2 && u < 10 && v % 1 < 0.4 ? '#2b2b3e' : Math.hypot(u - 6, v - 4) < 1 ? '#7f839a' : null) });
+    k.box(5, 21, 14.8, 5.6, 7, 0.35, C.white, { t: (u, v) => (v > 1 && v < 5.8 && u > 0.8 && u < 4.8 && u % 1 < 0.34 ? '#a9adbf' : null) }).ball(9, 34, 14.8, 2.2, 2.2, 2, C.gold).ball(9, 34, 17, 0.6, 0.6, 0.6, C.amber); k.cyl(10, 43, 14.8, 3, 1.6, C.coral, 1.2); leaves(k, 10, 43, 17.6, 6, 3, '#4fa35e', 1.3);
+  } },
   flipchart: { w: 16, h: 38, draw: (k) => { for (const [x, y] of [[1, 9], [15, 9], [8, 1]]) k.rod([8 + (x - 8) * 0.5, 9, 32], [x, y, 0.4], 0.6, '#6a7090'); k.box(-1, 10.4, 12, 18, 1.2, 22, C.white, { s: art(18, 22, C.white, (a) => { a.r(0, 0, 18, 1.4, '#6a7090').line(2.4, 5, 9, 5, C.coral, 0.6).line(2.4, 8, 14, 8, '#a9adbf').line(2.4, 10, 12, 10, '#a9adbf').r(3, 16.4, 2, 3, C.sky).r(6, 14.4, 2, 5, C.gold).r(9, 12.6, 2, 6.8, C.leaf).line(2, 19.6, 15, 19.6, '#4b4d63').line(3, 14.6, 8, 12.8, C.red).line(8, 12.8, 14, 11.6, C.red); }) }); } },
   bar: { w: 80, h: 48, draw: (k) => {
     const cs = [C.coral, C.leaf, C.gold, C.sky, C.pink, C.lilac, '#3fb0a0', C.amber];

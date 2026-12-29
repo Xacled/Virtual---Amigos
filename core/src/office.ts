@@ -141,6 +141,8 @@ export interface Screen { id: 'fiestas' | 'disco' | 'cine'; x: number; y: number
 export const SCREENS: Screen[] = [
   { id: 'fiestas', x: F2 + 31.5, y: 7, top: 72, w: 5, h: 2.8125 }, { id: 'disco', x: CITY + 106.5, y: 3, top: 72, w: 5, h: 2.8125 }, { id: 'cine', x: CITY + 85.5, y: 3, top: 98, w: 9, h: 5.0625 },
 ];
+/** La invitación a bailar es cosa de la discoteca. */
+export const inDisco = (p: Tile) => roomAt(p.x, p.y)?.id === 'disco';
 export const DANCE_FLOOR = { x: F2 + 29, y: 9, w: 10, h: 4 };
 
 /** Cosas que un avatar puede usar: solo las que hacen algo. */
@@ -151,6 +153,7 @@ export const THINGS: Thing[] = [
   thing('coffee', 18, 14, 'Tomar un café'), thing('snack', 21.5, 14, 'Comer un alfajor'), thing('water', 24, 14, 'Tomar agua'),
   thing('water', F2 + 18, 7, 'Tomar agua'), thing('bar', F2 + 24, 7, 'Tomar un trago'), thing('music', F2 + 28, 7, 'Elegir la música'), thing('music', F2 + 33.5, 8.5, 'Elegir la música'),
   thing('bar', F2 + 40.5, 12, 'Comer torta'), thing('coffee', F2 + 6, 19, 'Tomar un café'), thing('snack', F2 + 9, 19, 'Comer un alfajor'),
+  { ...thing('stall', F2 + 23.5, 19, 'Jugar una ficha'), stall: 'juegos' },
   ...CITY_THINGS,
 ];
 

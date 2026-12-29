@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ALL_ROOMS, CITY, CITY_DANCE, CITY_GATE, CITY_ROOMS, DANCE_FLOOR, DESKS, DROPS, type DeskClaim, type Emote, ENTRANCE, FLOORS, type Facing, type FloorId, LIFT, PROPS, type Portal, type Prop, REACTIONS, type RoomId, SCREENS, SEATS, type Screen, THINGS, type Tile, buildWalkable, findPath, floorAt, portalFrom, placeName, roomAt, PLACES } from '@la-ofi/core';
+import { ALL_ROOMS, CITY, CITY_DANCE, CITY_GATE, CITY_ROOMS, DANCE_FLOOR, DESKS, DROPS, type DeskClaim, type Emote, ENTRANCE, FLOORS, type Facing, type FloorId, LIFT, PROPS, type Portal, type Prop, REACTIONS, type RoomId, SCREENS, SEATS, type Screen, THINGS, type Tile, buildWalkable, findPath, floorAt, inDisco, isDance, npcLabel, portalFrom, placeName, roomAt, PLACES } from '@la-ofi/core';
 import { CityLife } from './CityLife';
 import { Pet } from './Pet';
 import { Party } from './Party';
@@ -332,7 +332,7 @@ export class OfficeScene extends Phaser.Scene {
     const input = this.input;
     input.addPointer(1);
     this.keys = this.input.keyboard!.addKeys('W,A,S,D,UP,LEFT,DOWN,RIGHT,SHIFT', false) as Record<string, Phaser.Input.Keyboard.Key>;
-    input.on('pointerdown', (p: Phaser.Input.Pointer) => { this.drag = { x: p.x, y: p.y, cx: this.center.x, cy: this.center.y, moved: false }; this.pinch = 0; });
+    input.on('pointerdown', (p: Phaser.Input.Pointer) => { if (p.button === 2) return; this.drag = { x: p.x, y: p.y, cx: this.center.x, cy: this.center.y, moved: false }; this.pinch = 0; });
     input.on('pointermove', (p: Phaser.Input.Pointer) => {
       const [a, b] = [input.pointer1, input.pointer2];
       if (a.isDown && b.isDown) {
@@ -349,10 +349,12 @@ export class OfficeScene extends Phaser.Scene {
       } else input.setDefaultCursor(this.playerAt(p) ? 'pointer' : 'default');
     });
     input.on('pointerup', (p: Phaser.Input.Pointer) => {
+      if (p.button === 2) return;
       const d = this.drag; this.drag = null;
       if (!d || d.moved || !this.bridge.view().started || this.mapped) return;
       const w = p.positionToCamera(this.cameras.main) as Phaser.Math.Vector2, friend = this.playerAt(p);
-      if (friend) return this.approach(friend);
+      if (friend) { this.picked = friend.data.id; return; }
+      this.picked = null;
       const at = pick(w.x, w.y);
       if (!at) return this.bridge.onEmpty();
       // Dos toques seguidos en el mismo lugar: va corriendo.
@@ -398,7 +400,7 @@ export class OfficeScene extends Phaser.Scene {
     PlayerActor.beat = b;
     for (const { def, img } of this.screens) { const cine = def.id === 'cine', on = cine ? cinema : music; img.setTexture(`screen-${def.id}-${on ? 1 + (Math.floor(cine ? now / 700 : (b ?? 0) * 2) % 4) : 0}`); }
     this.cineDim?.setVisible(cinema);
-    for (const p of this.parties) p.update(b, now, floorAt(p.floor.x).id === this.shown, fx, store.players.some((q) => q.emote === 'dance' && Math.abs(q.x - p.floor.x) < 30));
+    for (const p of this.parties) p.update(b, now, floorAt(p.floor.x).id === this.shown, fx, store.players.some((q) => isDance(q.emote) && Math.abs(q.x - p.floor.x) < 30));
   }
 
   /* ───────── Luces ───────── */
@@ -441,7 +443,7 @@ export class OfficeScene extends Phaser.Scene {
     const x = at(p.x, cam.scrollX, cam.width), y = at(p.y, cam.scrollY, cam.height), w = ps.w * T * z, h = ps.h * T * z;
     const inside = (a: number, n: number, max: number) => Math.max(0, Math.min(a + n, max) - Math.max(a, 0)) / n;
     const on = wallScreen.place(v.started ? { x, y, w, h, seen: inside(x, w, vw - v.inset) * inside(y, h + w / 2, vh) } : null);
-    pick.hole.setVisible(on); pick.lines.setVisible(on);
+    pick.hole.setVisible(on); pick.lines.setVisible(on && channel !== 'cine');
   }
 
   /** Las puertas abren para quien se acerca, sale o recién sube; cerradas durante el viaje. */
@@ -469,20 +471,23 @@ export class OfficeScene extends Phaser.Scene {
     const spots = this.open(at.x, at.y) ? [at] : [at, below], hit = (f: (p: { x: number; y: number }) => boolean) => spots.some((p) => p && f(p));
     const index = THINGS.findIndex((t) => [at, below].some((p) => p && Math.abs(p.x - t.x - 0.5) < 0.9 && Math.abs(p.y - t.y - 0.5) < 0.9));
     const npc = [...(this.city?.npcs.values() ?? [])].find(({ npc: n }) => [at, below].some((p) => p && Math.abs(p.x - n.x - 0.5) < 0.9 && Math.abs(p.y - n.y - 0.5) < 0.9));
-    if (npc?.npc.does) { const to = this.beside(npc.npc); if (to) this.go(to, { type: 'npc', id: npc.npc.id, label: npc.npc.does }); return; }
+    if (npc) { const to = this.beside(npc.npc, true); if (to) this.go(to, { type: 'npc', id: npc.npc.id, label: npcLabel(npc.npc) }); return; }
     if (index >= 0) { const t = THINGS[index], to = this.beside(t); if (to) this.go(to, { type: 'thing', index, label: t.label }); return; }
     const desk = DESKS.find((d) => hit((p) => p.x >= d.x && p.x < d.x + 3 && p.y >= d.y && p.y < d.y + 1));
     const seat = SEATS.findIndex((s) => (desk ? s.desk === desk.id : hit((p) => Math.floor(p.x) === s.tile.x && Math.floor(p.y) === s.tile.y)));
     if (seat >= 0) { if (seat !== this.seat) this.go(SEATS[seat].tile, this.seatTarget(seat)); return; }
     if (this.open(at.x, at.y)) this.go({ x: Math.floor(at.x), y: Math.floor(at.y) }, null);
   }
-  private approach(a: PlayerActor) { const to = this.beside({ x: a.x, y: a.y }); if (to && this.avatar) this.go(to, { type: 'player', id: a.data.id, label: `Chocar los cinco con ${a.data.name}` }); }
-  private beside(t: Tile): Tile | null {
+  private approach(a: PlayerActor) { const to = this.beside({ x: a.x, y: a.y }); if (to && this.avatar) this.go(to, { type: 'player', id: a.data.id, went: true, label: `Chocar los cinco con ${a.data.name}` }); }
+  /** front = mejor adelante, aunque haya un mostrador en el medio. */
+  private beside(t: Tile, front = false): Tile | null {
     const x = Math.floor(t.x), y = Math.floor(t.y);
-    return [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2]].map(([a, b]) => ({ x: x + a, y: y + b })).find((q) => this.open(q.x, q.y)) ?? null;
+    return [...(front ? [[0, 1], [0, 2]] : []), [1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2]].map(([a, b]) => ({ x: x + a, y: y + b })).find((q) => this.open(q.x, q.y)) ?? null;
   }
   /** Desde el menú Mapa: camina hasta ahí, esté en el piso que esté. */
   walkTo(at: Tile) { if (!this.avatar || this.ride) return; const to = this.open(at.x, at.y) ? { x: Math.floor(at.x), y: Math.floor(at.y) } : this.beside(at); if (to) { this.go(to, null); this.browsing = false; this.bridge.onFloor(floorAt(this.avatar.x).id); } }
+  /** Va a su lugar de la pista y, al llegar, baila en pareja. */
+  duo({ x, y, facing }: Tile & { facing: Facing }) { if (!this.avatar || this.ride) return; this.browsing = false; this.go({ x: Math.floor(x), y: Math.floor(y) }, { type: 'duo', facing, label: '' }); }
   private go(to: Tile, arrival: Target | null) {
     const me = this.avatar!, path = findPath(this.walk, { x: Math.floor(me.x), y: Math.floor(me.y) }, to);
     if (!path) return;
@@ -512,9 +517,18 @@ export class OfficeScene extends Phaser.Scene {
     if (!t || !this.avatar || this.ride) return;
     if (t.type === 'stand') this.stand();
     else if (t.type === 'seat') { this.route = []; this.seat = t.index; this.seatAt = performance.now(); this.avatar.sit(t.index); this.sent.moving = false; this.bridge.store.act({ type: 'player.sit', seat: t.index }); this.bridge.onSit(); }
-    else if (t.type === 'npc') { this.bridge.onSit(); this.bridge.onTalk(t.id); }
+    else if (t.type === 'npc') {
+      this.bridge.onSit(); const n = this.city?.npcs.get(t.id);
+      if (!n || n.npc.does) this.bridge.onTalk(t.id); else { this.city!.greet(t.id); this.emote('wave'); }
+    }
+    else if (t.type === 'duo') { this.avatar.facing = t.facing; this.bridge.store.act({ type: 'player.move', x: this.avatar.x, y: this.avatar.y, facing: t.facing, moving: false }); this.bridge.store.act({ type: 'player.emote', emote: 'mix' }); }
     else if (t.type === 'pet') { this.pets.find(({ pet }) => pet.id === t.id)?.pet.pet(); this.bridge.onSit(); }
     else if (t.type === 'thing' && THINGS[t.index].kind === 'ride') this.go({ x: ENTRANCE.x - 3, y: 16 }, null);
+    else if (t.type === 'player') {
+      this.picked = null; const a = this.players.get(t.id); if (!a) return;
+      // Para chocar los cinco hay que estar al lado: si está lejos, primero va.
+      if (t.dance || t.went || Math.hypot(a.x - this.avatar.x, a.y - this.avatar.y) < 2.6) this.bridge.onUse(t); else this.approach(a);
+    }
     else if (t.type === 'ball') this.bridge.store.act({ type: 'player.kick' });
     else this.bridge.onUse(t);
   }
@@ -529,7 +543,7 @@ export class OfficeScene extends Phaser.Scene {
       this.seat = me.data.seat;
       if (this.seat === null) { me.x = me.data.x; me.y = me.data.y; me.seated = false; }
     }
-    for (const a of this.players.values()) { if (a === me) this.control(a, dt, v); else this.friend(a, dt); a.render(dt, this.bridge.voice(a.data.id)); this.react(a); }
+    for (const a of this.players.values()) { if (a === me) this.control(a, dt, v); else this.friend(a, dt); a.render(dt, this.bridge.voice(a.data.id), a === me); this.react(a); }
     if (!me) this.setTarget(null);
   }
 
@@ -581,7 +595,7 @@ export class OfficeScene extends Phaser.Scene {
     if (this.seat !== null) { me.sit(this.seat); this.findTarget(me); return; }
     if (!this.route.length) this.hurry = false;
     const run = me.data.job !== 'order' && (this.hurry || (!typing && k.SHIFT.isDown)), step = (me.x > CITY - 50 ? 6.8 : 5.2) * (run ? 1.6 : 1) * dt; // En la ciudad las distancias son largas.
-    if (dx || dy) { this.route = []; this.arrival = null; }
+    if (dx || dy) { this.route = []; this.arrival = null; this.picked = null; }
     else if (this.route.length) {
       const n = this.route[0], gx = n.x + 0.5 - me.x, gy = n.y + 0.8 - me.y, d = Math.hypot(gx, gy);
       if (d <= step) {
@@ -653,12 +667,23 @@ export class OfficeScene extends Phaser.Scene {
   /** Estás mirando otra parte del mapa, lejos de tu muñeco. */
   private browsing = false;
   emote(emote: Emote) {
-    const me = this.avatar; if (!me || (emote === 'dance' && this.seat !== null)) return;
+    const me = this.avatar; if (!me || (isDance(emote) && this.seat !== null)) return;
     if (this.free(me.x, me.y)) this.route = [];
-    this.bridge.store.act({ type: 'player.emote', emote: (emote === 'dance' || emote === 'laptop') && me.data.emote === emote ? null : emote });
+    this.bridge.store.act({ type: 'player.emote', emote: (isDance(emote) || emote === 'laptop') && me.data.emote === emote ? null : emote });
   }
 
+  /** La persona que tocaste. Acercarse a alguien no ofrece nada solo: interrumpía lo que estabas haciendo. */
+  private picked: string | null = null;
+  unpick() { this.picked = null; }
+  private pickedTarget(me: PlayerActor): boolean {
+    const a = this.picked === null ? undefined : this.players.get(this.picked), { job, duo } = me.data;
+    if (!a || duo === this.picked || job === 'fish' || job === 'bite' || Math.hypot(a.x - me.x, a.y - me.y) > 25) { this.picked = null; return false; }
+    const { id, name } = a.data, dance = inDisco(me) && inDisco(a.data);
+    this.setTarget(dance ? { type: 'player', id, dance, label: `Invitar a bailar a ${name}` } : { type: 'player', id, label: `Chocar los cinco con ${name}` }, { x: a.sx, y: a.topY });
+    return true;
+  }
   private findTarget(me: PlayerActor) {
+    if (this.pickedTarget(me)) return;
     const { store } = this.bridge;
     if (this.seat !== null) {
       const { desk } = SEATS[this.seat], free = desk && !store.state?.desks.some((d) => d.desk === desk);
@@ -668,14 +693,10 @@ export class OfficeScene extends Phaser.Scene {
     if (job === 'fish' || job === 'bite') return this.setTarget({ type: 'pull', now: job === 'bite', label: job === 'bite' ? '¡Tirar de la caña!' : 'Esperando que pique' }, { x: me.sx, y: me.topY });
     let best: Target | null = null, near = 1.9, at = { x: 0, y: 0 };
     const taken = new Set(store.players.map((p) => p.seat));
-    for (const [id, a] of this.players) {
-      // Con un amigo al lado, primero va lo que haya para usar: si no, taparía los puestos.
-      const d = Math.hypot(a.x - me.x, a.y - me.y) + 0.7;
-      if (id !== this.meId && d < (best ? near : 2.6)) { near = Math.min(d, 1.9); best = { type: 'player', id, label: `Chocar los cinco con ${a.data.name}` }; at = { x: a.sx, y: a.topY }; }
-    }
     for (const { npc, actor } of this.city?.npcs.values() ?? []) {
-      const d = Math.hypot(actor.x - me.x, actor.y - me.y);
-      if (npc.does && d < near) { near = d; best = { type: 'npc', id: npc.id, label: npc.does }; at = { x: actor.sx, y: actor.topY }; }
+      if (!npc.does) continue; // A los que solo se saluda, con un clic.
+      const d = Math.hypot(actor.x - me.x, actor.y - me.y) - 0.15;
+      if (d < near) { near = d; best = { type: 'npc', id: npc.id, label: npcLabel(npc) }; at = { x: actor.sx, y: actor.topY }; }
     }
     for (const { pet } of this.pets) { const d = Math.hypot(pet.x - me.x, pet.y - me.y) - 0.3; if (d < Math.min(near, 1.4)) { near = d; best = { type: 'pet', id: pet.id, label: `Acariciar a ${pet.name}` }; at = { x: pet.sx, y: pet.topY }; } }
     const ball = this.city?.ballAt;

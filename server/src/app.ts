@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { type IncomingMessage, type ServerResponse, createServer } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
-import { MAX, MAX_PLAYERS, type Room, type ServerMessage, cleanCode, cleanText, parseMessage, wearable, youtubeId } from '@la-ofi/core';
+import { MAX, MAX_PLAYERS, type Room, type RoomState, type ServerMessage, cleanCode, cleanText, parseMessage, wearable, youtubeId } from '@la-ofi/core';
 import { WebSocket, WebSocketServer } from 'ws';
 import { type Rooms, ownerIn } from './rooms';
 
@@ -22,6 +22,9 @@ async function askYoutube(id: string): Promise<string | null> {
 }
 
 /** Une las salas con el mundo exterior: páginas, conexiones y guardado. */
+/** El chat ya no va en la sala, pero una pestaña que quedó abierta con la versión anterior lo espera: sin esto se le cae el juego. */
+const forAll = (state: RoomState): RoomState => Object.assign({ ...state }, { chat: [] });
+
 export async function createApp({ rooms, webDir, allowedOrigins = [], behindProxy = false, songTitle = askYoutube }: AppOptions) {
   await rooms.start();
   const live = new Map<Room, Map<string, WebSocket>>();
@@ -109,7 +112,7 @@ export async function createApp({ rooms, webDir, allowedOrigins = [], behindProx
       all.delete(id); room.leave(id);
       if (!all.size && live.get(room) === all) { live.delete(room); void rooms.close(room); }
     });
-    send(ws, { type: 'hello', you: id, now: Date.now(), state: room.state, players: room.list() });
+    send(ws, { type: 'hello', you: id, now: Date.now(), state: forAll(room.state), players: room.list() });
     send(ws, { type: 'ball', ball: room.ball.state });
 
     // La voz de quienes no se pueden conectar directo: a cuántos, sus ids y el sonido. No se guarda.
@@ -132,7 +135,10 @@ export async function createApp({ rooms, webDir, allowedOrigins = [], behindProx
       if (!m) return send(ws, { type: 'rejected', reason: 'Mensaje no válido' });
       if (m.type === 'player.recall') return;
       if (m.type === 'player.join') {
-        const owner = ownerIn(code, m.token), no = room.join(id, m, owner, now, Date.now(), rooms.cardOf(m.token));
+        const owner = ownerIn(code, m.token);
+        // Una persona, un muñeco: la conexión nueva reemplaza a la anterior.
+        for (const twin of room.twins(id, owner)) { room.leave(twin); all.get(twin)?.close(4409, 'Entraste desde otro lado'); }
+        const no = room.join(id, m, owner, now, Date.now(), rooms.cardOf(m.token));
         send(ws, no ? { type: 'rejected', reason: no } : { type: 'joined', owner }); return post(room, all);
       }
       if (m.type === 'voice.signal') { const to = all.get(m.to); if (to && room.canTalk(id, m.to)) send(to, { type: 'voice.signal', from: id, data: m.data }); return; }
@@ -150,7 +156,7 @@ export async function createApp({ rooms, webDir, allowedOrigins = [], behindProx
     const now = performance.now(), dt = Math.min((now - before) / 1000, 0.5); before = now;
     for (const [room, all] of live) {
       const state = room.drainState(), players = room.drainPlayers(now);
-      if (state) { broadcast(all, { type: 'state', state }); dirty.add(room); }
+      if (state) { broadcast(all, { type: 'state', state: forAll(state) }); dirty.add(room); }
       if (players) broadcast(all, { type: 'players', players });
       post(room, all);
       const ball = room.tick(dt); if (ball) broadcast(all, { type: 'ball', ball });

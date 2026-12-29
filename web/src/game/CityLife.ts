@@ -76,7 +76,8 @@ export class CityLife {
     this.shows = store.shows;
   }
 
-  /** Un personaje responde. Lo ve solo quien le habló. */
+  /** Un personaje devuelve el saludo. Lo ve solo quien lo saludó. */
+  greet(id: string) { const n = this.npcs.get(id); if (!n) return; n.actor.data.emote = 'wave'; this.scene.time.delayedCall(2600, () => { if (n.actor.data.emote === 'wave') n.actor.data.emote = null; }); }
 
   update(dt: number, visible: boolean, music: boolean, people: Walker[]) {
     const now = performance.now();
@@ -84,7 +85,7 @@ export class CityLife {
     if (this.store.shows !== this.shows) { this.shows = this.store.shows; if (visible) this.fireworks(); }
     if (!visible) return;
     for (const n of this.npcs.values()) {
-      if (n.npc.id === 'npc-dj') n.actor.data.emote = music ? 'dance' : null;
+      if (n.npc.id === 'npc-dj') n.actor.data.emote = music ? 'mix' : null;
       n.actor.render(dt, 'npc');
     }
     for (const n of this.neighbors) this.stroll(n, dt);

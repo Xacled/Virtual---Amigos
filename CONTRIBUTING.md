@@ -51,6 +51,7 @@ La sala manda. El navegador solo adelanta el movimiento propio para que se sient
 | Cambiar pisos, paredes y colores de las salas | `web/src/game/art/world.ts` |
 | Agregar una acción nueva entre jugadores | `types.ts`, `messages.ts` y `room.ts` en `core/src` |
 | Cambiar la pantalla de juego y el mapa | `web/src/ui/hud.tsx` |
+| Agregar o cambiar bailes | `web/src/game/art/dances.ts` y `DANCES` en `core/src/messages.ts` |
 | Agregar o renombrar lugares del mapa | `core/src/places.ts` |
 | Cambiar menús y ventanas | `web/src/ui/panels.tsx` y `web/src/styles.css` |
 | Cambiar cámara, clics y caminata | `web/src/game/OfficeScene.ts` |

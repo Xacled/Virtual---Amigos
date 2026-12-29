@@ -1,5 +1,7 @@
 /** Medidas reales del reproductor: cada cuadro de 5 px del filtro es un píxel del mapa. */
 export const PLAYER_W = 400, PLAYER_H = 225;
+/** En el cine va nítido, sin filtro: el reproductor es más grande y se achica para entrar en la pantalla. */
+export const SHARP_W = 854, SHARP_H = 480;
 /** Esquina de arriba a la izquierda y medidas de frente; la inclinación de la pared la pone `place`. */
 export interface ScreenRect { x: number; y: number; w: number; h: number; /** Parte de la pantalla que está a la vista, de 0 a 1. */ seen: number }
 
@@ -14,6 +16,8 @@ class WallScreen {
   docked = false;
   /** false = se pidió verlo en grande. */
   wanted = true;
+  /** El video se ve nítido, como en el cine. */
+  sharp = false;
   subscribe = (f: () => void) => { this.listeners.add(f); return () => { this.listeners.delete(f); }; };
   attach(el: HTMLElement | null) { this.el = el; if (!el) this.docked = false; }
 
@@ -28,7 +32,7 @@ class WallScreen {
       for (const f of this.listeners) f();
     }
     // Un píxel de más por lado evita rendijas al redondear.
-    if (on) el!.style.transform = `translate(${r!.x - 1}px, ${r!.y - 1}px) skewY(26.565deg) scale(${(r!.w + 2) / PLAYER_W}, ${(r!.h + 2) / PLAYER_H})`;
+    if (on) el!.style.transform = `translate(${r!.x - 1}px, ${r!.y - 1}px) skewY(26.565deg) scale(${(r!.w + 2) / (this.sharp ? SHARP_W : PLAYER_W)}, ${(r!.h + 2) / (this.sharp ? SHARP_H : PLAYER_H)})`;
     return on;
   }
 }

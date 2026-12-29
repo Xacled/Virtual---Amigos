@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { type Emote, type Facing, type Player, SEATS, TREATS } from '@la-ofi/core';
+import { type Emote, type Facing, type Player, SEATS, TREATS, danceAt, isDance } from '@la-ofi/core';
 import { DENSITY, FOOT, FRAME_H, type Move, avatarKey, characterFrame, framesOf, tallness } from './art/character';
 import { type VoiceMark, bubbleCanvas, emojiCanvas, tagCanvas, textSize } from './art/overlays';
 import { settle } from './seating';
@@ -84,7 +84,7 @@ export class PlayerActor {
   }
   /** Acomoda al muñeco propio en una silla. */
   sit(seat: number) { const s = SEATS[seat]; this.x = s.tile.x + 0.5; this.y = s.tile.y + 0.8; this.facing = s.facing; this.moving = false; this.seated = true; }
-  render(dt: number, mark: VoiceMark) {
+  render(dt: number, mark: VoiceMark, mine = false) {
     this.t += dt;
     const { emote, name, job, treat } = this.data, bubble = job === 'bite' ? '❗' : this.data.bubble, at = feet(this.x, this.y - 0.3), { depth } = at;
     // Sentado, cada mueble tiene su altura y su lugar donde apoyarse.
@@ -92,11 +92,14 @@ export class PlayerActor {
     const x = (this.sx = Math.round(at.x + (on ? on.u - on.v : 0))), y = (this.sy = Math.round(at.y + (on ? (on.u + on.v) / 2 - on.z : 0)));
     // Las dos vistas de frente y las dos de espalda; flip = mira hacia la izquierda.
     const dir = this.facing === 'up' || this.facing === 'left' ? 'up' : 'down', flip = this.facing === 'down' || this.facing === 'left', rod = job === 'fish' || job === 'bite';
-    const [action, fps]: [Move, number] = this.moving ? [job === 'order' ? 'haul' : this.running ? 'run' : 'walk', this.running ? 26 : 23] : this.seated ? ((emote && SITTING[emote]) ?? (emote || bubble ? ['type', 16] : ['sit', 4])) : rod ? ['fish', 3] : job === 'order' ? ['hold', 1.5]
-      : emote === 'dance' ? ['dance', 0] : emote === 'wave' ? ['wave', 10] : emote === 'sip' ? ['sip', 3] : emote === 'five' ? ['five', 1] : emote === 'clap' ? ['clap', 14] : emote === 'wow' ? ['cheer', 10] : emote === 'laugh' || emote === 'love' ? ['laugh', 11] : emote === 'laptop' ? ['laptop', 14] : emote === 'happy' ? ['happy', 9] : emote === 'think' || emote === 'angry' || emote === 'sad' ? [emote, 3] : bubble ? ['chat', 8] : ['idle', 5];
+    const tempo = PlayerActor.beat ?? this.t * 1.8;
+    const [action, fps]: [Move, number] = this.moving ? [job === 'order' ? 'haul' : this.running ? 'run' : 'walk', this.running ? 26 : 23] : this.seated ? ((emote && SITTING[emote]) ?? (emote || bubble ? ['type', 16] : ['sit', 4])) : rod ? ['fish', 3] : job === 'order' && !emote ? ['hold', 1.5]
+      : isDance(emote) ? [danceAt(emote, this.data.duo && this.data.duo < this.data.id ? this.data.duo : this.data.id, tempo), 0] : emote === 'wave' ? ['wave', 10] : emote === 'sip' ? ['sip', 3] : emote === 'five' ? ['five', 1] : emote === 'clap' ? ['clap', 14] : emote === 'wow' ? ['cheer', 10] : emote === 'laugh' || emote === 'love' ? ['laugh', 11] : emote === 'laptop' ? ['laptop', 14] : emote === 'happy' ? ['happy', 9] : emote === 'think' || emote === 'angry' || emote === 'sad' ? [emote, 3] : bubble ? ['chat', 8] : ['idle', 5];
     const move = on?.low ? (`${action}Low` as Move) : action;
     // Todos los que bailan van juntos, al compás. De frente, que el paso ya gira solo.
-    const facing = move === 'dance' ? 'down' : emote === 'wave' && dir === 'up' ? 'down' : this.facing, frame = move === 'dance' ? Math.floor((PlayerActor.beat ?? this.t * 1.8) * 4) % 32 : Math.floor(this.t * fps) % framesOf(move), key = ensureFrame(this.scene, this.look, facing, move, frame, this.body.texture.key);
+    const dancing = isDance(move as Emote), facing = dancing ? 'down' : emote === 'wave' && dir === 'up' ? 'down' : this.facing, 
+      // En la bachata de a dos, el que está espejado arranca para el otro lado: así van juntos.
+      ahead = move === 'bachata' && this.data.duo && flip ? 16 : 0, frame = dancing ? (Math.floor(tempo * 4) + ahead) % framesOf(move) : Math.floor(this.t * fps) % framesOf(move), key = ensureFrame(this.scene, this.look, facing, move, frame, this.body.texture.key);
     const lit = this.hidden ? null : PlayerActor.light(this.x, this.y);
     this.body.setTexture(key).setPosition(x, y + 1).setDepth(depth).setVisible(!this.hidden).setTint(lit?.tint ?? 0xffffff);
     this.shadow.setPosition(x, y).setDepth(depth - 0.5).setVisible(!this.seated && !this.hidden);
@@ -105,14 +108,16 @@ export class PlayerActor {
     const shines = !!lit && lit.shine > 0.02 && !this.seated; this.mirror.setVisible(shines);
     if (shines) this.mirror.setTexture(key).setPosition(x, y).setTint(lit.tint).setAlpha(lit.shine);
     this.gear.setVisible(!!(job || treat) && !this.hidden);
-    if (job) this.gear.setScale(1).setTexture(rod ? `gear-${job}` : 'gear-order').setOrigin(rod ? (flip ? 22 / 26 : 4 / 26) : 0.5, rod ? 18 / 34 : 1).setFlipX(rod && !flip).setPosition(x + (rod ? (flip ? -5 : 5) : flip ? -5 : 5), y - (rod ? 11 : 8)).setDepth(depth + (dir === 'up' ? -0.3 : 0.3));
+    // Para bailar o hacer un gesto, deja el pedido en el piso, al lado.
+    if (job === 'order' && emote && !this.moving && !this.seated) this.gear.setScale(1).setTexture('gear-order').setOrigin(0.5, 1).setFlipX(false).setPosition(x + (flip ? -13 : 13), y + 2).setDepth(depth + 0.3);
+    else if (job) this.gear.setScale(1).setTexture(rod ? `gear-${job}` : 'gear-order').setOrigin(rod ? (flip ? 22 / 26 : 4 / 26) : 0.5, rod ? 18 / 34 : 1).setFlipX(rod && !flip).setPosition(x + (rod ? (flip ? -5 : 5) : flip ? -5 : 5), y - (rod ? 11 : 8)).setDepth(depth + (dir === 'up' ? -0.3 : 0.3));
     else if (treat) {
       const key = `label-treat-${treat}`; if (!this.scene.textures.exists(key)) this.scene.textures.addCanvas(key, emojiCanvas(TREATS.find((c) => c.id === treat)?.icon ?? '❔'));
       // En la mano que queda del lado de la cámara; de espaldas asoma apenas.
       this.gear.setTexture(key).setOrigin(0.5).setFlipX(false).setScale(0.34).setPosition(x + (flip ? -7 : 7), y - 11 + (this.seated ? 2 : 0)).setDepth(depth + (dir === 'up' ? -0.3 : 0.3));
     }
     const px = 1 / this.scene.cameras.main.zoom; // Un píxel de pantalla, en píxeles del mapa.
-    this.tag.set(name && !PlayerActor.bare && (mark !== 'npc' || px <= 1.2) ? `${mark}|${name}` : ''); this.bubble.set((!PlayerActor.bare && bubble) || '');
+    this.tag.set(name && !PlayerActor.bare && (mark !== 'npc' || px <= 1.2) ? `${mark}${mine ? '+' : ''}|${name}` : ''); this.bubble.set((!PlayerActor.bare && bubble) || '');
     const top = y - 35 - Math.round((tallness(this.data.look) - 1) * 16) + (this.seated ? 5 : 0);
     this.bubble.img.setScale(px).setPosition(x, top).setDepth(9600 + y);
     const above = top - (bubble ? (this.bubble.img.height + 2) * px : 1);

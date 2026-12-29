@@ -1,7 +1,7 @@
 import { type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { AVATAR_DEFAULTS, AVATAR_OPTIONS, type AvatarLook, CLOTHES, MAX, allowed, wearable } from '@la-ofi/core';
 import { type Item, SWATCHES, avatarKey, tallness } from '../game/art/character';
-import { Doll, Glyph, type GlyphName, Thing, skyline } from './creatorArt';
+import { Doll, Glyph, type GlyphName, Thing } from './creatorArt';
 import { useFrom, useStore, useUi } from './hooks';
 import { Button } from './kit';
 import { Recover } from './life';
@@ -86,7 +86,7 @@ export function Creator({ title, action, onDone, onClose, recover = false }: { t
       <div className="three" role="group" aria-label="Género">{([[0, 'male'], [1, 'female'], [2, 'spark']] as const).map(([i, g]) => <button type="button" key={i} aria-pressed={look.gender === i} onClick={() => set({ gender: i })}><Glyph name={g} size={24} />{NAMES.gender[i]}</button>)}</div>
       <p className="hint">Cambia la silueta. El pelo y la ropa son para todos.</p>
       <h4>Complexión</h4>
-      <div className="builds" role="group" aria-label="Complexión">{options('build').map((i) => <button type="button" key={i} aria-pressed={look.build === i} aria-label={NAMES.build[i]} title={NAMES.build[i]} onClick={() => set({ build: i })}><Doll flat={look.build === i ? '#f5bf45' : '#9d8bbd'} crop="body" id={avatarKey({ ...look, height: 5, outfit: 6, extra: 0, more: 0, shoes: 0, style: 0, build: i })} /></button>)}</div>
+      <div className="builds" role="group" aria-label="Complexión">{options('build').map((i) => <button type="button" key={i} aria-pressed={look.build === i} aria-label={NAMES.build[i]} title={NAMES.build[i]} onClick={() => set({ build: i })}><Doll flat={look.build === i ? '#23478c' : '#a3b4ba'} crop="body" id={avatarKey({ ...look, height: 5, outfit: 6, extra: 0, more: 0, shoes: 0, style: 0, build: i })} /></button>)}</div>
       <h4 id="av-tall">Estatura</h4>
       <div className="tall"><Glyph name="person" size={24} /><input type="range" aria-labelledby="av-tall" aria-valuetext={`${Math.round(tallness(look) * 100)} por ciento`} min={0} max={AVATAR_OPTIONS.height - 1} value={look.height} onChange={(e) => { const height = +e.target.value; setLook((l) => ({ ...l, height })); }} /><Glyph name="person" size={36} /><output>{Math.round(tallness(look) * 100)} %</output></div>
       <h4>Expresión</h4>
@@ -101,7 +101,7 @@ export function Creator({ title, action, onDone, onClose, recover = false }: { t
 
   return (
     <section className={`maker box ${big ? 'big' : ''}`} role="dialog" aria-label={title}>
-      <header style={{ '--sky': skyline() } as React.CSSProperties}>
+      <header>
         <span className="badge"><Glyph name="hanger" size={36} /></span>
         <div className="grow"><h2>{title}</h2><p>Personalizá tu avatar y comenzá tu historia en La Ofi</p></div>
         {onClose && <button type="button" className="close" aria-label="Cerrar" onClick={() => { play('click'); onClose(); }}>X</button>}

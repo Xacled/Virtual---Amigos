@@ -1,4 +1,5 @@
 import { AVATAR_DEFAULTS, type AvatarLook, type Facing } from '@la-ofi/core';
+import { DANCE_MOVES } from './dances';
 import { C } from './palette';
 import { type Paint, type Part, type Stamp, type V3, ball, box, column, limb, render, turn } from './solid';
 
@@ -63,7 +64,7 @@ export function avatarKey(l: AvatarLook): string {
 export const LOOKS: Record<string, Look> = {};
 
 /** Cómo está parado: manos y pies son metas; codos y rodillas se acomodan solos. */
-interface Pose {
+export interface Pose {
   /** Giro extra del cuerpo, y de los hombros y la cabeza respecto de la cadera. */
   spin?: number; twist?: number; look?: number; nod?: number; tilt?: number;
   /** Sube y baja la cadera; la corre al costado; inclina el tronco hacia adelante y al costado. */
@@ -110,8 +111,7 @@ const MOVES = {
   sitWow: [4, (p) => ({ sit: true, face: 'wow', nod: -0.1, hands: [[-1.4, 4, -1.4 + wave(p) * 0.4], [1.4, 4, -1.4 + wave(p) * 0.4]] })],
   sitAngry: [4, () => ({ sit: true, face: 'angry', nod: 0.08, hands: [[4.4, 3.9, -4], [-4.4, 3.9, -3.2]] })],
   sitSad: [4, (p) => ({ sit: true, face: 'sad', nod: 0.26, lean: 0.08, z: wave(p) * 0.12, hands: [[0.6, 4.2, -5.6], [-0.6, 4.2, -5.6]] })],
-  // Ocho tiempos de música, cuatro cuadros por tiempo.
-  dance: [32, (p) => groove(p * 8)],
+  ...DANCE_MOVES,
 } satisfies Record<string, [number, (p: number) => Pose]>;
 type Base = keyof typeof MOVES;
 /** Los de estar sentado tienen también su versión en el piso, con las piernas estiradas. */
@@ -127,16 +127,6 @@ function stride(p: number, hands: [V3, V3]): Pose {
   const foot = (at: number, x: number): V3 => [x, wave(p, 1, at + 0.25) * 3.4, Math.max(0, -wave(p, 1, at)) * 1.7];
   return { z: Math.abs(wave(p, 1, 0.25)) * -0.7, lean: 0.035, twist: wave(p, 1, 0.25) * 0.07, hands, feet: [foot(0, 0), foot(0.5, 0)] };
 }
-/** b = tiempo de la música: cae al piso justo en el golpe. */
-function groove(b: number): Pose {
-  const beat = Math.floor(b), f = b - beat, side = beat % 2 ? 1 : -1, drop = Math.exp(-f * 3), z = -1.3 * drop + 0.1, m: Pose = { z, mouth: 'smile' };
-  const step: [V3, V3] = side > 0 ? [[-1.4, 0, (1 - drop) * 1.8], [1.4, 0, 0]] : [[-1.4, 0, 0], [1.4, 0, (1 - drop) * 1.8]];
-  if (beat < 2) return { ...m, sway: side * 1.2, side: side * 0.06, feet: step, hands: side > 0 ? [[0.6, 3.6, -4.6], [5, 2, 4.8]] : [[-5, 2, 4.8], [-0.6, 3.6, -4.6]] };
-  if (beat < 4) return { ...m, twist: side * 0.28 * (0.4 + drop), look: -side * 0.18, feet: step, hands: [[0.4, 4.6, -3 + side * 1.4], [-0.4, 4.6, -3 - side * 1.4]] };
-  if (beat < 6) return { ...m, mouth: 'open', sway: side * 1.2, side: side * 0.07, nod: -0.08, feet: [[-1.4, 0, 0], [1.4, 0, 0]], hands: [[-5 + side * 0.9, 1.6, 4.8], [5 + side * 0.9, 1.6, 4.8]] };
-  return { ...m, mouth: 'open', sway: -side, feet: step, hands: [[-6, 2.4, -1 + side * 2.6], [6, 2.4, -1 - side * 2.6]] };
-}
-
 /** Gestos de una sola mano. */
 const ONE_HAND = new Set<Move>(['wave', 'five', 'chat']);
 /** Hacia dónde mira en pantalla cada dirección del plano. */

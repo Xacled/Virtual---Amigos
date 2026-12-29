@@ -34,13 +34,14 @@ export interface RoomState {
   films: Song[];
   /** La película del cine: va aparte de la música. */
   cinema: { id: string; startedAt: number } | null;
-  chat: ChatLine[];
   /** El mejor puntaje de Jueguitos. */
   record: { name: string; score: number } | null;
 }
 
 export type Reaction = 'laugh' | 'love' | 'clap' | 'wow' | 'happy' | 'think' | 'angry' | 'sad';
-export type Emote = 'dance' | 'wave' | 'sip' | 'five' | 'laptop' | Reaction;
+export type Dance = 'dance' | 'robot' | 'disco' | 'cumbia' | 'twist' | 'pogo' | 'trompo' | 'ola' | 'bachata';
+/** 'mix' = un baile al azar, que cambia solo cada ocho tiempos. */
+export type Emote = Dance | 'mix' | 'wave' | 'sip' | 'five' | 'laptop' | Reaction;
 /** open = se lo escucha; muted = solo escucha. */
 export type VoiceMode = 'open' | 'muted';
 /** Lo que dos navegadores se dicen para hablar directo entre ellos. n identifica la llamada. */
@@ -89,6 +90,8 @@ export interface Player {
   job: Job | null;
   /** Lo que está comiendo o lleva en la mano: id de TREATS. */
   treat: string | null;
+  /** Con quién baila en pareja: hacen los mismos pasos. */
+  duo?: string | null;
 }
 
 export type PlayerMessage =
@@ -100,6 +103,9 @@ export type PlayerMessage =
   | { type: 'player.say'; text: string }
   /** Chocar los cinco con alguien que está cerca. */
   | { type: 'player.five'; id: string }
+  /** Invitar a bailar a alguien que también está en la discoteca, y contestarle. */
+  | { type: 'player.invite'; id: string }
+  | { type: 'player.answer'; id: string; yes: boolean }
   | { type: 'player.roll' }
   | { type: 'player.kick' }
   | { type: 'player.score' }
@@ -144,8 +150,14 @@ export type ServerMessage =
   | { type: 'joined'; owner: string }
   /** Solo le llegan a su dueño. */
   | { type: 'profile'; profile: Profile; order: Order | null }
+  /** Le llega solo a quien está en ese momento: el que entra después no ve lo de antes. */
+  | { type: 'chat'; line: ChatLine }
   | { type: 'news'; text: string; /** Lo que ganó, si ganó algo. */ coins?: number }
   | { type: 'ball'; ball: BallState }
   | { type: 'fireworks' }
+  /** Alguien te invita a bailar; vence en ms. */
+  | { type: 'invite'; from: string; ms: number }
+  /** Aceptaron: tu lugar en la pista y hacia dónde mirar. */
+  | { type: 'duo'; x: number; y: number; facing: Facing }
   | { type: 'voice.signal'; from: string; data: VoiceSignal }
   | { type: 'rejected'; reason: string };

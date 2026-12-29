@@ -2,13 +2,13 @@ import { C } from './palette';
 import { Px } from './pixels';
 
 /* Los textos de la gente no son parte del mapa: miden siempre lo mismo en pantalla, con cualquier zoom. */
-const FACE = "'Jersey 15', 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', monospace";
+const FACE = "'La Ofi Numeros', 'Jersey 15', 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', monospace";
 let k = 1, SIZE = 16, LINE = 15, FONT = `${SIZE}px ${FACE}`;
 /** Acompaña el tamaño de la interfaz. Los carteles ya hechos se vuelven a dibujar solos. */
 export function setTextSize(n: number) { k = n; SIZE = Math.round(16 * n); LINE = Math.round(15 * n); FONT = `${SIZE}px ${FACE}`; }
 export const textSize = () => k;
 /** Hay que esperarla antes de dibujar: un cartel ya hecho no cambia de letra solo. */
-export const loadFont = () => Promise.race([Promise.all(['16px "Jersey 15"', '16px "Jersey 25"', '16px VT323'].map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 3000))]).catch(() => {});
+export const loadFont = () => Promise.race([Promise.all(['16px "La Ofi Numeros"', '16px "Jersey 15"', '16px "Jersey 25"'].map((f) => document.fonts.load(f, 'A6'))), new Promise((r) => setTimeout(r, 3000))]).catch(() => {});
 const pen = document.createElement('canvas').getContext('2d')!;
 const width = (t: string) => { pen.font = FONT; return Math.ceil(pen.measureText(t).width); };
 
@@ -31,7 +31,7 @@ function box(lines: { text: string; color: string }[], o: { bg: string; padX: nu
   if (o.tail) {
     r(2, 0, w - 4, h, C.ink); r(0, 2, w, h - 4, C.ink); r(2, 2, w - 4, h - 4, o.bg);
     const m = w / 2; r(m - 5, h - 2, 10, 3, C.ink); r(m - 3, h + 1, 6, 2, C.ink); r(m - 1, h + 3, 2, 2, C.ink); r(m - 3, h - 2, 6, 2, o.bg); r(m - 1, h, 2, 2, o.bg);
-  } else { r(0, 0, w, h, C.ink); if (o.line) r(1, h - 1, w - 2, 1, o.line); }
+  } else { r(0, 0, w, h, o.bg); if (o.line) r(1, h - 1, w - 2, 1, o.line); }
   if (o.dot) r(padX, (h >> 1) - 3, 6, 6, o.dot);
   g.font = FONT; g.textBaseline = 'alphabetic';
   lines.forEach((l, i) => { g.fillStyle = l.color; g.fillText(l.text, Math.round((w + dot - width(l.text)) / 2), padY + i * LINE + Math.round(12 * k)); });
@@ -42,9 +42,10 @@ export const bubbleCanvas = (text: string) => box(wrap(text, 170 * k).map((t) =>
 /** Cómo está alguien en la voz: '' = no está. */
 export type VoiceMark = '' | 'npc' | 'open' | 'muted' | 'talking';
 const DOTS: Record<VoiceMark, string | undefined> = { '': undefined, npc: undefined, open: C.slate, muted: C.red, talking: C.lime };
-/** Llega como "marca|nombre". */
+/** Llega como "marca|nombre", o "marca+|nombre" si sos vos: el tuyo va en amarillo, para encontrarte entre la gente. */
 export function tagCanvas(text: string) {
-  const at = text.indexOf('|'), mark = text.slice(0, at) as VoiceMark;
+  const at = text.indexOf('|'), mine = text[at - 1] === '+', mark = text.slice(0, mine ? at - 1 : at) as VoiceMark;
+  if (mine) return box([{ text: text.slice(at + 1), color: C.ink }], { bg: C.gold, padX: 4, padY: 0, line: mark === 'talking' ? C.green : C.amber, dot: mark === 'talking' ? C.green : DOTS[mark] });
   return box([{ text: text.slice(at + 1), color: mark === 'talking' ? C.lime : mark === 'npc' ? C.gold : C.bone }], { bg: C.ink, padX: 4, padY: 0, line: mark === 'talking' ? C.lime : C.gold, dot: DOTS[mark] });
 }
 /** Dibujito que sube desde la cabeza de quien reacciona. */

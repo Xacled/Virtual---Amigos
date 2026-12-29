@@ -98,7 +98,7 @@ export class VoiceChat {
   private sync() {
     if (this.state.status === 'off') return;
     const { store } = this;
-    if (store.connection === 'idle' || store.connection === 'missing' || store.connection === 'full') return this.leave();
+    if (store.connection === 'idle' || store.connection === 'missing' || store.connection === 'full' || store.connection === 'moved') return this.leave();
     if (this.state.status !== 'on') return;
     if (store.me !== this.me) {
       // Tras un corte uno vuelve con otro id: las llamadas empiezan de nuevo.

@@ -34,7 +34,10 @@ test('dos amigos en una sala, otra sala aparte, y todo sigue después de reinici
     await b.until(() => b.last('players')?.players.length === 2); await c.until(() => c.last('joined'));
     a.send({ type: 'player.say', text: 'hola' }); a.send({ type: 'desk.claim', desk: 'qa', title: 'Jefa' }); a.send({ type: 'playlist.add', url: 'https://youtu.be/dQw4w9WgXcQ' });
     await b.until(() => b.last('state')?.state.playlist[0]?.title === 'Un tema');
-    const s = b.last('state')!.state; assert.equal(s.chat[0].text, 'hola'); assert.equal(s.desks[0].title, 'Jefa');
+    const s = b.last('state')!.state; assert.deepEqual((s as { chat?: unknown }).chat, [], 'lo espera la versión anterior'); assert.equal((await b.until(() => b.last('chat'))).line.text, 'hola'); assert.ok(!c.last('chat'));
+    const late = connect(base, code); await late.until(() => late.last('hello')); late.send({ type: 'player.join', name: 'Tarde', look, token: 'token-secreto-de-tarde' }); await late.until(() => late.last('joined'));
+    b.send({ type: 'player.say', text: 'llegaste' }); assert.equal((await late.until(() => late.last('chat'))).line.text, 'llegaste'); assert.equal(late.got.filter((m) => m.type === 'chat').length, 1); late.ws.close();
+    assert.equal(s.desks[0].title, 'Jefa');
     b.ws.close(); await a.until(() => a.last('players')?.players.length === 1);
     assert.ok(!c.last('state') && c.last('players')!.players.length === 1, 'las salas no se mezclan');
     assert.ok(!JSON.stringify(a.got).includes('token-secreto'), 'la clave no se comparte');
@@ -47,6 +50,9 @@ test('dos amigos en una sala, otra sala aparte, y todo sigue después de reinici
     d.send({ type: 'player.join', name: 'Anita', look, token: 'token-secreto-de-ana' });
     assert.equal((await d.until(() => d.last('joined'))).owner, h.state.desks[0].owner);
     await d.until(() => d.last('state')?.state.desks[0].name === 'Anita');
+    // Entrar otra vez, desde otra pestaña, reemplaza a la anterior
+    const d2 = connect(base, code); await d2.until(() => d2.last('hello')); d2.send({ type: 'player.join', name: 'Anita', look, token: 'token-secreto-de-ana' });
+    assert.equal(await d.until(() => d.closed()), 4409); await d2.until(() => d2.last('players')?.players.length === 1 && d2.last('joined'));
     // Su ficha también volvió, y con la clave se la puede preguntar antes de entrar
     assert.equal((await d.until(() => d.last('profile'))).profile.name, 'Anita');
     const ask = async (body: object) => (await (await fetch(`http://${base}/api/me`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json()) as { profile: { name: string; coins: number } | null };
