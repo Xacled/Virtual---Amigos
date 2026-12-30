@@ -174,9 +174,6 @@ export const CITY_THINGS: Thing[] = [
 export function walkCity(fill: (x: number, y: number, w: number, h: number, v: boolean) => void) {
   fill(CITY + 1, 2, CITY_W - 2, COAST.shore - 3, true);
   fill(CITY + PIER.x, PIER.y, PIER.w, PIER.h, true);
-  // Lo que queda detrás de un edificio no se ve: no se pisa.
-  for (const f of FRONTS) fill(CITY + f.x, f.y - 1, f.w, 1, false);
-  fill(CITY + PARKING.x, PARKING.y + 3, PARKING.w, 3, false); fill(CITY + LOCALS[0], 54, 20, 1, false);
   fill(CITY + TAXI.x, TAXI.y, TAXI.w, TAXI.h, false);
   for (const n of CITY_NPCS) fill(n.x, n.y, 1, 1, false);
 }
