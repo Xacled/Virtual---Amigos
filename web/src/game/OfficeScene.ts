@@ -399,7 +399,7 @@ export class OfficeScene extends Phaser.Scene {
     input.addPointer(1);
     this.keys = this.input.keyboard!.addKeys('W,A,S,D,UP,LEFT,DOWN,RIGHT,SHIFT', false) as Record<string, Phaser.Input.Keyboard.Key>;
     // El navegador no saca el cursor de una caja de texto al tocar el mapa: se saca acá.
-    input.on('pointerdown', (p: Phaser.Input.Pointer) => { if (this.typing()) (document.activeElement as HTMLElement).blur(); if (p.button === 2) return; if (!input.pointer2.isDown && this.decor.down(p.positionToCamera(this.cameras.main) as Phaser.Math.Vector2, p.x, p.y)) return; this.drag = { x: p.x, y: p.y, cx: this.center.x, cy: this.center.y, moved: false }; this.pinch = 0; });
+    input.on('pointerdown', (p: Phaser.Input.Pointer) => { if (this.typing()) (document.activeElement as HTMLElement).blur(); if (p.button === 2) { this.order(p); return; } if (!input.pointer2.isDown && this.decor.down(p.positionToCamera(this.cameras.main) as Phaser.Math.Vector2, p.x, p.y)) return; this.drag = { x: p.x, y: p.y, cx: this.center.x, cy: this.center.y, moved: false }; this.pinch = 0; });
     input.on('pointermove', (p: Phaser.Input.Pointer) => {
       const [a, b] = [input.pointer1, input.pointer2];
       if (a.isDown && b.isDown) {
@@ -425,17 +425,25 @@ export class OfficeScene extends Phaser.Scene {
       if (this.decor.building) { this.decor.tap(w); return; }
       if (friend) { this.picked = friend.data.id; return; }
       this.picked = null;
-      const at = pick(w.x, w.y);
-      if (!at) return this.bridge.onEmpty();
-      // Dos toques seguidos en el mismo lugar: va corriendo.
-      const now = performance.now(); this.hurry = now - this.tap.at < 380 && Math.hypot(p.x - this.tap.x, p.y - this.tap.y) < 28; this.tap = { at: now, x: p.x, y: p.y };
-      this.walkAvatar(at, pick(w.x, w.y + 14), w);
+      if (!pick(w.x, w.y)) return this.bridge.onEmpty();
+      // Con el dedo se camina tocando; con el mouse, con el botón derecho.
+      if (p.wasTouch) this.order(p); else if (!this.told) { this.told = true; this.bridge.store.notice('Para caminar, usa el clic derecho'); }
     });
     input.on('wheel', (p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
       if (!this.bridge.view().started || this.time.now - this.time0 < 160 || Math.abs(dy) < 4) return;
       this.time0 = this.time.now;
       this.zoomBy(dy < 0 ? 1 : -1, p);
     });
+  }
+  /** Ya se le avisó con qué botón se camina. */
+  private told = false;
+  /** Manda a tu muñeco al lugar señalado. Dos veces seguidas en el mismo lugar: va corriendo. */
+  private order(p: Phaser.Input.Pointer) {
+    if (!this.bridge.view().started || this.mapped || this.decor.building) return;
+    const w = p.positionToCamera(this.cameras.main) as Phaser.Math.Vector2, friend = this.playerAt(p), at = pick(w.x, w.y); if (!at) return;
+    const now = performance.now(); this.hurry = now - this.tap.at < 380 && Math.hypot(p.x - this.tap.x, p.y - this.tap.y) < 28; this.tap = { at: now, x: p.x, y: p.y };
+    this.picked = null; if (!p.wasTouch) this.told = true;
+    if (friend) { const to = this.beside({ x: friend.x, y: friend.y }); if (to) this.go(to, null); } else this.walkAvatar(at, pick(w.x, w.y + 14), w);
   }
   private playerAt(p: Phaser.Input.Pointer) {
     const w = p.positionToCamera(this.cameras.main) as Phaser.Math.Vector2;
