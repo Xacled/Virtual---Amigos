@@ -88,6 +88,7 @@ const PLANS: Record<CityRoomId, Plan> = {
 };
 
 export const VENUES: Venue[] = [];
+export const venueOf = (id: CityRoomId) => VENUES.find((v) => v.id === id)!;
 /** Lo que ocupa lugar y no es una silla. */
 export const VENUE_PROPS: Prop[] = [];
 export const VENUE_SEATS: Seat[] = [];
@@ -110,8 +111,12 @@ FRONTS.forEach((f, n) => {
   for (const [id, name, a, b, facing, l, more] of plan.folk) VENUE_NPCS.push({ id: `npc-${id}`, name, x: X + a, y: Y + b, facing, look: { skin: l[0], hair: l[1], style: l[2], outfit: l[3], color: l[4], pants: l[5] ?? 1, extra: l[6] ?? 0 } satisfies AvatarLook, ...more });
   VENUES.push(v);
 });
+/** Las mesas del restaurante, y en cuál de sus sillas está sentado el cliente. x, y = el medio de la mesa. */
+export const TABLES = venueOf('resto').fittings.filter((f) => f.kind === 'mesa').map((f, n) => {
+  const near = VENUE_SEATS.filter((s) => s.chair && s.tile.x >= f.x - 1 && s.tile.x <= f.x + f.w && s.tile.y >= f.y - 1 && s.tile.y <= f.y + f.h);
+  return { x: f.x + (f.w - 1) / 2, y: f.y + (f.h - 1) / 2, guest: near[n % near.length] };
+});
 export const VENUES_END = HOMES_END + VENUES.length * STEP;
-export const venueOf = (id: CityRoomId) => VENUES.find((v) => v.id === id)!;
 /** El local donde cae esa columna de la grilla, o null. */
 export const venueAt = (x: number): Venue | null => (x < HOMES_END - 50 ? null : VENUES[Math.floor((x - HOMES_END + 50) / STEP)] ?? null);
 

@@ -1,18 +1,19 @@
 import { Ball } from './ball';
-import { DESKS, GRID_H, SEATS, THINGS, buildWalkable, inDisco, playsMusic, roomAt, seatBy, throughPortal } from './office';
+import { DESKS, GRID_H, GUESTS, SEATS, THINGS, buildWalkable, inDisco, playsMusic, roomAt, seatBy, throughPortal } from './office';
 import { MAX, isDance } from './messages';
 import { MAX_PIECES, STOCK, cantPut, homeAt, homeOf, itemsOf, layoutOf, levelAt, nearest } from './casas';
 import { GROUNDS, PIECES, WALLS } from './muebles';
-import { ANCHOA, BAG, CATCHES, CLOTHES, COINS, DROPS, FISHING, INVITE, STALLS, TANO, TREATS, TREAT_MS, bagSize, dayOf, makeOrder, pickCatch, wearable } from './life';
+import { ANCHOA, BAG, CATCHES, CLOTHES, COINS, DROPS, FISHING, INVITE, STALLS, TANO, TITO, TREATS, TREAT_MS, bagSize, dayOf, makeOrder, makeTray, nextPlate, pickCatch, wearable } from './life';
 import { People } from './people';
 import { CITY, CITY_THINGS } from './city';
 import { DISCO_FLOOR } from './locales';
-import type { ClientMessage, Facing, HomeClaim, HomeId, Order, Placed, Player, Profile, Request, RoomCommand, RoomState, ServerMessage, WorkMessage } from './types';
+import type { Work, ClientMessage, Facing, HomeClaim, HomeId, Order, Placed, Player, Profile, Request, RoomCommand, RoomState, ServerMessage, WorkMessage } from './types';
 import { youtubeId } from './youtube';
 import { hearing } from './voice';
 
 /** Un puesto por persona: entran tantos como escritorios. */
 export const MAX_PLAYERS = DESKS.length;
+const carries = (job: Player['job']) => job === 'order' || job === 'serve';
 const FISH_SPOT = CITY_THINGS.find((t) => t.kind === 'fish')!, SHOP = CITY_THINGS.find((t) => t.kind === 'shop')!;
 const MAX_SONGS = 50, WAVE_MS = 1600;
 /** Cuántos pedidos puede tener cada uno en la cola, y hasta cuánta gente se salta sin votar. */
@@ -125,7 +126,7 @@ export class Room {
     else {
       this.people.enter(key);
       const inside = homeAt(m.x ?? 0), at = m.x !== undefined && m.y !== undefined && this.free(m.x, m.y) && !(inside && this.shut(inside.id, owner)) ? { x: m.x, y: m.y } : START;
-      this.players.set(id, { id, name: m.name, look, owner, ...at, facing: 'down', moving: false, seat: null, emote: 'wave', bubble: null, voice: null, job: this.orders.has(owner) ? 'order' : null, bubbleUntil: 0, emoteUntil: now + WAVE_MS, biteAt: 0, treat: null, treatUntil: 0, card: key, rev: -1 });
+      this.players.set(id, { id, name: m.name, look, owner, ...at, facing: 'down', moving: false, seat: null, emote: 'wave', bubble: null, voice: null, job: this.carried(owner), bubbleUntil: 0, emoteUntil: now + WAVE_MS, biteAt: 0, treat: null, treatUntil: 0, card: key, rev: -1 });
     }
     if (this.newDay(card, date)) { card.coins += COINS.daily; const p = this.players.get(id)!, all = born ? card.coins : COINS.daily; this.tell(p, born ? `Recibiste ${all} monedas para empezar` : `Premio del día: ${all} monedas`, all); }
     // Si la sala perdió el registro de su casa, no pierde lo que pagó.
@@ -135,8 +136,10 @@ export class Room {
     this.moved = true;
     return null;
   }
+  /** Lo que lleva en las manos por su trabajo. */
+  private carried(owner: string) { const o = this.orders.get(owner); return !o ? null : DROPS[o.to].table ? 'serve' : 'order'; }
   /** Al cambiar el día se puede volver a trabajar. */
-  private newDay(p: Profile, date: number) { const day = dayOf(date); if (p.day === day) return false; p.day = day; p.earned = { order: 0, fish: 0 }; return true; }
+  private newDay(p: Profile, date: number) { const day = dayOf(date); if (p.day === day) return false; p.day = day; p.earned = { order: 0, serve: 0, fish: 0 }; return true; }
   /** Solo se conectan por voz dos personas que la prendieron. */
   canTalk(a: string, b: string) { return a !== b && !!this.players.get(a)?.voice && !!this.players.get(b)?.voice; }
   /** La voz que pasa por el servidor solo le llega a quien la escucharía. */
@@ -156,17 +159,17 @@ export class Room {
         const into = homeAt(m.x);
         if (into && into !== homeAt(p.x) && this.shut(into.id, p.owner)) return 'La casa está cerrada con llave';
         if ((p.job === 'fish' || p.job === 'bite') && Math.hypot(m.x - p.x, m.y - p.y) > 0.05) p.job = null;
-        Object.assign(p, { x: m.x, y: m.y, facing: m.facing, moving: m.moving, run: m.moving && !!m.run && p.job !== 'order', seat: null });
+        Object.assign(p, { x: m.x, y: m.y, facing: m.facing, moving: m.moving, run: m.moving && !!m.run && !carries(p.job), seat: null });
         if (m.moving) { if (isDance(p.emote)) this.part(p); p.emote = null; if (this.ball.near(p.x, p.y, 0.8)) { this.ball.kick(p.x, p.y, 7); this.ballMoved = true; } }
         break;
       }
       case 'player.sit': {
         const s = seatBy(m.seat, this.state.homes); if (!s) return null;
         if (Math.hypot(s.tile.x + 0.5 - p.x, s.tile.y + 0.8 - p.y) > 4) return null;
-        if ([...this.players.values()].some((q) => q !== p && q.seat === m.seat)) return 'Ese lugar está ocupado';
+        if (GUESTS.has(m.seat) || [...this.players.values()].some((q) => q !== p && q.seat === m.seat)) return 'Ese lugar está ocupado';
         const claim = s.desk && this.state.desks.find((d) => d.desk === s.desk);
         if (claim && claim.owner !== p.owner) return `Ese es el puesto de ${claim.name}`;
-        if (p.job !== 'order') p.job = null;
+        if (!carries(p.job)) p.job = null;
         this.part(p);
         Object.assign(p, { x: s.tile.x + 0.5, y: s.tile.y + 0.8, facing: s.facing, moving: false, seat: m.seat, emote: null });
         break;
@@ -224,27 +227,36 @@ export class Room {
   private work(p: Live, m: WorkMessage, now: number, date: number): string | null {
     const me = this.people.get(p.card)!, near = (t: { x: number; y: number }, reach = 3.5) => Math.hypot(t.x + 0.5 - p.x, t.y + 0.8 - p.y) <= reach, order = this.orders.get(p.owner);
     this.newDay(me, date);
-    const earn = (job: 'order' | 'fish', n: number) => { me.coins += n; me.earned[job] += n; this.people.touch(p.card); };
-    const carry = (job: 'order' | null) => { for (const q of this.players.values()) if (q.owner === p.owner) q.job = job; this.moved = true; this.people.touch(p.card); };
+    const earn = (job: keyof Work, n: number) => { me.coins += n; me.earned[job] += n; this.people.touch(p.card); };
+    const carry = (job: 'order' | 'serve' | null) => { for (const q of this.players.values()) if (q.owner === p.owner) q.job = job; this.moved = true; this.people.touch(p.card); };
     switch (m.type) {
       case 'work.order': {
         if (!near(TANO)) return 'Los pedidos se los da Toni, en su puesto';
-        if (order) return 'Primero entrega el pedido que tienes';
+        if (order) return 'Primero entrega lo que llevas';
         if (me.earned.order >= COINS.cap) return 'Por hoy Toni no tiene más pedidos. Vuelve mañana';
         const o = makeOrder(this.random(), this.random(), date, this.lastDrop.get(p.owner));
         this.lastDrop.set(p.owner, o.to); this.orders.set(p.owner, o); carry('order'); return null;
       }
+      case 'work.serve':
+        if (!near(TITO)) return 'Las bandejas las da Tito, en el restaurante';
+        if (order) return 'Primero entrega lo que llevas';
+        if (me.earned.serve >= COINS.cap) return 'Por hoy Tito no necesita más ayuda. Vuelve mañana';
+        this.orders.set(p.owner, makeTray(this.random, date)); carry('serve'); return null;
       case 'work.leave': if (order) { this.orders.delete(p.owner); carry(null); } return null;
       case 'work.deliver': {
         if (!order) return 'No tienes ningún pedido';
-        const to = DROPS[order.to]; if (!near(to)) return `Este pedido es para ${to.name}`;
+        const to = DROPS[order.to]; if (!near(to, to.table ? 2.8 : undefined)) return `Este pedido es para ${to.name}`;
         const quick = date <= order.until, all = order.pay + (quick ? order.tip : 0);
+        if (to.table) {
+          const next = nextPlate(order, date); if (next) this.orders.set(p.owner, next); else this.orders.delete(p.owner);
+          me.done.serve++; earn('serve', all); carry(next && 'serve'); this.tell(p, next ? `Mesa servida: ${all} monedas` : `Bandeja lista: ${all} monedas. Tito tiene más`, all); return null;
+        }
         this.orders.delete(p.owner); me.done.order++; earn('order', all); carry(null);
         this.tell(p, quick ? `Entregado: ${order.pay} monedas y ${order.tip} de propina` : `Entregado: ${order.pay} monedas`, all); return null;
       }
       case 'work.cast':
         if (!near(FISH_SPOT)) return 'Para pescar, ve a la punta del muelle';
-        if (p.job === 'order') return 'Primero entrega el pedido que tienes';
+        if (carries(p.job)) return 'Primero entrega lo que llevas';
         if (p.job) return null;
         if (bagSize(me) >= BAG) return 'Tienes la mochila llena. Véndele a Don Anchoa';
         p.job = 'fish'; p.facing = 'down'; p.moving = false; p.emote = null; p.biteAt = now + FISHING.min + this.random() * (FISHING.max - FISHING.min); this.moved = true; return null;

@@ -54,8 +54,8 @@ export const CITY_GATE = { x: CITY + 20, y: 17, w: 3 };
 /** Dónde para el autobús a la ciudad nueva, delante de los andenes. */
 export const CITY_BUS = { x: CITY + 8, y: 16 };
 
-/** Mesas con sillas de madera: esquina de cada una. Las del restaurante y las del patio de comidas. */
-const DINING = [[32, 64], [35, 64], [39, 64], [42, 64], [35, 67], [39, 67], [42, 67], [69, 65], [74, 65], [79, 65], [84, 65], [69, 68], [74, 68], [79, 68], [84, 68]];
+/** Mesas con sillas de madera: esquina de cada una. Las del restaurante, una a cada lado para dejar libre la puerta, y las del patio de comidas. */
+const DINING = [[33, 64], [41, 64], [69, 65], [74, 65], [79, 65], [84, 65], [69, 68], [74, 68], [79, 68], [84, 68]];
 /** Las casas del barrio: dónde van, cuánto ocupan y a qué altura del frente está la puerta. */
 export const HOUSES: { kind: HomeId; x: number; y: number; w: number; h: number; door: number }[] = [
   { kind: 'kCasaa', x: 2, y: 28, w: 5, h: 4, door: 2 }, { kind: 'kCasae', x: 9, y: 28, w: 5, h: 4, door: 2 }, { kind: 'kCasab', x: 15, y: 28, w: 7, h: 4, door: 2 },

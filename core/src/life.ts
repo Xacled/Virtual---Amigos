@@ -1,5 +1,5 @@
 import { CITY, HOUSES } from './city';
-import { NPCS, venueAt } from './locales';
+import { NPCS, TABLES, venueAt, venueOf } from './locales';
 import type { Tile } from './types';
 import type { AvatarLook, Order, Profile } from './types';
 
@@ -63,23 +63,37 @@ export const STALLS: Record<string, { name: string; items: string[] }> = {
 export const TREAT_MS = 45_000, INVITE = 6;
 
 /** A quién se le puede llevar un pedido. */
-export interface Drop { name: string; where: string; x: number; y: number; /** Está adentro de un local: por dónde se entra. */ door?: Tile }
+export interface Drop { name: string; where: string; x: number; y: number; /** Está adentro de un local: por dónde se entra. */ door?: Tile; /** Una mesa del restaurante, para los meseros. */ table?: boolean }
 const FAMILIES = ['los Pereyra', 'los Gómez', 'la familia Bit', 'los Acosta', 'los Ledesma', 'los Quiroga'];
 const TO: Record<string, string> = { 'npc-muni': 'Municipalidad', 'npc-terminal': 'Terminal de Autobuses', 'npc-cine': 'Cine Pixel', 'npc-puerta': 'Discoteca Bit', 'npc-libros': 'Biblioteca', 'npc-fabrica': 'Zona Industrial', 'npc-noria': 'Playa', 'npc-helado': 'Plaza Central', 'npc-kiosco': 'Plaza Central', 'npc-barrio': 'Barrio Los Pinos', 'npc-mozo': 'El Buen Sabor' };
 export const DROPS: Drop[] = [
   ...HOUSES.map((c, i) => ({ name: FAMILIES[i], where: 'Barrio Los Pinos', x: CITY + c.x + 2, y: c.y + c.h - 1 })),
   ...NPCS.filter((n) => TO[n.id]).map((n) => ({ name: n.name, where: TO[n.id], x: n.x, y: n.y, ...(venueAt(n.x) && { door: venueAt(n.x)!.out }) })),
+  ...TABLES.map((t, i) => ({ name: `la mesa ${i + 1}`, where: 'El Buen Sabor', x: t.x, y: t.y, door: venueOf('resto').out, table: true })),
 ];
-export const TANO = NPCS.find((n) => n.id === 'npc-chori')!, ANCHOA = NPCS.find((n) => n.id === 'npc-pesca')!;
+export const TANO = NPCS.find((n) => n.id === 'npc-chori')!, ANCHOA = NPCS.find((n) => n.id === 'npc-pesca')!, TITO = NPCS.find((n) => n.id === 'npc-mozo')!;
 const MEALS = ['Un hot dog', 'Dos hot dogs', 'Un hot dog completo', 'Un sándwich de cerdo', 'Una docena de empanadas'];
 /** Arma un pedido. a y b son azar entre 0 y 1; date, la hora real. */
 export function makeOrder(a: number, b: number, date: number, last?: number): Order {
-  const options = DROPS.map((_, i) => i).filter((i) => i !== last), to = options[Math.floor(a * options.length)], d = DROPS[to];
+  const options = DROPS.map((_, i) => i).filter((i) => i !== last && !DROPS[i].table), to = options[Math.floor(a * options.length)], d = DROPS[to];
   const at = d.door ?? d, far = Math.abs(at.x - TANO.x) + Math.abs(at.y - TANO.y) + (d.door ? 12 : 0), pay = Math.round(8 + far * 0.22);
   return { to, what: MEALS[Math.floor(b * MEALS.length)], pay, tip: Math.round(pay * 0.4), until: date + Math.round((far / 6.8) * 1.6 + 9) * 1000 };
 }
 
+/** Cuántos platos entran en la bandeja, y lo que paga cada mesa. */
+const TRAY = 3, PLATE = { pay: 4, tip: 2 };
+/** Hasta cuándo hay propina en la próxima mesa. */
+const tableBy = (from: Tile, to: number, date: number) => date + Math.round(((Math.abs(DROPS[to].x - from.x) + Math.abs(DROPS[to].y - from.y)) / 5.2) * 1.6 + 7) * 1000;
+/** Carga la bandeja: tres platos, cada uno para una mesa distinta. */
+export function makeTray(random: () => number, date: number): Order {
+  const left = DROPS.flatMap((d, i) => (d.table ? [i] : [])), dishes = STALLS.resto.items.map((id) => TREATS.find((t) => t.id === id)!.name), pick = <T>(a: T[]) => Math.min(a.length - 1, Math.floor(random() * a.length));
+  const [first, ...rest] = Array.from({ length: TRAY }, () => ({ to: left.splice(pick(left), 1)[0], what: dishes[pick(dishes)] }));
+  return { ...first, ...PLATE, until: tableBy(TITO, first.to, date), rest };
+}
+/** Lo que sigue en la bandeja después de servir una mesa. */
+export function nextPlate(o: Order, date: number): Order | null { const [next, ...rest] = o.rest ?? []; return next ? { ...o, ...next, rest, until: tableBy(DROPS[o.to], next.to, date) } : null; }
+
 /** El día según el reloj de quien tiene prendido el juego. */
 export const dayOf = (date: number) => { const d = new Date(date); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
-export const newProfile = (name: string, look: AvatarLook): Profile => ({ name, look, coins: COINS.start, items: {}, wardrobe: [], day: '', earned: { order: 0, fish: 0 }, done: { order: 0, fish: 0 }, seen: 0 });
+export const newProfile = (name: string, look: AvatarLook): Profile => ({ name, look, coins: COINS.start, items: {}, wardrobe: [], day: '', earned: { order: 0, serve: 0, fish: 0 }, done: { order: 0, serve: 0, fish: 0 }, seen: 0 });
 export const bagSize = (p: Profile) => Object.values(p.items).reduce((n, k) => n + k, 0);

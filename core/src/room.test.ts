@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { VENUES, DISCO_FLOOR, venueAt, CITY_W, floorAt, HOME_LEVELS, HOME_LIST, STOCK, PIECES, cantPut, layoutOf, nearest, roomFor, seatBy, homeAt, newProfile, throughPortal, DANCES, danceAt, PLACES, cityAt, AVATAR_DEFAULTS, ANCHOA, ALL_ROOMS, AVATAR_OPTIONS, Ball, CATCHES, CITY, CLOTHES, COINS, DROPS, FISHING, FREE, TANO, makeOrder, pickCatch, CITY_GATE, ENTRANCE, NPCS, People, PITCH, tempoOf, PROPS, CORRIDOR, DESKS, F2, FLOORS, MAX_PLAYERS, Room, SEATS, STALLS, THINGS, TREATS, TREAT_MS, buildWalkable, findPath, hearing, isCode, parseMessage, youtubeId } from './index';
+import { GUESTS, TABLES, venueOf, VENUES, DISCO_FLOOR, venueAt, CITY_W, floorAt, HOME_LEVELS, HOME_LIST, STOCK, PIECES, cantPut, layoutOf, nearest, roomFor, seatBy, homeAt, newProfile, throughPortal, DANCES, danceAt, PLACES, cityAt, AVATAR_DEFAULTS, ANCHOA, ALL_ROOMS, AVATAR_OPTIONS, Ball, CATCHES, CITY, CLOTHES, COINS, DROPS, FISHING, FREE, TANO, makeOrder, pickCatch, CITY_GATE, ENTRANCE, NPCS, People, PITCH, tempoOf, PROPS, CORRIDOR, DESKS, F2, FLOORS, MAX_PLAYERS, Room, SEATS, STALLS, THINGS, TREATS, TREAT_MS, buildWalkable, findPath, hearing, isCode, parseMessage, youtubeId } from './index';
 
 const look = { skin: 0, hair: 0, style: 0, outfit: 0, color: 0 }, token = 'a'.repeat(20);
 const make = () => Room.fresh('ABC234', 'Prueba');
@@ -266,7 +266,7 @@ test('muchas personas de paso no borran la ficha de quien juega', () => {
   assert.ok(r.profile('o-a'));
 });
 test('hay camino desde Toni hasta cada entrega', () => {
-  const walk = buildWalkable(), t = beside(TANO); assert.equal(DROPS.length, 17);
+  const walk = buildWalkable(), t = beside(TANO); assert.equal(DROPS.filter((d) => !d.table).length, 17);
   for (const d of DROPS) { const to = beside(d); assert.ok(findPath(walk, { x: Math.floor(t.x), y: Math.floor(t.y) }, { x: Math.floor(to.x), y: Math.floor(to.y) }), d.name); }
 });
 
@@ -405,7 +405,7 @@ test('perfil y regalos: cada uno cuenta lo suyo, y regalar tiene tope por día',
   const r = make(), act = (id: string, m: unknown, date = NOON) => r.handle(id, parseMessage(m) as Parameters<Room['handle']>[1], 0, date), coins = (o: string) => r.profile(`o-${o}`)!.coins;
   for (const id of ['a', 'b', 'c']) put(r, id, { x: CITY + 44.5, y: 40.8 });
   assert.equal(act('b', { type: 'player.bio', text: '  Me gusta   pescar ' }), null); r.drainMail(); act('a', { type: 'player.card', id: 'b' });
-  assert.deepEqual(r.drainMail(), [{ to: 'a', m: { type: 'card', id: 'b', card: { bio: 'Me gusta pescar', order: 0, fish: 0 } } }], 'ni monedas ni mochila');
+  assert.deepEqual(r.drainMail(), [{ to: 'a', m: { type: 'card', id: 'b', card: { bio: 'Me gusta pescar', order: 0, serve: 0, fish: 0 } } }], 'ni monedas ni mochila');
   const [a0, b0] = [coins('a'), coins('b')]; assert.equal(act('a', { type: 'work.gift', to: 'b', coins: 25 }), null); assert.deepEqual([coins('a'), coins('b')], [a0 - 25, b0 + 25]);
   assert.ok(r.drainMail().some(({ to, m }) => to === 'b' && m.type === 'news' && m.coins === 25));
   for (const bad of [{ coins: -25 }, { coins: 1000 }, { coins: 7 }, { item: 'helado' }, {}]) assert.equal(parseMessage({ type: 'work.gift', to: 'b', ...bad }), null);
@@ -415,4 +415,22 @@ test('perfil y regalos: cada uno cuenta lo suyo, y regalar tiene tope por día',
   put(r, 'b', { x: CITY + 20.5, y: 17.5 }); assert.match(act('a', { type: 'work.gift', to: 'b', coins: 5 })!, /lejos/); assert.match(act('a', { type: 'work.gift', to: 'zz', coins: 5 })!, /se fue/);
   const pier = beside(THINGS.find((t) => t.kind === 'fish')!); put(r, 'a', pier); put(r, 'b', pier); r.random = () => 0; work(r, 'a', 'cast'); r.drainPlayers(FISHING.min); work(r, 'a', 'pull', FISHING.min + 1);
   assert.equal(act('a', { type: 'work.gift', to: 'b', item: 'bota' }), null); assert.deepEqual([r.profile('o-a')!.items, r.profile('o-b')!.items], [{}, { bota: 1 }]);
+});
+
+test('mesero: una bandeja de tres platos, cada uno a su mesa, con tope por día', () => {
+  const people = new People(), r = Room.fresh('ABC234', 'Prueba', people), me = () => r.profile('o-a')!, tito = NPCS.find((n) => n.id === 'npc-mozo')!, order = () => r.drainMail().flatMap(({ m }) => (m.type === 'profile' ? [m.order] : [])).at(-1)!, serve = (date = NOON) => r.handle('a', { type: 'work.serve' }, 0, date);
+  put(r, 'a', { x: CITY + 20.5, y: 17.5 }); assert.match(serve()!, /Tito/);
+  const kitchen = { x: tito.x + 0.5, y: tito.y + 2.8 }; put(r, 'a', kitchen); const start = me().coins; assert.equal(serve(), null); assert.match(serve()!, /entrega/);
+  let o = order(); assert.equal(r.list()[0].job, 'serve'); assert.equal(o.rest!.length, 2); assert.equal(new Set([o.to, ...o.rest!.map((x) => x.to)]).size, 3, 'mesas distintas'); assert.match(work(r, 'a', 'deliver')!, /para la mesa/);
+  for (let i = 0; i < 3; i++) { assert.ok(DROPS[o.to].table); put(r, 'a', beside(DROPS[o.to])); r.drainMail(); assert.equal(work(r, 'a', 'deliver', 0, i === 2 ? o.until + 1 : NOON), null); o = order(); }
+  assert.equal(o, null); assert.equal(me().coins, start + 6 + 6 + 4, 'la última llegó tarde: sin propina'); assert.deepEqual([me().done.serve, me().earned.serve, me().done.order], [3, 16, 0]); assert.equal(r.list()[0].job, null);
+  put(r, 'a', kitchen); people.get('o-a')!.earned.serve = COINS.cap; assert.match(serve()!, /mañana/); assert.equal(serve(NOON + DAY), null, 'al otro día hay más');
+  // Con clientes sentados, esa silla no se puede usar
+  const seat = [...GUESTS][0], t = SEATS[seat].tile; assert.equal(GUESTS.size, TABLES.length); assert.ok(!GUESTS.has(-1)); put(r, 'a', beside(t)); assert.match(r.handle('a', { type: 'player.sit', seat }, 0, NOON)!, /ocupado/);
+  // Toni nunca manda a una mesa, y las fichas de antes se completan solas
+  for (let k = 0; k < 1; k += 0.01) assert.ok(!DROPS[makeOrder(k, 0, 0).to].table);
+  const old = newProfile('Vieja', look); delete (old.done as Partial<typeof old.done>).serve; delete (old.earned as Partial<typeof old.earned>).serve; assert.equal(new People({ x: old }).get('x')!.done.serve, 0);
+});
+test('a la puerta del restaurante se llega derecho, sin rodear mesas', () => {
+  const walk = buildWalkable(), { out } = venueOf('resto'); for (let y = out.y; y < out.y + 9; y++) for (const x of [out.x, out.x + 1]) assert.ok(walk[y][x], `tapado en ${x - CITY},${y}`);
 });

@@ -66,6 +66,11 @@ export function parcelCanvas(): HTMLCanvasElement {
   const p = new Px(12, 11); p.ox = p.oy = 1;
   return p.r(0, 2, 10, 7, C.tan).r(7, 2, 3, 7, C.wood).r(0, 2, 10, 1, C.sand).r(4, 2, 2, 7, C.coral).r(3, 0, 1, 2, C.coral).r(6, 0, 1, 2, C.coral).outline().canvas;
 }
+/** Una bandeja con platos servidos. */
+export function trayCanvas(): HTMLCanvasElement {
+  const p = new Px(20, 11); p.ox = p.oy = 1;
+  return p.r(0, 7, 18, 1, C.ice).r(1, 8, 16, 1, C.silver).r(2, 5, 6, 2, C.white).r(3, 3, 4, 2, C.coral).r(4, 2, 2, 1, C.gold).r(9, 5, 6, 2, C.white).r(10, 4, 4, 1, C.wood).r(10, 3, 2, 1, C.lime).r(15, 3, 2, 4, C.sky).outline().canvas;
+}
 /** Una caña con la línea en el agua. Se dibuja hacia la izquierda; bite = la punta se dobla. */
 export function rodCanvas(bite: boolean): HTMLCanvasElement {
   const p = new Px(26, 34), top = bite ? 6 : 2;

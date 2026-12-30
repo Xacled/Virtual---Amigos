@@ -1,9 +1,13 @@
-import type { AvatarLook, Profile } from './types';
+import type { AvatarLook, Profile, Work } from './types';
 import { BAG, COINS, bagSize, newProfile } from './life';
 
 const DAY = 86_400_000, MAX_CARDS = 5000;
 /** Nunca ganó ni compró nada. */
-const idle = (p: Profile) => !p.wardrobe.length && !p.done.order && !p.done.fish && !bagSize(p) && !Object.keys(p.homes ?? {}).length;
+const idle = (p: Profile) => !p.wardrobe.length && !p.done.order && !p.done.fish && !p.done.serve && !bagSize(p) && !Object.keys(p.homes ?? {}).length;
+
+const sum = (a: Work, b: Work): Work => ({ order: a.order + b.order, serve: a.serve + b.serve, fish: a.fish + b.fish });
+/** Los que se guardaron antes no tienen los trabajos que se sumaron después. */
+const fill = (p: Profile): Profile => { p.done.serve ??= 0; p.earned.serve ??= 0; return p; };
 
 /** Los personajes: uno por persona, el mismo en todas las salas. La clave es la huella de su código personal y no se le muestra a nadie. */
 export class People {
@@ -13,7 +17,7 @@ export class People {
   /** Hay cambios sin guardar. */
   dirty = false;
 
-  constructor(saved: Record<string, Profile> = {}) { this.cards = new Map(Object.entries(structuredClone(saved))); }
+  constructor(saved: Record<string, Profile> = {}) { this.cards = new Map(Object.entries(structuredClone(saved)).map(([k, p]) => [k, fill(p)])); }
   save(): Record<string, Profile> { return Object.fromEntries(this.cards); }
   get size() { return this.cards.size; }
   keys() { return [...this.cards.keys()]; }
@@ -31,7 +35,7 @@ export class People {
   exit(key: string) { const n = (this.online.get(key) ?? 0) - 1; if (n > 0) this.online.set(key, n); else this.online.delete(key); }
 
   /** Agrega una ficha guardada, sin pisar la que haya. */
-  put(key: string, p: Profile) { if (!this.cards.has(key)) { this.cards.set(key, structuredClone(p)); this.touch(key); } }
+  put(key: string, p: Profile) { if (!this.cards.has(key)) { this.cards.set(key, fill(structuredClone(p))); this.touch(key); } }
   /** Pasa una ficha a otra clave. Si las dos existen, las junta: antes había una por sala. */
   move(from: string, to: string) {
     const a = this.cards.get(from), b = this.cards.get(to); if (!a || from === to) return;
@@ -41,7 +45,7 @@ export class People {
       const [last, other] = a.seen > b.seen ? [a, b] : [b, a], same = a.day === b.day, items = { ...last.items };
       for (const [id, n] of Object.entries(other.items)) { const left = BAG - Object.values(items).reduce((x, y) => x + y, 0); if (left > 0) items[id] = (items[id] ?? 0) + Math.min(n, left); }
       // Lo que se regala al empezar se cuenta una sola vez
-      Object.assign(b, { ...last, items, coins: last.coins + Math.max(0, other.coins - COINS.start - COINS.daily), wardrobe: [...new Set([...a.wardrobe, ...b.wardrobe])], homes: { ...other.homes, ...last.homes }, done: { order: a.done.order + b.done.order, fish: a.done.fish + b.done.fish }, ...(same && { earned: { order: a.earned.order + b.earned.order, fish: a.earned.fish + b.earned.fish } }) });
+      Object.assign(b, { ...last, items, coins: last.coins + Math.max(0, other.coins - COINS.start - COINS.daily), wardrobe: [...new Set([...a.wardrobe, ...b.wardrobe])], homes: { ...other.homes, ...last.homes }, done: sum(a.done, b.done), ...(same && { earned: sum(a.earned, b.earned) }) });
     }
     this.touch(to);
   }

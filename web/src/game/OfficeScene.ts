@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { type HomeClaim, type HomeId, type Thing, HOME_LIST, HOUSES, homeAt, homeOf, ALL_ROOMS, CITY, CITY_BUS, DISCO_FLOOR, CITY_GATE, type CityRoomId, FRONTS, THEATRE, venueAt, venueOf, DANCE_FLOOR, DESKS, DROPS, type DeskClaim, type Emote, ENTRANCE, FLOORS, type Facing, type FloorId, LIFT, NEW_BACK, NEW_GATE, PROPS, type Portal, type Prop, REACTIONS, type RoomId, SCREENS, SEATS, type Seat, type Screen, THINGS, type Tile, buildWalkable, seatBy, findPath, floorAt, inDisco, isDance, npcLabel, portalFrom, placeName, roomAt, PLACES } from '@la-ofi/core';
+import { GUESTS, type HomeClaim, type HomeId, type Thing, HOME_LIST, HOUSES, homeAt, homeOf, ALL_ROOMS, CITY, CITY_BUS, DISCO_FLOOR, CITY_GATE, type CityRoomId, FRONTS, THEATRE, venueAt, venueOf, DANCE_FLOOR, DESKS, DROPS, type DeskClaim, type Emote, ENTRANCE, FLOORS, type Facing, type FloorId, LIFT, NEW_BACK, NEW_GATE, PROPS, type Portal, type Prop, REACTIONS, type RoomId, SCREENS, SEATS, type Seat, type Screen, THINGS, type Tile, buildWalkable, seatBy, findPath, floorAt, inDisco, isDance, npcLabel, portalFrom, placeName, roomAt, PLACES } from '@la-ofi/core';
 import { CityLife } from './CityLife';
 import { NewTown } from './NewTown';
 import { Pet } from './Pet';
@@ -22,7 +22,7 @@ import { paintNew } from './art/nueva';
 import { Decor, type Held } from './Decor';
 import { CELL, Lighting } from './art/lighting';
 import { DENSITY } from './art/character';
-import { type VoiceMark, arrowCanvas, deskCanvas, emojiCanvas, parcelCanvas, rodCanvas, shadowCanvas, tagCanvas } from './art/overlays';
+import { type VoiceMark, arrowCanvas, deskCanvas, emojiCanvas, parcelCanvas, trayCanvas, rodCanvas, shadowCanvas, tagCanvas } from './art/overlays';
 import { type Plant, LIFT_STEPS, THEMES, SCREEN_EDGE, danceFloorFrames, liftDoors, lowWalls, haloCanvas, spotCanvas, paintFloor, paintGround, partyScreenFrames, scanlines, screenHole } from './art/world';
 import { GROUND, LOW, T, WALL, depthAt, indoors, isHome, iso, venueIn, pick, shift, siteOf } from './iso';
 import { aim } from './sprites';
@@ -185,7 +185,7 @@ export class OfficeScene extends Phaser.Scene {
       this.desks.set(d.id, { ...this.place(`d-${d.id}-0`, frames[0], d.x, d.y), key: `d-${d.id}` });
     }
     for (const s of SEATS) if (!s.on && floorAt(s.tile.x).id < 3) this.chair(s.tile, s.facing, s.desk === 'ceo');
-    add('shadow', shadowCanvas()); add('arrow', arrowCanvas()); add('gear-order', parcelCanvas()); add('gear-fish', rodCanvas(false)); add('gear-bite', rodCanvas(true));
+    add('shadow', shadowCanvas()); add('arrow', arrowCanvas()); add('gear-order', parcelCanvas()); add('gear-serve', trayCanvas()); add('gear-fish', rodCanvas(false)); add('gear-bite', rodCanvas(true));
     for (const r of REACTIONS) add(`label-r-${r.id}`, emojiCanvas(r.icon));
     add('label-r-five', emojiCanvas('✋'));
 
@@ -589,7 +589,7 @@ export class OfficeScene extends Phaser.Scene {
     const desk = DESKS.find((d) => hit((p) => p.x >= d.x && p.x < d.x + 3 && p.y >= d.y && p.y < d.y + 1));
     const chair = this.seatsAt(at.x).find(([, s]) => (desk ? s.desk === desk.id : hit((p) => p.x >= s.tile.x && p.x < s.tile.x + 1 && p.y >= s.tile.y && p.y < s.tile.y + 1)));
     if (chair) {
-      const [id, { tile: c }] = chair; if (id === this.seat) return; if (!homeAt(c.x) && Number.isInteger(c.x) && Number.isInteger(c.y)) return this.go(c, this.seatTarget(id));
+      const [id, { tile: c }] = chair; if (id === this.seat || GUESTS.has(id)) return; if (!homeAt(c.x) && Number.isInteger(c.x) && Number.isInteger(c.y)) return this.go(c, this.seatTarget(id));
       // Se acerca por el lado que le quede más a mano.
       const me = this.avatar, by = this.around(c.x + 0.5, c.y + 0.5), next = by.filter((q) => q.d < 1.2), steps = (q: Tile) => findPath(this.walk, { x: Math.floor(me.x), y: Math.floor(me.y) }, q)?.length ?? Infinity;
       const to = (next.length ? next : by).map((q) => ({ q, n: steps(q) })).sort((a, b) => a.n - b.n)[0]; if (to && to.n < Infinity) this.go(to.q, this.seatTarget(id)); return;
@@ -728,7 +728,7 @@ export class OfficeScene extends Phaser.Scene {
     if ((dx || dy) && !this.free(me.x, me.y)) { if (!this.route.length) this.stand(dx, dy); dx = dy = 0; }
     if (this.seat !== null) { me.sit(this.seat); this.findTarget(me); return; }
     if (!this.route.length) this.hurry = false;
-    const run = me.data.job !== 'order' && (this.hurry || (!typing && k.SHIFT.isDown)), step = (me.x > CITY - 50 && !indoors(floorAt(me.x).id) ? 6.8 : 5.2) * (run ? 1.6 : 1) * dt; // En la ciudad las distancias son largas.
+    const run = me.data.job !== 'order' && me.data.job !== 'serve' && (this.hurry || (!typing && k.SHIFT.isDown)), step = (me.x > CITY - 50 && !indoors(floorAt(me.x).id) ? 6.8 : 5.2) * (run ? 1.6 : 1) * dt; // En la ciudad las distancias son largas.
     if (dx || dy) { this.route = []; this.arrival = null; this.picked = null; }
     else if (this.route.length) {
       const n = this.route[0], gx = n.x + 0.5 - me.x, gy = n.y + 0.8 - me.y, d = Math.hypot(gx, gy);
@@ -830,7 +830,7 @@ export class OfficeScene extends Phaser.Scene {
     const { job } = me.data;
     if (job === 'fish' || job === 'bite') return this.setTarget({ type: 'pull', now: job === 'bite', label: job === 'bite' ? '¡Tirar de la caña!' : 'Esperando que pique' }, { x: me.sx, y: me.topY });
     let best: Target | null = null, near = 1.9, at = { x: 0, y: 0 };
-    const taken = new Set(store.players.map((p) => p.seat));
+    const taken = new Set([...GUESTS, ...store.players.map((p) => p.seat)]);
     for (const { npc, actor } of this.folk) {
       if (!npc.does && !npc.says) continue; // A los que solo se saluda, con un clic.
       const d = Math.hypot(actor.x - me.x, actor.y - me.y) - 0.15;
@@ -848,7 +848,7 @@ export class OfficeScene extends Phaser.Scene {
       const d = Math.hypot(t.x + 0.5 - me.x, t.y + 0.8 - me.y) + 0.3;
       if (d < near && !taken.has(index)) { near = d; best = this.seatTarget(index); at = iso(t.x + 0.5, t.y + 0.5, 26); }
     });
-    const d = this.drop; if (d && Math.hypot(d.x + 0.5 - me.x, d.y + 0.8 - me.y) < 2.6) { best = { type: 'drop', label: 'Entregar el pedido' }; at = iso(d.x + 0.5, d.y + 0.5, 34); }
+    const d = this.drop; if (d && Math.hypot(d.x + 0.5 - me.x, d.y + 0.8 - me.y) < (d.table ? 2.2 : 2.6)) { best = { type: 'drop', label: d.table ? `Servir ${d.name}` : 'Entregar el pedido' }; at = iso(d.x + 0.5, d.y + 0.5, 34); }
     this.setTarget(best, best && at);
   }
   /** at = el punto del mapa donde va el botón; null = abajo, en el medio. */
@@ -917,7 +917,7 @@ export class OfficeScene extends Phaser.Scene {
     this.party(now, music, v.fx); this.glows(now, dt, v.fx);
     this.updatePlayers(dt, v);
     for (const { pet, floor } of this.pets) if (floor === this.shown) pet.update(dt);
-    this.city?.update(dt, this.shown === 3, store.players.filter((p) => floorAt(p.x).id === 3)); if (this.shown === 4) this.town?.update(dt, store.players); this.venues.update(dt, this.shown, music);
+    this.city?.update(dt, this.shown === 3, store.players.filter((p) => floorAt(p.x).id === 3)); if (this.shown === 4) this.town?.update(dt, store.players); this.venues.serve(store.profile?.done.serve ?? 0, store.order?.to ?? null); this.venues.update(dt, this.shown, music);
     const me = this.avatar;
     if (me) { const f = floorAt(me.x).id, r = roomAt(me.x, me.y)?.id ?? null, mine = homeAt(me.x), claim = mine && this.claimOf(mine.id), name = claim ? `Casa de ${claim.name}` : placeName(me.x, me.y), key = `${f}-${r}-${name}`; if (key !== this.place_) { this.place_ = key; this.bridge.onPlace(f, r, name); } } else this.place_ = '';
     if (this.city) this.townView(dt);

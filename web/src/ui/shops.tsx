@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { ANCHOA, type AvatarLook, CATCHES, CLOTHES, COINS, type Cloth, DROPS, INVITE, NPCS, STALLS, TANO, TREATS, wearable } from '@la-ofi/core';
+import { ANCHOA, type AvatarLook, CATCHES, CLOTHES, COINS, type Cloth, DROPS, INVITE, NPCS, STALLS, TANO, TITO, TREATS, wearable } from '@la-ofi/core';
 import { avatarKey } from '../game/art/character';
 import { Doll, Glyph, Thing } from './creatorArt';
 import { useFrom, useStore, useUi } from './hooks';
@@ -72,8 +72,16 @@ function Stall({ stall, name }: { stall: string; name: string }) {
   return <Window title={STALLS[stall].name} shop={s} footer={buy}>
     <Says look={s.look}>{thanks ? (stall === 'juegos' ? '¡Buena partida! ¿Otra?' : '¡Que lo disfrutes!') : `¡Hola, ${name}! ${s.says}`}</Says>
     {stall === 'juegos' && <p className="line spread have"><span className="dim">Récord</span><b>{record ? `${record.score}, de ${record.name}` : 'Sin récord'}</b></p>}
+    {stall === 'resto' && <Waiter />}
     {body}<Have n={coins} />
   </Window>;
+}
+/** El trabajo de Tito: llevar una bandeja a tres mesas. */
+function Waiter() {
+  const store = useStore(), p = useProfile(), order = useFrom((s) => s.order); if (!p) return null;
+  const why = order ? 'Primero entrega lo que llevas.' : p.earned.serve >= COINS.cap ? 'Por hoy no hace falta más ayuda. Vuelve mañana.' : null;
+  return <div className="slot waiter"><p><b>¿Me ayudas a servir?</b></p><p className="dim">{why ?? 'Lleva tres platos a sus mesas. Si llegas a tiempo, hay propina.'}</p><Today job="serve" />
+    {!why && <Button tone="main" className="wide" onClick={() => { store.act({ type: 'work.serve' }); ui.close(); }}>Llevar una bandeja</Button>}</div>;
 }
 
 /** Toni: primero el reparto, y también la comida. */
@@ -122,7 +130,7 @@ export function ShopPanel() {
 /** Cómo juntar monedas, y el camino a cada trabajo. */
 export function JobsPanel({ go }: PanelProps) {
   const p = useProfile(); if (!p) return null;
-  return <Window title="Ganar monedas">{([['Reparto', 'Lleva pedidos de Toni por la ciudad.', 'order', TANO, 'chori'], ['Pesca', 'Pesca en el muelle y véndele a Don Anchoa.', 'fish', ANCHOA, 'pesca']] as const).map(([name, about, job, at, stand]) => <section key={job} className="job">
+  return <Window title="Ganar monedas">{([['Reparto', 'Lleva pedidos de Toni por la ciudad.', 'order', TANO, 'chori'], ['Mesero', 'Sirve las mesas de El Buen Sabor.', 'serve', TITO, 'resto'], ['Pesca', 'Pesca en el muelle y véndele a Don Anchoa.', 'fish', ANCHOA, 'pesca']] as const).map(([name, about, job, at, stand]) => <section key={job} className="job">
     <Says look={STANDS[stand].look}><b>{name}</b><small>{about}</small></Says><Today job={job} /><Button tone="main" className="wide" onClick={() => { play('click'); go(at); }}>Ir caminando</Button></section>)}
     <p className="dim">Además, cada día que entras recibes {COINS.daily} monedas.</p>
   </Window>;

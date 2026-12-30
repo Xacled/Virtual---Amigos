@@ -1,7 +1,7 @@
 import { CITY, CITY_BUS, CITY_GATE, CITY_H, CITY_PROPS, CITY_SEATS, CITY_THINGS, walkCity } from './city';
 import { NEW, NEW_GATE, NEW_PROPS, NEW_THINGS, walkNew } from './nueva';
 import { HOME_LIST, HOME_LEVELS, HOME_LINKS, HOME_PROPS, HOME_SEAT, HOME_THINGS, findHomeSeat, walkHomes } from './casas';
-import { DISCO_FLOOR, VENUES, VENUES_END, VENUE_PROPS, VENUE_SEATS, VENUE_THINGS, venueOf, walkVenues, venueAt } from './locales';
+import { DISCO_FLOOR, TABLES, VENUES, VENUES_END, VENUE_PROPS, VENUE_SEATS, VENUE_THINGS, venueOf, walkVenues, venueAt } from './locales';
 import type { Turn } from './muebles';
 import type { CityRoomId, CommonRoomId, DepartmentId, Facing, HomeClaim, HomeId, RoomId, Tile } from './types';
 
@@ -151,6 +151,8 @@ export const SEATS: Seat[] = [
   ...PROPS.filter((f) => softFacing(f) && f.turn === undefined).flatMap((f) => Array.from({ length: f.w }, (_, i): Seat => ({ tile: { x: f.x + i, y: f.y + f.h - 1 }, facing: softFacing(f), on: f.kind, spot: [i, f.w] }))),
 ];
 /** Un asiento por su número: los de siempre, o los de una casa. */
+/** Sillas donde ya hay un cliente del restaurante. */
+export const GUESTS = new Set(TABLES.map((t) => SEATS.indexOf(t.guest)));
 export const seatBy = (id: number | null, claims: HomeClaim[] = []): Seat | undefined => (id === null ? undefined : id < HOME_SEAT ? SEATS[id] : findHomeSeat(id, claims));
 /** Las pantallas donde se ve YouTube: esquina sobre la pared, alto desde el piso (px) y medidas. */
 export interface Screen { id: 'fiestas' | 'disco' | 'cine'; x: number; y: number; top: number; w: number; h: number }

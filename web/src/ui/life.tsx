@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
-import { ANCHOA, BAG, CATCHES, COINS, DROPS, HOME_LIST, MAX, TANO, bagSize, homeOf } from '@la-ofi/core';
+import { ANCHOA, BAG, CATCHES, COINS, DROPS, HOME_LIST, MAX, TANO, TITO, type Work, bagSize, homeOf } from '@la-ofi/core';
 import { avatarKey } from '../game/art/character';
 import type { PanelProps } from './panels';
 import { useFrom, useStore } from './hooks';
@@ -11,7 +11,7 @@ export const useProfile = () => useFrom((s) => s.profile);
 export const Coins = ({ n }: { n: number }) => <span className="coins"><i aria-hidden />{n}<span className="sr"> monedas</span></span>;
 
 /** Lo que ya ganó hoy en un trabajo. */
-export function Today({ job }: { job: 'order' | 'fish' }) {
+export function Today({ job }: { job: keyof Work }) {
   const n = useProfile()?.earned[job] ?? 0, k = Math.min(20, Math.round((n / COINS.cap) * 20));
   return <div className="slot"><div className="line"><span className="grow dim">Ganado hoy</span><b>{n} de {COINS.cap}</b></div><div className="bar" aria-hidden>{Array.from({ length: 20 }, (_, i) => <i key={i} className={i < k ? 'gold' : ''} />)}</div></div>;
 }
@@ -41,7 +41,7 @@ export function BagPanel({ go }: PanelProps) {
     <Button className="wide" onClick={() => go(home ? homeOf(home.home).door : HOME_LIST[5].door)}>{home ? 'Ir a mi casa' : 'Ver casas en venta'}</Button>
     <h3>Mochila <small>{bagSize(p)} de {BAG}</small></h3><Catches />
     <h3>Trabajos <small>ganado hoy</small></h3>
-    {([['Reparto', 'order', TANO], ['Pesca', 'fish', ANCHOA]] as const).map(([name, job, at]) => <button key={job} type="button" className="slot line" onClick={() => go(at)}><span className="grow"><b>{name}</b><small>{p.earned[job]} de {COINS.cap} monedas</small></span><span className="go">Ir</span></button>)}
+    {([['Reparto', 'order', TANO], ['Mesero', 'serve', TITO], ['Pesca', 'fish', ANCHOA]] as const).map(([name, job, at]) => <button key={job} type="button" className="slot line" onClick={() => go(at)}><span className="grow"><b>{name}</b><small>{p.earned[job]} de {COINS.cap} monedas</small></span><span className="go">Ir</span></button>)}
   </Window>;
 }
 /** En Ajustes: el código para volver con este personaje desde otro lado. */
@@ -62,8 +62,9 @@ export function OrderCard({ onLook }: { onLook: () => void }) {
   const to = DROPS[order.to], left = Math.max(0, Math.ceil((order.until - store.now()) / 1000));
   if (whole.current.until !== order.until) whole.current = { until: order.until, s: Math.max(1, left) };
   return <div className="ticket"><section className="order" aria-label="Pedido en curso">
-    <div className="line"><p className="grow"><b>{to.name[0].toUpperCase() + to.name.slice(1)}</b><small>{to.where}</small></p><p className="pay"><Coins n={left ? order.pay + order.tip : order.pay} /></p></div>
+    <div className="line"><p className="grow"><b>{to.name[0].toUpperCase() + to.name.slice(1)}</b><small>{to.table ? order.what : to.where}</small></p><p className="pay"><Coins n={left ? order.pay + order.tip : order.pay} /></p></div>
     <div className="left" aria-hidden><i style={{ width: `${(left / whole.current.s) * 100}%` }} /></div>
+    {to.table && <small>{order.rest?.length ? `${order.rest.length === 1 ? "Queda 1 plato" : "Quedan 2 platos"} más` : 'Es el último plato'}</small>}
     <small>{left ? `Quedan ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} para la propina` : 'Se acabó el tiempo de propina'}</small>
     <div className="line"><Button onClick={onLook}>Ver destino</Button><Button onClick={() => store.act({ type: 'work.leave' })}>Cancelar</Button></div>
   </section></div>;

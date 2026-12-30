@@ -92,9 +92,9 @@ export class PlayerActor {
     const chair = this.seated && this.data.seat !== null ? PlayerActor.seatOf(this.data.seat) : undefined, on = chair && settle(chair), side = chair && (chair.facing === 'left' || chair.facing === 'right') ? -1 : 1;
     const x = (this.sx = Math.round(at.x + (on ? (on.u - on.v) * side : 0))), y = (this.sy = Math.round(at.y + (on ? (on.u + on.v) / 2 - on.z : 0)));
     // Las dos vistas de frente y las dos de espalda; flip = mira hacia la izquierda.
-    const dir = this.facing === 'up' || this.facing === 'left' ? 'up' : 'down', flip = this.facing === 'down' || this.facing === 'left', rod = job === 'fish' || job === 'bite';
+    const dir = this.facing === 'up' || this.facing === 'left' ? 'up' : 'down', flip = this.facing === 'down' || this.facing === 'left', rod = job === 'fish' || job === 'bite', load = job === 'order' || job === 'serve';
     const tempo = PlayerActor.beat ?? this.t * 1.8;
-    const [action, fps]: [Move, number] = this.moving ? [job === 'order' ? 'haul' : this.running ? 'run' : 'walk', this.running ? 26 : 23] : this.seated ? ((emote && SITTING[emote]) ?? (emote || bubble ? ['type', 16] : ['sit', 4])) : rod ? ['fish', 3] : job === 'order' && !emote ? ['hold', 1.5]
+    const [action, fps]: [Move, number] = this.moving ? [load ? 'haul' : this.running ? 'run' : 'walk', this.running ? 26 : 23] : this.seated ? ((emote && SITTING[emote]) ?? (emote || bubble ? ['type', 16] : ['sit', 4])) : rod ? ['fish', 3] : load && !emote ? ['hold', 1.5]
       : isDance(emote) ? [danceAt(emote, this.data.duo && this.data.duo < this.data.id ? this.data.duo : this.data.id, tempo), 0] : emote === 'wave' ? ['wave', 10] : emote === 'sip' ? ['sip', 3] : emote === 'five' ? ['five', 1] : emote === 'clap' ? ['clap', 14] : emote === 'wow' ? ['cheer', 10] : emote === 'laugh' || emote === 'love' ? ['laugh', 11] : emote === 'laptop' ? ['laptop', 14] : emote === 'happy' ? ['happy', 9] : emote === 'think' || emote === 'angry' || emote === 'sad' ? [emote, 3] : bubble ? ['chat', 8] : ['idle', 5];
     const move = on?.low ? (`${action}Low` as Move) : action;
     // Todos los que bailan van juntos, al compás. De frente, que el paso ya gira solo.
@@ -110,8 +110,8 @@ export class PlayerActor {
     if (shines) this.mirror.setTexture(key).setPosition(x, y).setTint(lit.tint).setAlpha(lit.shine);
     this.gear.setVisible(!!(job || treat) && !this.hidden);
     // Para bailar o hacer un gesto, deja el pedido en el piso, al lado.
-    if (job === 'order' && emote && !this.moving && !this.seated) this.gear.setScale(1).setTexture('gear-order').setOrigin(0.5, 1).setFlipX(false).setPosition(x + (flip ? -13 : 13), y + 2).setDepth(depth + 0.3);
-    else if (job) this.gear.setScale(1).setTexture(rod ? `gear-${job}` : 'gear-order').setOrigin(rod ? (flip ? 22 / 26 : 4 / 26) : 0.5, rod ? 18 / 34 : 1).setFlipX(rod && !flip).setPosition(x + (rod ? (flip ? -5 : 5) : flip ? -5 : 5), y - (rod ? 11 : 8)).setDepth(depth + (dir === 'up' ? -0.3 : 0.3));
+    if (load && emote && !this.moving && !this.seated) this.gear.setScale(1).setTexture(`gear-${job}`).setOrigin(0.5, 1).setFlipX(false).setPosition(x + (flip ? -13 : 13), y + 2).setDepth(depth + 0.3);
+    else if (job) this.gear.setScale(1).setTexture(`gear-${job}`).setOrigin(rod ? (flip ? 22 / 26 : 4 / 26) : 0.5, rod ? 18 / 34 : 1).setFlipX(rod && !flip).setPosition(x + (rod ? (flip ? -5 : 5) : flip ? -5 : 5), y - (rod ? 11 : 8)).setDepth(depth + (dir === 'up' ? -0.3 : 0.3));
     else if (treat) {
       const key = `label-treat-${treat}`; if (!this.scene.textures.exists(key)) this.scene.textures.addCanvas(key, emojiCanvas(TREATS.find((c) => c.id === treat)?.icon ?? '❔'));
       // En la mano que queda del lado de la cámara; de espaldas asoma apenas.

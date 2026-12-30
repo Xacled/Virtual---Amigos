@@ -81,8 +81,10 @@ export interface AvatarLook { skin: number; hair: number; style: number; outfit:
   gender?: number; build?: number; height?: number;
   /** La cara que tiene cuando no está haciendo ningún gesto. */
   mood?: number }
-/** Lo que alguien está haciendo y se le nota: lleva un pedido, pesca, o le está picando. */
-export type Job = 'order' | 'fish' | 'bite';
+/** Lo que alguien está haciendo y se le nota: lleva un pedido o una bandeja, pesca, o le está picando. */
+export type Job = 'order' | 'serve' | 'fish' | 'bite';
+/** Una cuenta por trabajo. */
+export interface Work { order: number; serve: number; fish: number }
 /** El personaje de una persona, el mismo en todas las salas. Solo lo ve ella. */
 export interface Profile {
   name: string; look: AvatarLook; coins: number;
@@ -91,9 +93,9 @@ export interface Profile {
   /** Ropa comprada: ids de CLOTHES. */
   wardrobe: string[];
   /** El día de lo ganado; al cambiar, vuelve a cero y toca el premio. */
-  day: string; earned: { order: number; fish: number };
-  /** Pedidos entregados y pescas, en total. */
-  done: { order: number; fish: number };
+  day: string; earned: Work;
+  /** Pedidos entregados, mesas servidas y pescas, en total. */
+  done: Work;
   /** Lo que cuenta de sí: se ve en su perfil. */
   bio?: string;
   /** Monedas que regaló y que le regalaron ese día. */
@@ -104,9 +106,9 @@ export interface Profile {
   seen: number;
 }
 /** Lo que otros pueden ver de su ficha. Las monedas y la mochila, nunca. */
-export interface Card { bio: string; order: number; fish: number }
+export interface Card extends Work { bio: string }
 /** Un pedido en camino: to es el lugar en DROPS; until, hasta cuándo hay propina. */
-export interface Order { to: number; what: string; pay: number; tip: number; until: number }
+export interface Order { to: number; what: string; pay: number; tip: number; until: number; /** Lo que queda en la bandeja para las otras mesas. */ rest?: { to: number; what: string }[] }
 export interface Player {
   id: string; name: string; look: AvatarLook;
   /** Huella pública: relaciona a la persona con su puesto. */
@@ -150,7 +152,7 @@ export type PlayerMessage =
   | { type: 'player.voice'; voice: VoiceMode | null };
 /** Trabajos y compras. Todos exigen estar en el lugar. */
 export type WorkMessage =
-  | { type: 'work.order' } | { type: 'work.deliver' } | { type: 'work.leave' }
+  | { type: 'work.serve' } | { type: 'work.order' } | { type: 'work.deliver' } | { type: 'work.leave' }
   | { type: 'work.cast' } | { type: 'work.pull' } | { type: 'work.sell' }
   | { type: 'work.buy'; item: string }
   /** Comprar una casa, venderla, y cerrarla o abrirla. */
