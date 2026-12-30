@@ -54,8 +54,8 @@ export class CityLife {
   constructor(private scene: Phaser.Scene, private store: RoomStore, private walk: boolean[][], private onGoal: (score: [number, number]) => void, private onBoom: () => void) {
     const add = (k: string, c: HTMLCanvasElement) => { if (!scene.textures.exists(k)) scene.textures.addCanvas(k, c); };
     for (const n of NPCS) if (floorAt(n.x).id === 3) this.npcs.set(n.id, { npc: n, actor: new PlayerActor(scene, { id: n.id, name: n.name, look: n.look, owner: '', x: n.x + 0.5, y: n.y + 0.8, facing: n.facing, moving: false, seat: null, emote: null, bubble: null, voice: null, job: null, treat: null }) });
-    // Dos por recorrido, repartidos; los colectivos van por las avenidas. Ninguno es taxi (2): el único es el remis.
-    [[0, 0.45, 0], [0, 0.6, 4], [0, 0.85, 3], [1, 0.4, 1], [1, 0.65, 3], [2, 0.35, 5], [2, 0.7, 7], [3, 0.3, 6], [3, 0.65, 0], [4, 0.45, 6], [4, 0.75, 1], [5, 0.3, 3], [5, 0.62, 5], [6, 0.48, 6], [7, 0.4, 0], [7, 0.72, 5]].forEach(([r, k, paint], id) => {
+    // Uno o dos por recorrido; los colectivos van por las avenidas. Ninguno es taxi (2): el único es el remis.
+    [[0, 0.3, 0], [0, 0.75, 4], [1, 0.2, 7], [1, 0.6, 3], [2, 0.35, 5], [3, 0.6, 6], [4, 0.5, 1], [5, 0.4, 3], [6, 0.5, 6], [7, 0.65, 0]].forEach(([r, k, paint], id) => {
       const route = ROUTES[r], bus = paint === 4 || paint === 7, s = route.length * k;
       this.cars.push({ id, paint, route, s, v: 0, long: bus ? 4.8 : 2.7, at: along(route, s), bus, stuck: 0, free: 0, img: this.model(`car-${paint}-01`) });
     });
@@ -100,7 +100,8 @@ export class CityLife {
     const using = [...this.trips.values()].some((t) => t.kind === 'come' || t.car.s < 12); this.taxi.setAlpha(using ? 0 : Math.min(1, this.taxi.alpha + dt * 3));
     for (const p of this.pigeons) this.peck(p, dt, now, people);
     this.clouds.forEach((c, i) => { const o = iso(CITY, 0), k = (now / 1000 / 240 + i / 6) % 1; c.setPosition(Math.round(o.x - 1500 + k * 3600), Math.round(o.y + 60 + ((i * 373) % 1250))); });
-    const sail = ((now / 1000) % 150) / 150, s = iso(CITY + 2 + sail * 96, 100 - sail * 12); this.boat.setPosition(Math.round(s.x), Math.round(s.y + Math.sin(now / 700) * 1.5));
+    // Va por el agua que hay, y se pierde de vista antes de llegar al borde.
+    const sail = ((now / 1000) % 110) / 110, s = iso(CITY + 50 + sail * 36, 88.5); this.boat.setAlpha(Math.min(1, sail * 12, (1 - sail) * 12)).setPosition(Math.round(s.x), Math.round(s.y + Math.sin(now / 700) * 1.5));
   }
 
   /** Alguien se sube al remis para irse, o llega en él. */
@@ -129,8 +130,9 @@ export class CityLife {
     c.at = along(c.route, c.s);
     const turned = Math.abs(c.at.dy) > Math.abs(c.at.dx), key = `car-${c.paint}-${+turned}${+((turned ? c.at.dy : c.at.dx) > 0)}`, at = iso(CITY + c.at.x, c.at.y);
     if (c.img.frame.name !== key) aim(c.img, key);
-    // Al fondo del mapa va detrás de los edificios
-    c.img.setPosition(Math.round(at.x), Math.round(at.y)).setDepth(c.at.y < -1 ? -19.5 : depth(c.at.x, c.at.y) + 2);
+    // Aparece y se va de a poco contra el borde del cuadrado: del otro lado no hay nada. El remis solo, donde no está la parada.
+    const s = c.s, left = c.route.length - s, room = c.route === COME ? s : c.route === LEAVE ? left : Math.min(s, left);
+    c.img.setPosition(Math.round(at.x), Math.round(at.y)).setDepth(depth(c.at.x, c.at.y) + 2).setAlpha(Math.max(0, Math.min(1, (room - c.long / 2) / 2.5)));
     return at;
   }
   /** Frena si hay alguien adelante, u otro auto. En los cruces pasa primero el de número más bajo. */

@@ -51,8 +51,8 @@ function lampsOf(floor: Floor, blocks: Block[], found: Lamp[], props: Solid[]): 
     return shut ? Math.max(0.22, 1 - shut * 0.3) : 1;
   };
   const [W, H] = sizeOf(floor), lamps = new Float32Array(W * H * 3);
-  // En la ciudad la luz se apaga de a poco contra el borde del mapa, que no tiene pared.
-  const edge = (x: number, y: number) => (floor.id === 3 || floor.id === 4 ? Math.min(1, Math.max(0, W - 3 - x) / 14, Math.max(0, H - 5 - y) / 14, Math.max(0, x - 3) / 8) : 1);
+  // En la ciudad nueva la luz se apaga de a poco contra el borde del mapa, que no tiene pared.
+  const edge = (x: number, y: number) => (floor.id === 4 ? Math.min(1, Math.max(0, W - 3 - x) / 14, Math.max(0, H - 5 - y) / 14, Math.max(0, x - 3) / 8) : 1);
   let through = 1;
   const light = (tx: number, ty: number, r: number, color: RGB, power: number, area: number[]) => {
     const cx = tx * C, cy = ty * C, rr = r * C;

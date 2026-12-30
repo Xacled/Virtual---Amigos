@@ -1,4 +1,4 @@
-import { AVENUES, RING, ROAD_W, STREETS, TAXI } from '@la-ofi/core';
+import { AVENUES, CITY_W, RING, ROAD_W, STREETS, TAXI } from '@la-ofi/core';
 
 /** Recorridos de los autos, en tiles de la ciudad. Se maneja por la derecha. */
 export interface Route { points: { x: number; y: number }[]; at: number[]; length: number }
@@ -12,7 +12,7 @@ const route = (...ps: [number, number][]): Route => {
   for (let i = 1; i < points.length; i++) at.push(at[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y));
   return { points, at, length: at[at.length - 1] };
 };
-const P = Math.PI, W = -100, E = 150, N = -105;
+const P = Math.PI, W = 0, E = CITY_W, N = 0; // Entran y salen por el borde del cuadrado.
 export const ROUTES: Route[] = [
   route([W, A + OFF], [E, A + OFF]), route([E, A - OFF], [W, A - OFF]),
   route([W, B + OFF], ...arc(P - IN, IN), [E, B + OFF]), route([E, B - OFF], ...arc(-IN, IN - P), [W, B - OFF]),
@@ -22,7 +22,7 @@ export const ROUTES: Route[] = [
 ];
 /** El remis de la oficina: sale de la parada hacia afuera del mapa, y llega bajando por la primera calle. */
 export const STAND = { x: TAXI.x + 2.5, y: TAXI.y + 1 };
-export const LEAVE = route([STAND.x, STAND.y], [STAND.x - 3, A - OFF], [-14, A - OFF]), COME = route([S - OFF, -10], [S - OFF, A - OFF], [STAND.x + 4.5, A - OFF], [STAND.x + 1.5, STAND.y], [STAND.x, STAND.y]);
+export const LEAVE = route([STAND.x, STAND.y], [STAND.x - 3, A - OFF], [W, A - OFF]), COME = route([S - OFF, N], [S - OFF, A - OFF], [STAND.x + 4.5, A - OFF], [STAND.x + 1.5, STAND.y], [STAND.x, STAND.y]);
 export function along(r: Route, s: number) {
   let i = 1; while (i < r.at.length - 1 && r.at[i] < s) i++;
   const a = r.points[i - 1], b = r.points[i], n = r.at[i] - r.at[i - 1], k = (s - r.at[i - 1]) / n;

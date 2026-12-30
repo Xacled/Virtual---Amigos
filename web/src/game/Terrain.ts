@@ -5,12 +5,14 @@ import { K } from './art/texturas';
 import { Px } from './art/pixels';
 import { type Site, paintLand } from './art/suelo';
 import type { LandJob } from './art/suelo.worker';
-import { shift, siteOf } from './iso';
+import { T, shift, siteOf } from './iso';
 
 /** Lado de un pedazo, en píxeles del mapa, y cuántos se guardan de más. */
 const SIZE = 160, SPARE = 8, AHEAD = 72;
 /** Alto de cada franja del suelo visto de lejos. */
 const BAND = 320;
+/** Si un pedazo toca el cuadrado de la ciudad o su canto: los de afuera están vacíos y no se piden. */
+const onTown = (x: number, y: number) => { const { x2, y2 } = siteOf(3).edge, X = [x, x + SIZE].map((v) => v / T), Y = [y, y + SIZE].map((v) => (v * 2) / T); return X[1] + Y[1] > 0 && Y[1] - X[0] > 0 && (X[0] + Y[0]) / 2 < x2 + 2 && (Y[0] - X[1]) / 2 < y2 + 2; };
 interface Piece { key: string; img: Phaser.GameObjects.Image | null; x: number; y: number }
 
 /**
@@ -48,7 +50,7 @@ export class Terrain {
     const { ground: g } = siteOf(floor), x0 = g.x + shift(floor), inside = (v: number, max: number) => Math.max(0, Math.min(Math.ceil(max / SIZE) - 1, Math.floor(v / SIZE)));
     const [a, b, c, d] = [inside(view.x - AHEAD - x0, g.w), inside(view.right + AHEAD - x0, g.w), inside(view.y - AHEAD - g.y, g.h), inside(view.bottom + AHEAD - g.y, g.h)];
     const mx = (view.centerX - x0) / SIZE - 0.5, my = (view.centerY - g.y) / SIZE - 0.5, far = (p: { x: number; y: number }) => Math.hypot(p.x - mx, p.y - my), want: { x: number; y: number }[] = [];
-    for (let y = c; y <= d; y++) for (let x = a; x <= b; x++) if (!this.pieces.has(`${x},${y}`)) want.push({ x, y });
+    for (let y = c; y <= d; y++) for (let x = a; x <= b; x++) if (!this.pieces.has(`${x},${y}`) && (site !== 'city' || onTown(x * SIZE + g.x, y * SIZE + g.y))) want.push({ x, y });
     want.sort((p, q) => far(p) - far(q));
     // De a dos, así los que se piden siguen a la cámara.
     for (const p of want) { if (this.busy.size >= 2) break; const at = `${p.x},${p.y}`, id = ++this.next; this.busy.set(id, at); this.pieces.set(at, { key: `suelo-${id}`, img: null, ...p }); this.worker!.postMessage({ id, site: site!, k: K, x: p.x * SIZE, y: p.y * SIZE, w: SIZE, h: SIZE } satisfies LandJob); }

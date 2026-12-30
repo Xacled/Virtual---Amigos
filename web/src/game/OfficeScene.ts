@@ -29,7 +29,7 @@ import { aim } from './sprites';
 import { wallScreen } from './wallScreen';
 import type { RoomStore } from '../net/store';
 
-const SEA = 0x3580b5, NOBODY: HomeClaim[] = [], SEAT_LIST = SEATS.map((s, i) => [i, s] as const), THING_LIST: { index: number; own?: Thing; t: Thing }[] = THINGS.map((t, index) => ({ index, t }));
+const VOID = 0x1c1524, NOBODY: HomeClaim[] = [], SEAT_LIST = SEATS.map((s, i) => [i, s] as const), THING_LIST: { index: number; own?: Thing; t: Thing }[] = THINGS.map((t, index) => ({ index, t }));
 /** Texturas con el triple de detalle. */
 const HD = /^(char-|(atlas|casas|nueva)$|cartel-|casa-|mueble-|suelo-|piso-|torre-|dance-)/, FINE = new Set<string>(), isFine = (key: string) => HD.test(key) || FINE.has(key);
 /** Luces y sombras difusas: siempre suavizadas, sin importar el acercamiento. */
@@ -96,7 +96,6 @@ export class OfficeScene extends Phaser.Scene {
   private parties: Party[] = [];
   /** La ciudad es grande: se dibuja recién cuando alguien la mira. */
   private city: CityLife | null = null;
-  private cityGlow: Phaser.GameObjects.Image | null = null;
   /** Los nombres de las zonas: se ven solo de lejos. */
   private zones: Phaser.GameObjects.Image[] = [];
   private neons: Phaser.GameObjects.Image[] = [];
@@ -250,16 +249,12 @@ export class OfficeScene extends Phaser.Scene {
 
   private buildCity() {
     const f = FLOORS[2], { ground } = siteOf(3), art = paintCity();
-    this.textures.addCanvas('city-glow', art.glow);
+    // El vacío, debajo de la luz de la ciudad: así no se nota dónde termina.
+    this.add.rectangle(ground.x + shift(3), ground.y, ground.w, ground.h, VOID).setOrigin(0).setDepth(-21);
     this.terrain.whole('city', 3, art.dress);
     const flat = (key: string, c: HTMLCanvasElement, x: number, y: number, depth: number) => { if (!this.textures.exists(key)) this.textures.addCanvas(key, c); return this.add.image(ground.x + shift(3) + x, ground.y + y, key).setOrigin(0).setScale(1 / K).setDepth(depth); };
-    art.towers.all.forEach((t, i) => flat(`torre-${t.m}`, art.towers.models[t.m], t.x, t.y, -19.2 + i / 1000));
     // El muelle, con todo su detalle; de lejos ya está en el suelo.
-    this.flats = art.flats.map((l, i) => flat(`suelo-muelle-${i}`, l.canvas, l.x, l.y, -19.5)); this.terrain.shade('city', art.plants);
-    this.plant(art.plants, ground.x + shift(3), ground.y, -19);
-    // El mar sigue más allá del terreno dibujado
-    this.sea = this.add.rectangle(ground.x + shift(3) - 2000, ground.y + ground.h - 1, ground.w + 4000, 6000, SEA).setOrigin(0).setDepth(-21); this.tintSea();
-    this.cityGlow = this.add.image(ground.x + shift(3), ground.y, 'city-glow').setOrigin(0).setDepth(8001).setAlpha(0);
+    this.flats = art.flats.map((l, i) => flat(`suelo-muelle-${i}`, l.canvas, l.x, l.y, -19.5));
     const colors: Record<string, string> = { resto: C.coral, libros: C.lime, cine: C.gold, disco: C.pink };
     for (const r of FRONTS) {
       this.textures.addCanvas(`cartel-neon-${r.id}`, neonSign(r.name, colors[r.id]));
@@ -319,9 +314,9 @@ export class OfficeScene extends Phaser.Scene {
   /** Los asientos y las cosas de donde está alguien: los de siempre y, en una casa, los de sus muebles. */
   private seatsAt(x: number): (readonly [number, Seat])[] { const l = this.decor.layoutAt(x); return l ? [...l.seats] : SEAT_LIST; }
   private thingsAt(x: number): { index: number; own?: Thing; t: Thing }[] { const l = this.decor.layoutAt(x); return l ? [...THING_LIST, ...l.things.map((t) => ({ index: -1, own: t, t }))] : THING_LIST; }
-  private grass = 0x6fae55;
-  /** Alrededor de los mapas hay pasto; alrededor de un interior, nada. */
-  private backdrop() { this.cameras.main.setBackgroundColor(indoors(this.shown) ? 0x0b0912 : this.grass); }
+  private grass = 0x6fae55; private empty = VOID;
+  /** Alrededor de la oficina y de la ciudad nueva hay pasto; alrededor de la ciudad y de un interior, nada. */
+  private backdrop() { this.cameras.main.setBackgroundColor(indoors(this.shown) ? 0x0b0912 : this.shown === 3 ? this.empty : this.grass); }
   private town: NewTown | null = null;
   private venues!: Venues;
   /** Los personajes fijos de las dos ciudades y de los locales. */
@@ -746,7 +741,7 @@ export class OfficeScene extends Phaser.Scene {
     const portal = portalFrom(Math.floor(me.x), Math.floor(me.y));
     if (!portal) this.justRode = false;
     // En la ciudad se sube solo quien va para la oficina, no quien pasa caminando por la parada
-    const away = !!portal && !!this.route[0] && floorAt(this.route[0].x) !== floorAt(me.x), home = !!portal?.street && !portal.bus && !portal.home && me.x > CITY - 50, board = !!portal && (portal.home ? away || (portal.home === 'door' && indoors(floorAt(me.x).id) && !this.route.length && !this.justRode) : home ? away : portal.bus ? TRIPS && away : !this.justRode);
+    const away = !!portal && !!this.route[0] && floorAt(this.route[0].x) !== floorAt(me.x), home = !!portal?.street && !portal.bus && !portal.home && me.x > CITY - 50, board = !!portal && (portal.home ? away || (portal.home === 'door' && indoors(floorAt(me.x).id) && !this.route.length && !this.justRode) : home ? away : portal.bus ? TRIPS && away : away || !this.justRode);
     if (board) {
       this.ride = { at: performance.now(), to: portal!, moved: false, home: home ? 1 : 0 }; me.moving = false;
       if (home) { this.rideCar(me); this.bridge.store.act({ type: 'player.move', x: portal!.x + 0.5, y: portal!.y + 0.8, facing: 'left', moving: false }); this.sent = { at: performance.now(), moving: false, run: false }; return; }
@@ -771,7 +766,7 @@ export class OfficeScene extends Phaser.Scene {
     // La vuelta: recién cuando el auto salió se oscurece y carga la oficina
     if (r.home === 1) {
       const late = performance.now() - r.at > 9500;
-      if (car && car.left > 9 && !late) return;
+      if (car && car.left > 3 && !late) return;
       r.home = 2; r.at = performance.now(); this.cameras.main.fadeOut(STREET_MS * 0.45, 26, 20, 35);
     }
     const f = this.rideProgress!;
@@ -905,10 +900,9 @@ export class OfficeScene extends Phaser.Scene {
       // Al volver a subir un dibujo, Phaser le saca el suavizado.
       for (const t of [tex, ground]) t.setFilter(Phaser.Textures.FilterMode.LINEAR);
       if (indoors(id)) continue;
-      this.tintSea();
-      // Más allá del terreno dibujado sigue el pasto, con la misma luz.
-      const o = map.outdoor, grass = [0x6f, 0xae, 0x55].map((v, i) => Math.round((v * ((o >> (16 - i * 8)) & 255)) / 255));
-      this.grass = Phaser.Display.Color.GetColor(grass[0], grass[1], grass[2]); this.backdrop();
+      // Más allá del terreno dibujado sigue el pasto, o el vacío de la ciudad, con la misma luz.
+      const o = map.outdoor, tint = (c: number) => [16, 8, 0].reduce((n, b) => n * 256 + Math.round((((c >> b) & 255) * ((o >> b) & 255)) / 255), 0);
+      this.grass = tint(0x6fae55); this.empty = tint(VOID); this.backdrop();
     }
     const music = !!s && (s.lounge.track !== null || s.lounge.video !== null);
     this.party(now, music, v.fx); this.glows(now, dt, v.fx);
@@ -932,7 +926,6 @@ export class OfficeScene extends Phaser.Scene {
   /** Luces de los edificios, los que tapan a tu muñeco y los nombres de las zonas. */
   private townView(dt: number) {
     const night = this.shades.get(3)!.map.night, me = this.avatar, far = this.cameras.main.zoom < 0.9, k = 1 - Math.exp(-dt * 10);
-    this.cityGlow!.setAlpha(night);
     for (const t of this.tall) {
       const over = me && me.sx > t.x + 6 && me.sx < t.x + t.w - 6 && me.sy > t.y + 12 && me.sy < t.y + t.h + 20 && t.imgs.find((i) => me.sx >= i.x && me.sx < i.x + i.displayWidth)!, hides = !!over && over.depth > depthAt(me!.x, me!.y);
       const to = hides ? 0.35 : 1, a = Math.abs(t.alpha - to) < 0.01 ? to : t.alpha + (to - t.alpha) * k;
@@ -972,8 +965,6 @@ export class OfficeScene extends Phaser.Scene {
       }
     }
   }
-  private sea: Phaser.GameObjects.Rectangle | null = null;
-  private tintSea() { const o = this.shades.get(3)?.map.outdoor ?? 0xffffff, k = (b: number) => Math.round((((SEA >> b) & 255) * ((o >> b) & 255)) / 255); this.sea?.setFillStyle(Phaser.Display.Color.GetColor(k(16), k(8), k(0))); }
   show(s: Strips, frame: number) { const key = `${s.key}-${frame}`; if (!s.imgs[0].frame.name.startsWith(`${key}|`)) for (const i of s.imgs) i.setTexture(this.sprites.get(key)!.cut?.sheet ?? key, `${key}|${i.name}`); }
 
   private moveCamera(dt: number, now: number, v: ReturnType<SceneBridge['view']>) {

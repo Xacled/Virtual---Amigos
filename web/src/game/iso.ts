@@ -45,7 +45,7 @@ export const VIEW = { x: -350, y: -36, w: 956, h: 600 };
 export const GROUND = { x: -1104, y: -726, w: 2816, h: 1792 };
 export interface Rect { x: number; y: number; w: number; h: number }
 /** Medidas propias de cada mapa: la oficina y la ciudad. */
-const OFFICE = { edge: EDGE, view: VIEW as Rect, ground: GROUND as Rect }, TOWN: typeof OFFICE = { edge: { x1: 1, y1: 0.5, x2: CITY_W - 1, y2: CITY_H - 1.5 }, view: { x: -1440, y: -70, w: 2880, h: 1530 }, ground: { x: -2048, y: -640, w: 4096, h: 2560 } };
+const OFFICE = { edge: EDGE, view: VIEW as Rect, ground: GROUND as Rect }, TOWN: typeof OFFICE = { edge: { x1: 0, y1: 0, x2: CITY_W, y2: CITY_H }, view: { x: -1490, y: -110, w: 2950, h: 1610 }, ground: { x: -1600, y: -160, w: 3200, h: 1760 } };
 const NEW_TOWN: typeof OFFICE = { edge: { x1: 1, y1: 2, x2: NEW_W - 1, y2: NEW_H - 2 }, view: { x: -720, y: -40, w: 1660, h: 900 }, ground: { x: -1424, y: -560, w: 3072, h: 1920 } };
 /** Cada planta de una casa: solo ella, sin nada alrededor. */
 const boxed = (w: number, h: number, wall: number, step: number): typeof OFFICE => {

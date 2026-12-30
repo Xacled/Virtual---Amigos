@@ -1,4 +1,4 @@
-import { AVENUES, CITY, CITY_W, CIVIC, COAST, ENTRANCE, FIELD, HOMES, HOUSES, MALL, NIGHT, PARKING, PASEO, PITCH, PLAZA, RING, ROAD_W, STATION, STREETS, TAXI, YARD, ZEBRAS, onRoad } from '@la-ofi/core';
+import { AVENUES, CITY, CITY_H, CITY_W, CIVIC, COAST, ENTRANCE, FIELD, HOMES, HOUSES, MALL, NIGHT, PARKING, PASEO, PITCH, PLAZA, RING, ROAD_W, STATION, STREETS, TAXI, YARD, ZEBRAS, onRoad } from '@la-ofi/core';
 import { EDGE, siteOf } from '../iso';
 import { cloud, dark, lite, mod, num, rnd } from './texturas';
 
@@ -106,17 +106,27 @@ function materials(k: number) {
 function city(k: number): Ground {
   const m = materials(k), { S } = m, P = PITCH.x - CITY, px0 = P * 16, py0 = PITCH.y * 16, pw = PITCH.w * 16, ph = PITCH.h * 16, cx = (PLAZA.x + PLAZA.w / 2) * 16, cy = (PLAZA.y + PLAZA.h / 2) * 16, shore = COAST.shore * 16, mid = ROAD_W / 2, south = AVENUES[1] + ROAD_W, houses = HOUSES.map((c) => ({ x: c.x + c.door, y: c.y + c.h }));
   const [mowA, mowA2, mowB, mowB2] = rgb('5da552 569c4b 69b35c 62ab55'), edge = tone('#cfc6b4', -0.42)[0], ringLine = tone('#a4654f', -0.35)[0];
+  /** El canto del cuadrado, en píxeles de alto, y sus colores: arriba y abajo. */
+  const RIM = 30, rimSea = rgb('2f73a6 27618f'), rimBay = rgb('255a86 1f4d74'), rimSoil = rgb('7d5a45 5f4237'), rimStone = num('#4c342d');
   type Zone = { x: number; y: number; w: number; h: number }; const inside = (r: Zone, x: number, y: number) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h, bay = (x: number, y: number, w: number, h: number): Zone => ({ x, y, w, h });
   /** Por dónde andan los autobuses y los camiones, y la entrada del estacionamiento. */
   const BUSES = bay(1.5, 10.4, 23.5, 3.2), TRUCKS = bay(70.6, 8.5, 5, 9.5), GATE = bay(76, 25, 5, 2.2);
   /** Vereda: dos tiles a cada lado de las calles. */
   const paved = (x: number, y: number) => AVENUES.some((a) => y >= a - 2 && y < a + ROAD_W + 2) || STREETS.some((s) => x >= s.x - 2 && x < s.x + ROAD_W + 2 && y < s.end) || Math.hypot(x - RING.x, y - RING.y) < RING.r + 2;
   // Qué baldosas tienen calle o vereda cerca: afuera de ellas no hace falta ni preguntar, y son la mayoría.
-  const FAR = 160, N = 440, near = new Uint8Array(N * N);
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = i - FAR, y = j - FAR; for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0.5]]) { if (onRoad(x + a * 0.99, y + b * 0.99)) near[j * N + i] |= 1; if (paved(x + a * 0.99, y + b * 0.99)) near[j * N + i] |= 2; } }
+  const N = Math.max(CITY_W, CITY_H), near = new Uint8Array(N * N);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = i, y = j; for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0.5]]) { if (onRoad(x + a * 0.99, y + b * 0.99)) near[j * N + i] |= 1; if (paved(x + a * 0.99, y + b * 0.99)) near[j * N + i] |= 2; } }
   return (u, v, i, j) => {
     // U, V = lo mismo en píxeles del mapa; x, y = en tiles.
-    const close = near[(Math.floor(v / S) + FAR) * N + Math.floor(u / S) + FAR], x = (u + 0.5) / S, y = (v + 0.5) / S, U = x * 16, V = y * 16;
+    const x = (u + 0.5) / S, y = (v + 0.5) / S, U = x * 16, V = y * 16;
+    // Alrededor de la ciudad no hay nada: solo se ve su canto, de agua del lado del mar y de tierra del otro.
+    if (x < 0 || y < 0) return 0;
+    if (x >= CITY_W || y >= CITY_H) {
+      const h = Math.max(x - CITY_W, y - CITY_H), east = x - CITY_W > y - CITY_H, a = (east ? y : x) - h; if (a < 0 || h * 16 >= RIM) return 0;
+      const low = h * 16 > RIM / 2 ? 1 : 0; if (!east) return rimSea[low]; if (a >= COAST.shore) return rimBay[low];
+      return h * 16 > 4 && rnd(Math.floor(a * 1.4), Math.floor(h * 4), 131) < 0.12 && mod(a * 1.4, 1) < 0.4 ? rimStone : rimSoil[low];
+    }
+    const close = near[Math.floor(y) * N + Math.floor(x)];
     if (close & 1 && onRoad(x, y)) {
       const out = (e: number) => !onRoad(x - e, y) || !onRoad(x + e, y) || !onRoad(x, y - e) || !onRoad(x, y + e);
       if (out(0.13)) return m.fine && !out(0.095) ? edge : m.curb(u, v, i, j);
@@ -144,8 +154,6 @@ function city(k: number): Ground {
       if (m.fine) { const back = V - w - 9 - 3 * Math.sin(U / 13); if (Math.abs(back) < 0.9 && cloud(u, v, 18, 120) > 0.42) return m.foam; if (V < w + 9 && cloud(u, v, 8, 121) > 0.62) return m.mist; }
       return (V > w + 150 || (m.fine && V > w + 112 + haze(u, v, 110, 122) * 76) ? m.deep : m.sea)(u, v, i, j);
     }
-    // Alrededor de la ciudad, campo
-    if (x < 0 || y < 0 || x >= CITY_W) return (y >= COAST.y && y > COAST.sand - 0.25 ? m.sand : m.meadow)(u, v, i, j);
     if (y >= COAST.y) return (y < COAST.y + 0.18 || y > COAST.sand - 0.25 ? m.curb : m.tiles)(u, v, i, j);
     // Las bajadas a la playa siguen la línea de las calles
     if (y >= south && STREETS.some((s) => x >= s.x && x < s.x + ROAD_W)) return (STREETS.some((s) => (x >= s.x && x < s.x + 0.9) || (x >= s.x + ROAD_W - 0.9 && x < s.x + ROAD_W)) ? m.garden : m.big)(u, v, i, j);
