@@ -121,12 +121,12 @@ export class RoomStore {
       if (typeof e.data === 'string') this.receive(JSON.parse(e.data));
       else { const b = new Uint8Array(e.data as ArrayBuffer); this.onVoice?.(String.fromCharCode(...b.subarray(0, 8)), b.slice(8)); }
     };
-    ws.onclose = (e) => {
-      if (this.ws !== ws) return;
-      this.connection = e.code === 4404 ? 'missing' : e.code === 4429 ? 'full' : e.code === 4409 ? 'moved' : 'offline'; if (this.connection === 'moved') this.me = null;
-      if (this.connection === 'offline') { this.timer = window.setTimeout(() => this.dial(), this.retry); this.retry = Math.min(this.retry * 2, 8000); }
-      this.ping();
-    };
+    ws.onclose = (e) => { if (this.ws === ws) this.ended(e.code); };
+  }
+  private ended(code: number) {
+    this.connection = code === 4404 ? 'missing' : code === 4429 ? 'full' : code === 4409 ? 'moved' : 'offline'; if (this.connection === 'moved') this.me = null;
+    if (this.connection === 'offline') { this.timer = window.setTimeout(() => this.dial(), this.retry); this.retry = Math.min(this.retry * 2, 8000); }
+    this.ping();
   }
   send(m: ClientMessage) { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); }
   /** Manda un pedacito de voz a esas personas. Si la conexión viene atrasada, se saltea. */
@@ -173,6 +173,7 @@ export class RoomStore {
       case 'invite': clearTimeout(this.inviteTimer); this.invite = { from: m.from, name: this.players.find((p) => p.id === m.from)?.name ?? 'Alguien' }; this.inviteTimer = window.setTimeout(() => { this.invite = null; this.ping(); }, m.ms); break;
       case 'duo': clearTimeout(this.inviteTimer); this.invite = null; this.onDuo?.(m); break;
       case 'voice.signal': this.onSignal?.(m.from, m.data); return;
+      case 'bye': { const ws = this.ws; this.ws = null; ws?.close(); return this.ended(m.code); }
       case 'rejected': if (!this.me) this.wanted = null; return this.notice(m.reason);
     }
     this.ping();

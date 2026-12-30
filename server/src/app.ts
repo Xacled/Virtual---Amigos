@@ -95,6 +95,7 @@ export async function createApp({ rooms, webDir, allowedOrigins = [], behindProx
 
   const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: 20_000, verifyClient: ({ req }: { req: IncomingMessage }) => trusted(req) });
   const send = (ws: WebSocket, m: ServerMessage) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); };
+  const bye = (ws: WebSocket, code: number, reason: string) => { send(ws, { type: 'bye', code }); ws.close(code, reason); };
   const broadcast = (all: Map<string, WebSocket>, m: ServerMessage) => { const s = JSON.stringify(m); for (const c of all.values()) if (c.readyState === WebSocket.OPEN) c.send(s); };
   const post = (room: Room, all: Map<string, WebSocket>) => { for (const { to, m } of room.drainMail()) { const ws = all.get(to); if (ws) send(ws, m); } };
   const alive = new WeakSet<WebSocket>();
@@ -106,10 +107,10 @@ export async function createApp({ rooms, webDir, allowedOrigins = [], behindProx
     const early: unknown[] = []; let ready: ((data: unknown) => void) | null = null, voice: ((data: Buffer) => void) | null = null;
     ws.on('message', (d, binary) => { if (binary) voice?.(d as Buffer); else if (ready) ready(d); else if (early.length < 5) early.push(d); });
     const room = await rooms.get(code);
-    if (!room) return ws.close(4404, 'No existe esa sala');
+    if (!room) return bye(ws, 4404, 'No existe esa sala');
     if (ws.readyState !== WebSocket.OPEN) { if (!live.has(room)) void rooms.close(room); return; }
     const all = live.get(room) ?? new Map<string, WebSocket>();
-    if (all.size >= SOCKETS_PER_ROOM) return ws.close(4429, 'La sala está llena');
+    if (all.size >= SOCKETS_PER_ROOM) return bye(ws, 4429, 'La sala está llena');
     const id = randomUUID().slice(0, ID);
     live.set(room, all.set(id, ws)); alive.add(ws);
     ws.on('pong', () => alive.add(ws));
@@ -142,7 +143,7 @@ export async function createApp({ rooms, webDir, allowedOrigins = [], behindProx
       if (m.type === 'player.join') {
         const owner = ownerIn(code, m.token);
         // Una persona, un muñeco: la conexión nueva reemplaza a la anterior.
-        for (const twin of room.twins(id, owner)) { room.leave(twin); all.get(twin)?.close(4409, 'Entraste desde otro lado'); }
+        for (const twin of room.twins(id, owner)) { room.leave(twin); const old = all.get(twin); if (old) bye(old, 4409, 'Entraste desde otro lado'); }
         const no = room.join(id, m, owner, now, Date.now(), rooms.cardOf(m.token));
         send(ws, no ? { type: 'rejected', reason: no } : { type: 'joined', owner }); return post(room, all);
       }

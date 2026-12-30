@@ -206,4 +206,6 @@ export type ServerMessage =
   /** Aceptaron: tu lugar en la pista y hacia dónde mirar. */
   | { type: 'duo'; x: number; y: number; facing: Facing }
   | { type: 'voice.signal'; from: string; data: VoiceSignal }
-  | { type: 'rejected'; reason: string };
+  | { type: 'rejected'; reason: string }
+  /** Se corta a propósito, y por qué. Va como mensaje porque algunos servicios (Render) no dejan pasar el código del cierre. */
+  | { type: 'bye'; code: number };

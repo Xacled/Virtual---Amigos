@@ -52,7 +52,7 @@ test('dos amigos en una sala, otra sala aparte, y todo sigue después de reinici
     await d.until(() => d.last('state')?.state.desks[0].name === 'Anita');
     // Entrar otra vez, desde otra pestaña, reemplaza a la anterior
     const d2 = connect(base, code); await d2.until(() => d2.last('hello')); d2.send({ type: 'player.join', name: 'Anita', look, token: 'token-secreto-de-ana' });
-    assert.equal(await d.until(() => d.closed()), 4409); await d2.until(() => d2.last('players')?.players.length === 1 && d2.last('joined'));
+    assert.equal(await d.until(() => d.closed()), 4409); assert.equal(d.last('bye')?.code, 4409); await d2.until(() => d2.last('players')?.players.length === 1 && d2.last('joined'));
     // Su ficha también volvió, y con la clave se la puede preguntar antes de entrar
     assert.equal((await d.until(() => d.last('profile'))).profile.name, 'Anita');
     const ask = async (body: object) => (await (await fetch(`http://${base}/api/me`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json()) as { profile: { name: string; coins: number } | null };
@@ -68,7 +68,7 @@ test('dos amigos en una sala, otra sala aparte, y todo sigue después de reinici
 test('rechaza salas que no existen, sitios ajenos y abusos', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'ofi-')), { app, base } = await up(dir);
   try {
-    const x = connect(base, 'ZZZZZZ'); assert.equal(await x.until(() => x.closed()), 4404);
+    const x = connect(base, 'ZZZZZZ'); assert.equal(await x.until(() => x.closed()), 4404); assert.equal(x.last('bye')?.code, 4404);
     const y = connect(base, '../../a'); assert.equal(await y.until(() => y.closed()), 4404);
     const { code } = (await (await create(base)).json()) as { code: string };
     const evil = connect(base, code, 'https://malo.example'); await evil.until(() => evil.closed()); assert.ok(!evil.last('hello'));
