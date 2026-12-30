@@ -66,7 +66,7 @@ export const CITY_PROPS: Prop[] = [
   // Terminal de colectivos: el edificio, dos andenes y los coches esperando
   p('terminal', 2, 3, 8, 6), p('anden', 11, 3, 12, 2), p('anden', 11, 9, 12, 2), p('car-4-01', 11, 6, 5, 2), p('car-7-01', 17, 6, 5, 2), p('planter', 2, 10), p('planter', 9, 10), p('board', 10, 9),
   // Municipalidad y correo
-  p('municipal', 34, 3, 10, 7), p('flag', 33, 11), p('flowers', 34, 12, 2), p('flowers', 42, 12, 2), p('correo', 46, 3, 8, 6), p('busStop', 46, 11, 4), p('busStop', 50, 11, 4), p('bush', 32, 5), p('bush', 32, 8), p('treeA', 45, 4),
+  p('municipal', 34, 3, 10, 7), p('flag', 33, 11), p('flowers', 34, 12, 2), p('flowers', 42, 12, 2), p('correo', 46, 3, 8, 6), p('busStop', 46, 13, 4), p('bush', 32, 5), p('bush', 32, 8), p('treeA', 45, 4),
   ...[[65, 24], [69, 25], [73, 24], [77, 25], [81, 24]].map(([x, y], i) => p(['treeA', 'treeB', 'treeC'][i % 3], x, y)), p('banco', 67, 40, 2), p('banco', 77, 40, 2), p('planter', 70, 39), p('planter', 75, 39), p('flowers', 65, 42, 2), p('flowers', 79, 42, 2), p('treeB', 64, 40),
   // Centro comercial: los locales, sus mesas y el estacionamiento
   ...LOCALS.map((x, i) => p(`local${i + 1}`, x, 29, 5, 6)), ...[84, 89, 95, 100].map((x, i) => p(['treeB', 'treeA', 'treeC'][i % 3], x, 26)), p('board', 88, 36), p('planter', 82, 37), p('planter', 99, 37), p('atm', 102, 36), p('autoA', 84, 40, 2, 3), p('autoB', 88, 40, 2, 3), p('autoC', 96, 40, 2, 3),
