@@ -29,6 +29,7 @@ export function HomePanel({ go, decorate }: PanelProps) {
   return <Window title={claim ? (mine ? 'Tu casa' : `Casa de ${claim.name}`) : h.name} shop={{ color: look.base, awning: look.roof }} footer={footer}>
     <div className="slot house"><Front id={home} /></div>
     <p className="line spread"><b>{h.name}</b><span className="dim">{h.levels.length === 2 ? 'Dos pisos' : 'Un piso'}</span></p>
+    {!claim && <p className="dim">Se entrega vacía, para que la decores a tu gusto. Los muebles vienen en el baúl.</p>}
     {!claim && <Have n={p.coins} />}
     {mine ? <>
       <div className="slot"><p><b>{claim.locked ? 'Cerrada con llave' : 'Abierta'}</b></p><p className="dim">{claim.locked ? 'Solo entras tú.' : 'Tus amigos pueden entrar a visitarte.'}</p>

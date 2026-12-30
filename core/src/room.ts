@@ -1,7 +1,7 @@
 import { Ball } from './ball';
 import { DESKS, GRID_H, GUESTS, SEATS, THINGS, buildWalkable, inDisco, playsMusic, roomAt, seatBy, throughPortal } from './office';
 import { MAX, isDance } from './messages';
-import { MAX_PIECES, STOCK, cantPut, homeAt, homeOf, itemsOf, layoutOf, levelAt, nearest } from './casas';
+import { BARE, MAX_PIECES, STOCK, cantPut, homeAt, homeOf, itemsOf, layoutOf, levelAt, nearest } from './casas';
 import { GROUNDS, PIECES, WALLS } from './muebles';
 import { ANCHOA, BAG, CATCHES, CLOTHES, COINS, DROPS, FISHING, INVITE, STALLS, TANO, TITO, TREATS, TREAT_MS, bagSize, dayOf, makeOrder, makeTray, nextPlate, pickCatch, wearable } from './life';
 import { People } from './people';
@@ -320,8 +320,8 @@ export class Room {
         if (homes.some((x) => x.owner === p.owner)) return 'Ya tienes una casa. Véndela para mudarte';
         if (me.coins < h.price) return `Te faltan ${h.price - me.coins} ${h.price - me.coins === 1 ? 'moneda' : 'monedas'}`;
         me.coins -= h.price; me.homes = { ...me.homes, [code]: { home: h.id, paid: h.price } }; this.people.touch(p.card);
-        this.state.homes = [...homes, { home: h.id, owner: p.owner, name: p.name, locked: false }]; this.changed = true; this.reseat(h.id);
-        for (const q of this.players.values()) this.tell(q, q.owner === p.owner ? `¡Es tuya! ${h.name}` : `${p.name} compró la ${h.name}`); return null;
+        this.state.homes = [...homes, { home: h.id, owner: p.owner, name: p.name, locked: false, items: BARE[h.id] }]; this.changed = true; this.reseat(h.id);
+        for (const q of this.players.values()) this.tell(q, q.owner === p.owner ? `¡Es tuya! ${h.name}. Los muebles están en el baúl` : `${p.name} compró la ${h.name}`); return null;
       }
       case 'work.unhome': {
         const { homes, code } = this.state, mine = homes.find((x) => x.owner === p.owner); if (!mine) return 'No tienes ninguna casa';

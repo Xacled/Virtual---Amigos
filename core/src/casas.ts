@@ -87,6 +87,8 @@ export const HOME_THINGS: Thing[] = [];
 export const HOME_LINKS: { a: Tile; b: Tile; by: 'door' | 'stairs' }[] = [];
 /** Cómo viene amueblada cada casa. */
 export const STOCK = {} as Record<HomeId, Placed[]>;
+/** Los mismos, guardados en el baúl: las casas se entregan vacías. Las que se compraron antes conservan los suyos puestos. */
+export const BARE = {} as Record<HomeId, Placed[]>;
 /** Tiles que tienen que quedar libres para poder pasar, por planta. */
 const KEEP = {} as Record<HomeId, Tile[][]>;
 
@@ -111,6 +113,7 @@ for (const h of HOUSES) {
     HOME_THINGS.push({ kind: 'stairs', x: s + 2, y: low.y, label: 'Subir' }, { kind: 'stairs', x: up.x + HOLE, y: up.y, label: 'Bajar' });
   }
   HOME_THINGS.push({ kind: 'home', home: id, x: door.x, y: door.y - 0.5, label: plan.name }, { kind: 'exit', x: inside.x, y: inside.y - 0.5, label: 'Salir' });
+  BARE[id] = stock.map(({ at: _at, ...i }) => i);
   HOME_LIST.push({ id, name: plan.name, price: plan.price, door, inside, levels });
 }
 export const HOMES_END = HOME0 + HOME_LEVELS.length * STEP;
@@ -130,7 +133,7 @@ export const FACE: Facing[] = ['down', 'left', 'up', 'right'];
 /** Una casa amueblada, lista para usar: todo en la grilla. */
 export interface Layout { props: (Prop & { item: Placed })[]; seats: Map<number, Seat>; things: Thing[]; /** Adónde se llega desde la puerta. */ reach: Set<number>; /** Si ese punto está libre. Los muebles van de a medio cuadro. */ open(x: number, y: number): boolean; /** Si el cuadro entero está libre: por ahí pasan los caminos. */ clear(x: number, y: number): boolean }
 const key = (x: number, y: number) => y * 100_000 + x, plans = new WeakMap<Placed[], Layout>();
-export const itemsOf = (home: HomeId, claims: HomeClaim[]) => claims.find((c) => c.home === home)?.items ?? STOCK[home];
+export const itemsOf = (home: HomeId, claims: HomeClaim[]) => { const c = claims.find((x) => x.home === home); return c ? c.items ?? STOCK[home] : BARE[home]; };
 const structure = (l: HomeLevel) => HOME_PROPS.filter((p) => levelAt(p.x) === l);
 
 export function layoutOf(home: HomeId, items: Placed[]): Layout {

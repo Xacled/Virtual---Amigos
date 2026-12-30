@@ -68,7 +68,7 @@ function Game() {
       onSit: () => play('click'),
       onLift: (home) => play(home ? 'open' : 'lift'),
       onEmpty: () => ui.close(),
-      onBuild: (building) => ui.set({ building, held: null, wheel: false, tab: 'buy', panel: building && window.innerWidth > 760 ? 'build' : null }),
+      onBuild: (building) => ui.set({ building, held: null, wheel: false, tab: store.myHome?.items?.every((i) => !i.at) ? 'chest' : 'buy', panel: building && window.innerWidth > 760 ? 'build' : null }),
       onHeld: (held) => ui.set({ held }),
     }, () => ui.state.fps);
     scene.current = g.scene;

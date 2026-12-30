@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { homeOf, GUESTS, TABLES, venueOf, VENUES, DISCO_FLOOR, venueAt, CITY_W, floorAt, HOME_LEVELS, HOME_LIST, STOCK, PIECES, cantPut, layoutOf, nearest, roomFor, seatBy, homeAt, newProfile, throughPortal, DANCES, danceAt, PLACES, cityAt, AVATAR_DEFAULTS, ANCHOA, ALL_ROOMS, AVATAR_OPTIONS, Ball, CATCHES, CITY, CLOTHES, COINS, DROPS, FISHING, FREE, TANO, makeOrder, pickCatch, CITY_GATE, ENTRANCE, NPCS, People, PITCH, tempoOf, PROPS, CORRIDOR, DESKS, F2, FLOORS, MAX_PLAYERS, Room, SEATS, STALLS, THINGS, TREATS, TREAT_MS, buildWalkable, findPath, hearing, isCode, parseMessage, youtubeId } from './index';
+import { homeOf, itemsOf, GUESTS, TABLES, venueOf, VENUES, DISCO_FLOOR, venueAt, CITY_W, floorAt, HOME_LEVELS, HOME_LIST, STOCK, PIECES, cantPut, layoutOf, nearest, roomFor, seatBy, homeAt, newProfile, throughPortal, DANCES, danceAt, PLACES, cityAt, AVATAR_DEFAULTS, ANCHOA, ALL_ROOMS, AVATAR_OPTIONS, Ball, CATCHES, CITY, CLOTHES, COINS, DROPS, FISHING, FREE, TANO, makeOrder, pickCatch, CITY_GATE, ENTRANCE, NPCS, People, PITCH, tempoOf, PROPS, CORRIDOR, DESKS, F2, FLOORS, MAX_PLAYERS, Room, SEATS, STALLS, THINGS, TREATS, TREAT_MS, buildWalkable, findPath, hearing, isCode, parseMessage, youtubeId } from './index';
 
 const look = { skin: 0, hair: 0, style: 0, outfit: 0, color: 0 }, token = 'a'.repeat(20);
 const make = () => Room.fresh('ABC234', 'Prueba');
@@ -372,6 +372,9 @@ test('en la casa propia se construye: mover, girar, guardar, comprar, vender y p
   act('a', { type: 'work.home', home: h.id }); assert.match(act('a', { type: 'work.put', kind: 'plant', at: spot(5, 5) })!, /entra a tu casa/);
   for (const id of ['a', 'b']) go(id, h.inside.x + 0.5, h.inside.y + 0.5);
   assert.match(act('b', { type: 'work.put', kind: 'plant', at: spot(5, 5) })!, /No tienes/);
+  // Llega vacía, con los muebles en el baúl; y los de antes conservan los suyos puestos
+  assert.equal(items().length, STOCK[h.id].length); assert.ok(items().every((i) => !i.at && i.free)); assert.equal(layoutOf(h.id, items()).seats.size, 0); assert.ok(itemsOf(HOME_LIST[0].id, []).every((i) => !i.at), 'en venta también se ve vacía');
+  assert.equal(itemsOf(h.id, [{ home: h.id, owner: 'x', name: 'x', locked: false }]), STOCK[h.id]); act('a', { type: 'work.tidy', how: 'stock' });
   // Comprar
   assert.equal(act('a', { type: 'work.put', kind: 'plant', at: spot(5, 5) }), null); assert.equal(coins(), 1000 - homeOf('kCasah').price - PIECES.plant.price); const plant = items().find((i) => !i.free)!; assert.equal(plant.kind, 'plant');
   assert.match(act('a', { type: 'work.put', kind: 'plant', at: spot(5, 5) })!, /ya hay algo/); assert.match(act('a', { type: 'work.put', kind: 'plant', at: spot(30, 5) })!, /No entra/); assert.match(act('a', { type: 'work.put', kind: 'plant', at: spot(h.levels[0].exit, f.h - 1) })!, /el paso/);

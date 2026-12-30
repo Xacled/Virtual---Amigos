@@ -70,8 +70,8 @@ function Chest({ scene }: { scene: Scene }) {
     {kinds.length ? <div className="goods pieces">{kinds.map((kind) => { const same = away.filter((i) => i.kind === kind); return <button key={kind} type="button" className="box" aria-pressed={same.some((i) => i.id === held?.id)} onClick={() => take(kind, (same.find((i) => !i.free) ?? same[0]).id)}><span className="shelf"><PieceArt kind={kind} /></span><span>{PIECES[kind].name}</span>{same.length > 1 && <Tag tone="gold">{same.length}</Tag>}</button>; })}</div>
       : <p className="empty">El baúl está vacío. Aquí queda lo que guardes.</p>}
     <h3>Toda la casa</h3>
-    {ask ? <div className="slot"><p>{ask === 'empty' ? 'Todos los muebles van al baúl.' : 'Los muebles vuelven a como venían. Lo que compraste va al baúl.'}</p><div className="line pair asks"><Button onClick={() => setAsk(null)}>Cancelar</Button><Button tone="main" onClick={() => tidy(ask)}>{ask === 'empty' ? 'Guardar todo' : 'Dejar como venía'}</Button></div></div>
-      : <div className="line pair"><Button disabled={!items.some((i) => i.at)} onClick={() => setAsk('empty')}>Guardar todo</Button><Button onClick={() => setAsk('stock')}>Dejar como venía</Button></div>}
+    {ask ? <div className="slot"><p>{ask === 'empty' ? 'Todos los muebles van al baúl.' : 'Los muebles que vinieron con la casa se acomodan solos. Lo que compraste va al baúl.'}</p><div className="line pair asks"><Button onClick={() => setAsk(null)}>Cancelar</Button><Button tone="main" onClick={() => tidy(ask)}>{ask === 'empty' ? 'Guardar todo' : 'Acomodar'}</Button></div></div>
+      : <div className="line pair"><Button disabled={!items.some((i) => i.at)} onClick={() => setAsk('empty')}>Guardar todo</Button><Button onClick={() => setAsk('stock')}>Acomodar solos</Button></div>}
   </Window>;
 }
 
