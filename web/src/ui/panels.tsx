@@ -188,7 +188,7 @@ export function SettingsPanel() {
     <Toggle label="Sonidos" on={u.sound} set={(sound) => ui.set({ sound })} />
     <MyCode />
     <h3>Teclas</h3>
-    <dl className="keys">{[['WASD', 'Caminar'], ['Shift', 'Correr'], ['Clic', 'Ir hasta ahí'], ['Clic en alguien', 'Saludar o bailar'], ['E', 'Usar o sentarse'], ['Enter', 'Escribir'], ['B', 'Bailes'], ['F', 'Saludar'], ['L', 'Laptop'], ['M', 'Micrófono'], ['C', 'Decorar tu casa'], ['R', 'Girar un mueble'], ['+ -', 'Zoom'], ['1 a 4', 'Menú'], ['Esc', 'Cerrar']].map(([k, t]) => <div key={k}><dt><kbd>{k}</kbd></dt><dd>{t}</dd></div>)}</dl>
+    <dl className="keys">{[['WASD', 'Caminar'], ['Shift', 'Correr'], ['Clic', 'Ir hasta ahí'], ['Clic en alguien', 'Saludar o bailar'], ['E', 'Usar o sentarse'], ['Enter', 'Escribir'], ['B', 'Bailes'], ['F', 'Saludar'], ['L', 'Laptop'], ['M', 'Micrófono'], ['C', 'Decorar tu casa'], ['R', 'Girar un mueble'], ['+ -', 'Zoom'], ['1 a 5', 'Menú'], ['Esc', 'Cerrar']].map(([k, t]) => <div key={k}><dt><kbd>{k}</kbd></dt><dd>{t}</dd></div>)}</dl>
     <Button className="wide" onClick={() => { ui.set({ started: false, panel: null, target: null }); store.close(); }}>Salir de la sala</Button>
   </Window>;
 }

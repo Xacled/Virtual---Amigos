@@ -13,7 +13,7 @@ import { type Panel, type UiState, ui } from './state';
 import { DanceWheel, toggleWheel } from './wheel';
 
 /** Los botones de abajo; cada uno tiene siempre el mismo número. */
-const MENU: { id: Panel & IconName; label: string }[] = [{ id: 'map', label: 'Mapa' }, { id: 'bag', label: 'Mochila' }, { id: 'music', label: 'Música' }, { id: 'settings', label: 'Ajustes' }];
+const MENU: { id: Panel & IconName; label: string }[] = [{ id: 'map', label: 'Mapa' }, { id: 'friends', label: 'Amigos' }, { id: 'bag', label: 'Mochila' }, { id: 'music', label: 'Música' }, { id: 'settings', label: 'Ajustes' }];
 /** El de música está solo adentro de la discoteca. */
 export const menuOf = (room: UiState['place']['room']) => MENU.map((m, i) => ({ ...m, key: String(i + 1) })).filter((m) => m.id !== 'music' || room === 'disco');
 export const roll = (store: RoomStore) => { play('open'); store.act({ type: 'player.roll' }); };
@@ -49,11 +49,11 @@ function Friends({ walkTo }: { walkTo: (at: Tile) => void }) {
     addEventListener('pointerdown', away, true); addEventListener('keydown', esc);
     return () => { removeEventListener('pointerdown', away, true); removeEventListener('keydown', esc); };
   }, [open]);
-  const mic = status !== 'on' ? 'Hablar por voz' : muted ? 'Encender el micrófono' : 'Apagar el micrófono', invite = more ? `Ver a todos, ${more} más` : 'Invitar amigos';
+  const mic = status !== 'on' ? 'Hablar por voz' : muted ? 'Encender el micrófono' : 'Apagar el micrófono', all = `Ver a todos, ${more} más`;
   return <div className="friends" ref={box}>
     <button type="button" className={`tile box mic ${status !== 'on' ? '' : muted ? 'off' : 'on'}`} aria-label={mic} title={`${mic} (M)`} onClick={() => toggleMic(voice)}><Icon name="voice" size={24} /></button>
     {shown.map((p) => <button type="button" key={p.id} className={`tile box face ${talking.has(p.id) ? 'talks' : ''}`} aria-expanded={open === p.id} aria-label={talking.has(p.id) ? `${p.name}, hablando` : p.name} title={p.name} onClick={() => { play('click'); setOpen(open === p.id ? null : p.id); }}><Face look={p.look} /></button>)}
-    <button type="button" className="tile box more" aria-label={invite} title={invite} onClick={() => { setOpen(null); toggle('friends'); }}>+{more || ''}</button>
+    {more > 0 && <button type="button" className="tile box more" aria-label={all} title={all} onClick={() => { setOpen(null); toggle('friends'); }}>+{more}</button>}
     {friend && at && <section className="card box" aria-label={friend.name}>
       <div className="line"><span className="face"><Face look={friend.look} /></span><p className="grow"><b>{friend.name}</b><small>{placeName(at.x, at.y)}</small></p></div>
       <Button tone="main" onClick={() => { setOpen(null); walkTo({ x: at.x, y: at.y }); }}>Ir con {friend.name}</Button>

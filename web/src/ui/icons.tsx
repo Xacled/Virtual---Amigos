@@ -5,6 +5,7 @@ import { C } from '../game/art/palette';
 const K: Record<string, string> = { '.': '', k: C.ink, w: C.bone, y: C.gold, o: C.amber, r: C.coral, R: C.red, g: C.leaf, G: C.green, b: C.sky, B: C.blue, l: C.ice, p: C.lilac, P: C.violet, s: C.silver, S: C.slate, t: C.tan, T: C.brown, n: C.peach };
 const ART = {
   map: ['kkkkkkkkkkkk', 'kggkllkggGgk', 'kggkllkgggGk', 'kGgkllkkkkkk', 'kkkkllllllbk', 'kttttkkbllbk', 'ktTttkgkbllk', 'kttttkgGkbbk', 'kkkkkkggGkkk', 'kyyRykgggGgk', 'kyyyykGggggk', 'kkkkkkkkkkkk'],
+  friends: ['....kkkk....', '...kTTTTk...', '..kTTTTTTk..', '..kTnnnnTk..', '..knknnknk..', '..knnnnnnk..', '...knrrnk...', '..kkkkkkkk..', '.kbbbwwbbbk.', '.kbbbwybbbk.', '.knbbbybbnk.', '..kkkkkkkk..'],
   music: ['............', '....kkkkkkk.', '....kyyyyyk.', '....kykkkyk.', '....kyk.kyk.', '....kyk.kyk.', '....kyk.kyk.', '.kkkkyk.kykk', 'kyyyyykyyyyk', 'kyoyykkyoyyk', '.kkkk..kkkk.', '............'],
   voice: ['....kkkk....', '...kwwsSk...', '...kwssSk...', '...kwwsSk...', '...kwssSk...', '.kkkwwsSkkk.', '.kykwssSkyk.', '.kyykkkkyyk.', '..kyyyyyyk..', '...kkyykk...', '...kkyykk...', '..kkkkkkkk..'],
   bag: ['....kkkk....', '...kTkkTk...', '..kkrrrrkk..', '.krrrrrrrrk.', '.krRRRRRRrk.', '.krrryyrrrk.', '.krrrrrrrrk.', 'kkkkkkkkkkkk', 'kRkrrrrrrkRk', 'kRkryyyyrkRk', 'kRkrrrrrrkRk', '.kkkkkkkkkk.'],

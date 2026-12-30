@@ -130,7 +130,7 @@ function Game() {
       else if (/^[7890]$/.test(e.key)) { if (!e.repeat) emote(REACTIONS['7890'.indexOf(e.key)].id); }
       else if (e.key === 'Enter' && el.tagName !== 'BUTTON') { e.preventDefault(); document.getElementById('say')?.focus(); }
       else if (key === 'i') { play('open'); ui.open(ui.state.panel === 'bag' ? null : 'bag'); }
-      else if (/^[1-4]$/.test(e.key)) { const p = menuOf(ui.state.place.room).find((m) => m.key === e.key)?.id; e.preventDefault(); if (!p) return; play('open'); ui.open(ui.state.panel === p ? null : p); }
+      else if (/^[1-5]$/.test(e.key)) { const p = menuOf(ui.state.place.room).find((m) => m.key === e.key)?.id; e.preventDefault(); if (!p) return; play('open'); ui.open(ui.state.panel === p ? null : p); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
