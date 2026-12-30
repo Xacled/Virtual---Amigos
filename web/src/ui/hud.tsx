@@ -9,10 +9,13 @@ import { Button, Face } from './kit';
 import { Coins } from './life';
 import { BuildBar, useAtHome } from './build';
 import { play } from './sound';
-import { type Panel, ui } from './state';
+import { type Panel, type UiState, ui } from './state';
 import { DanceWheel, toggleWheel } from './wheel';
 
-export const MENU: { id: Panel & IconName; label: string }[] = [{ id: 'map', label: 'Mapa' }, { id: 'bag', label: 'Mochila' }, { id: 'music', label: 'Música' }, { id: 'settings', label: 'Ajustes' }];
+/** Los botones de abajo; cada uno tiene siempre el mismo número. */
+const MENU: { id: Panel & IconName; label: string }[] = [{ id: 'map', label: 'Mapa' }, { id: 'bag', label: 'Mochila' }, { id: 'music', label: 'Música' }, { id: 'settings', label: 'Ajustes' }];
+/** El de música está solo adentro de la discoteca. */
+export const menuOf = (room: UiState['place']['room']) => MENU.map((m, i) => ({ ...m, key: String(i + 1) })).filter((m) => m.id !== 'music' || room === 'disco');
 export const roll = (store: RoomStore) => { play('open'); store.act({ type: 'player.roll' }); };
 /** La primera vez abre el panel, que explica de qué se trata. */
 export const toggleMic = (voice: VoiceChat) => { if (voice.state.status !== 'on' || voice.state.deaf) ui.open('voice'); else { voice.mute(!voice.state.muted); play('click'); } };
@@ -107,7 +110,7 @@ function Invitation() {
 }
 
 export function Hud({ scene, onEmote, onUse, walkTo }: { scene: Scene; onEmote: (e: Emote) => void; onUse: () => void; walkTo: (at: Tile) => void }) {
-  const { panel, target, wheel } = useUi(), coins = useFrom((s) => s.profile?.coins ?? 0), invited = useFrom((s) => !!s.invite), { building } = useUi(), atHome = useAtHome();
+  const { panel, place, target, wheel } = useUi(), coins = useFrom((s) => s.profile?.coins ?? 0), invited = useFrom((s) => !!s.invite), { building } = useUi(), atHome = useAtHome();
   if (building) return <><PlaceSign /><BuildBar scene={scene} /></>;
   if (panel === 'map') return null;
   return <>
@@ -120,7 +123,7 @@ export function Hud({ scene, onEmote, onUse, walkTo }: { scene: Scene; onEmote: 
     <div className="corner">
       {atHome && <Button className="decorate" title="Mover, comprar y guardar muebles (C)" onClick={() => scene.current?.decor.start()}>Decorar</Button>}
       <div className="purse"><Coins n={coins} /></div>
-      <nav className="menu box" aria-label="Menú">{MENU.map((m, i) => <button type="button" key={m.id} className={panel === m.id ? 'active' : ''} aria-label={m.label} title={`${m.label} (${i + 1})`} onClick={() => toggle(m.id)}><Icon name={m.id} size={24} /><span>{m.label}</span></button>)}</nav>
+      <nav className="menu box" aria-label="Menú">{menuOf(place.room).map((m) => <button type="button" key={m.id} className={panel === m.id ? 'active' : ''} aria-label={m.label} title={`${m.label} (${m.key})`} onClick={() => toggle(m.id)}><Icon name={m.id} size={24} /><span>{m.label}</span></button>)}</nav>
     </div>
   </>;
 }

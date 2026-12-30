@@ -1,7 +1,7 @@
 import { CITY, CITY_BUS, CITY_GATE, CITY_H, CITY_PROPS, CITY_SEATS, CITY_THINGS, walkCity } from './city';
 import { NEW, NEW_GATE, NEW_PROPS, NEW_THINGS, walkNew } from './nueva';
 import { HOME_LIST, HOME_LEVELS, HOME_LINKS, HOME_PROPS, HOME_SEAT, HOME_THINGS, findHomeSeat, walkHomes } from './casas';
-import { DISCO_FLOOR, VENUES, VENUES_END, VENUE_PROPS, VENUE_SEATS, VENUE_THINGS, venueOf, walkVenues } from './locales';
+import { DISCO_FLOOR, VENUES, VENUES_END, VENUE_PROPS, VENUE_SEATS, VENUE_THINGS, venueOf, walkVenues, venueAt } from './locales';
 import type { Turn } from './muebles';
 import type { CityRoomId, CommonRoomId, DepartmentId, Facing, HomeClaim, HomeId, RoomId, Tile } from './types';
 
@@ -67,8 +67,8 @@ export const COMMON_ROOMS: Place<CommonRoomId>[] = [
   { id: 'terraza', name: 'Terraza', floor: { x: F2 + 26, y: 19, w: 17, h: 6 }, door: { x: F2 + 33, y: 18 } },
 ];
 export const ALL_ROOMS: Place[] = [...ROOMS, ...COMMON_ROOMS, ...VENUES];
-/** En qué sala está un punto, o null si es pasillo o calle. */
-export const roomAt = (x: number, y: number) => ALL_ROOMS.find(({ floor: f }) => x >= f.x && x < f.x + f.w && y >= f.y && y < f.y + f.h) ?? null;
+/** En qué sala está un punto, o null si es pasillo o calle. En un local, el umbral de la puerta también cuenta como adentro. */
+export const roomAt = (x: number, y: number) => ALL_ROOMS.find(({ floor: f }) => x >= f.x && x < f.x + f.w && y >= f.y && y < f.y + f.h) ?? venueAt(x);
 export const CORRIDOR = { x: 5, y: 14, w: 38, h: 4 };
 export type ScreenKind = 'ceo' | 'ops' | 'code' | 'ui' | 'tests' | 'terminal' | 'charts' | 'sheet' | 'text' | 'lab' | 'graph' | 'shield' | 'design';
 

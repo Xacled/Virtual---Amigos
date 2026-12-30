@@ -6,7 +6,7 @@ import type { OfficeScene } from '../game/OfficeScene';
 import { createGame } from '../game/createGame';
 import { setTextSize } from '../game/art/overlays';
 import { StoreContext, VoiceContext, useFrom, usePeople, useStore, useUi, useVoice } from './hooks';
-import { CityMap, Hud, MENU, roll, toggleMic } from './hud';
+import { CityMap, Hud, menuOf, roll, toggleMic } from './hud';
 import { Button } from './kit';
 import { Entry } from './entry';
 import { HomePanel } from './home';
@@ -88,6 +88,8 @@ function Game() {
   const track = (u.started && u.music && lounge?.track) || null;
   const inside = hearsMusic(u.place);
   useEffect(() => musicBox.update(track, inside), [track, inside]);
+  // Al salir, el panel de la música se cierra solo.
+  useEffect(() => { if (!inside && ui.state.panel === 'music') ui.close(); }, [inside]);
   const film = u.place.room === 'cine' ? cinema : lounge?.video;
 
   useEffect(() => { document.documentElement.style.setProperty('--ui', `${u.size}`); setTextSize(u.size); scene.current?.relabel(); }, [u.size]);
@@ -128,7 +130,7 @@ function Game() {
       else if (/^[7890]$/.test(e.key)) { if (!e.repeat) emote(REACTIONS['7890'.indexOf(e.key)].id); }
       else if (e.key === 'Enter' && el.tagName !== 'BUTTON') { e.preventDefault(); document.getElementById('say')?.focus(); }
       else if (key === 'i') { play('open'); ui.open(ui.state.panel === 'bag' ? null : 'bag'); }
-      else if (/^[1-4]$/.test(e.key)) { const p = MENU[+e.key - 1].id; e.preventDefault(); play('open'); ui.open(ui.state.panel === p ? null : p); }
+      else if (/^[1-4]$/.test(e.key)) { const p = menuOf(ui.state.place.room).find((m) => m.key === e.key)?.id; e.preventDefault(); if (!p) return; play('open'); ui.open(ui.state.panel === p ? null : p); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
