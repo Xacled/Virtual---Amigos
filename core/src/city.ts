@@ -174,6 +174,7 @@ export const CITY_THINGS: Thing[] = [
 export function walkCity(fill: (x: number, y: number, w: number, h: number, v: boolean) => void) {
   fill(CITY + 1, 2, CITY_W - 2, COAST.shore - 3, true);
   fill(CITY + PIER.x, PIER.y, PIER.w, PIER.h, true);
-  fill(CITY + TAXI.x, TAXI.y, TAXI.w, TAXI.h, false);
+  // Solo donde está el auto: el resto de la dársena se camina.
+  fill(CITY + TAXI.x + 1, TAXI.y, 3, TAXI.h, false);
   for (const n of CITY_NPCS) fill(n.x, n.y, 1, 1, false);
 }
