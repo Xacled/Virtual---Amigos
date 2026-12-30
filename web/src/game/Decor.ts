@@ -3,7 +3,7 @@ import { type FloorId, HOME_LEVELS, HOME_LINKS, HOME_PROPS, type HomeClaim, type
 import type { OfficeScene, SceneBridge, Strips } from './OfficeScene';
 import { paintHome, paintRug } from './art/casas';
 import { K } from './art/texturas';
-import { pieceFrames } from './art/furniture';
+import { atlasSprite, pieceFrames } from './art/furniture';
 import { T, depthAt, iso, isHome } from './iso';
 
 /** El mueble que se está acomodando. Sin id, es nuevo: todavía no se compró. why = por qué no puede quedar ahí. */
@@ -11,7 +11,7 @@ export interface Held { id?: number; kind: string; at: Spot; why: string | null;
 type Img = Phaser.GameObjects.Image;
 interface Bits { imgs: Img[]; anim?: Strips & { n: number } }
 interface View { level: HomeLevel; base: Img; style: string; fixed: Bits[]; bits: Map<number, Bits>; halos: { img: Img; power: number }[] }
-const GLOW: Record<string, [z: number, size: number, power: number, tone?: number]> = { lamp: [27, 1.3, 0.4], velador: [20, 0.9, 0.35], hogar: [14, 1.6, 0.5], arcade: [22, 1, 0.3, 0xb58aff], jukebox: [24, 1.1, 0.35], luces: [30, 1.1, 0.35] };
+const GLOW: Record<string, [z: number, size: number, power: number, tone?: number]> = { lamp: [27, 1.3, 0.4], velador: [20, 0.9, 0.35], hogar: [14, 1.6, 0.5], arcade: [22, 1, 0.3, 0xb58aff], jukebox: [24, 1.1, 0.35], luces: [30, 1.1, 0.35], lamparaLava: [20, 1, 0.4, 0xff8fd0], lamparaPapel: [16, 1.3, 0.4], escritorioGamer: [18, 1.2, 0.3, 0xff7fc4], neonCorazon: [25, 1, 0.4, 0xff7fb4] };
 /** Los muebles van de a medio cuadro. */
 const half = (n: number) => Math.round(n * 2) / 2;
 const BUILD_GRID = -4, MARK = -3.8, HUNG = -3.1;
@@ -78,7 +78,7 @@ export class Decor {
     const back = !!d?.sit && (turn === 1 || turn === 2), layer = (k: string) => { const { all, key } = reg(side ? `${k}~${turn}` : k); return s.place(`${key}-0`, all[0], x, y).imgs; };
     if (d?.sit) {
       const base = layer(back ? `${kind}Up` : kind); for (const i of base) i.setDepth(i.depth - 10); imgs.push(...base);
-      if (d.w > 1) {
+      if (d.w > 1 || atlasSprite(`${kind}Front-0`)) {
         const { w, h } = sizeOf(kind, turn), end = (side ? depthAt(x + 0.5, y + h - 0.5) : depthAt(x + w - 0.5, y + 0.5)) + 0.5, edge = side ? iso(x, y + h - 2).x : iso(x + w - 2, y).x;
         for (const i of layer(back ? `${kind}UpBack` : `${kind}Front`)) { if (side ? i.x + i.displayWidth <= edge + 1 : i.x >= edge) i.setDepth(Math.max(i.depth, end)); imgs.push(i); }
       }

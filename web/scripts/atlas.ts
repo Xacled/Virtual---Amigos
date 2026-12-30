@@ -10,6 +10,7 @@ import { HOME } from '../src/game/art/hd/home';
 import { OUTDOOR } from '../src/game/art/hd/outdoor';
 import { CLUB } from '../src/game/art/hd/club';
 import { COAST } from '../src/game/art/hd/coast';
+import { HOGAR } from '../src/game/art/hd/hogar';
 import { WALLED } from '../src/game/art/hd/wall';
 import { PIECES } from '@la-ofi/core';
 import { MOVING } from '../src/game/art/hd/moving';
@@ -19,10 +20,11 @@ import { type V3, contour } from '../src/game/art/solid';
 const here = (p: string) => new URL(p, import.meta.url);
 
 // Cada ayudante dibuja uno de cada tantos modelos; el orden se arma al final.
-const BASE = { ...INDOOR, ...HOME, ...WALLED, ...CLUB, ...OUTDOOR, ...COAST, ...MOVING };
+const BASE = { ...INDOOR, ...HOME, ...HOGAR, ...WALLED, ...CLUB, ...OUTDOOR, ...COAST, ...MOVING };
 /** Los muebles de las casas se dibujan también girados: «nombre~giro». Los asientos van en capas, así que se espejan. */
 const TURNED = Object.entries(PIECES).filter(([, p]) => !p.sit && p.on !== 'rug').flatMap(([kind, p]) => p.turns.filter((t) => t).map((turn) => [`${kind}~${turn}`, { ...BASE[kind], turn }] as const));
-const LAYERS = [['3', ['sofaRed', 'sofaRedFront', 'sofaTeal', 'sofaTealFront', 'sofaPista', 'sofaPistaFront', 'sofaNoche', 'sofaNocheFront', 'bench', 'benchFront', 'woodNorth', 'backNorth']], ['1', ['sofaRedUp', 'sofaRedUpBack', 'sofaTealUp', 'sofaTealUpBack', 'sofaPistaUp', 'sofaPistaUpBack', 'sofaNocheUp', 'sofaNocheUpBack', 'benchUp', 'benchUpBack', 'woodSouth', 'backSouth']]] as const;
+const FAMILIES = ['sofaRosa', 'sofaGris', 'sillonMiel', 'sillonMenta'];
+const LAYERS = [['3', ['sofaRed', 'sofaRedFront', 'sofaTeal', 'sofaTealFront', 'sofaPista', 'sofaPistaFront', 'sofaNoche', 'sofaNocheFront', 'bench', 'benchFront', ...FAMILIES.flatMap((n) => [n, `${n}Front`]), 'woodNorth', 'backNorth']], ['1', ['sofaRedUp', 'sofaRedUpBack', 'sofaTealUp', 'sofaTealUpBack', 'sofaPistaUp', 'sofaPistaUpBack', 'sofaNocheUp', 'sofaNocheUpBack', 'benchUp', 'benchUpBack', ...FAMILIES.flatMap((n) => [`${n}Up`, `${n}UpBack`]), 'woodSouth', 'backSouth']]] as const;
 const MODELS = [...Object.entries(BASE), ...TURNED, ...LAYERS.flatMap(([t, kinds]) => kinds.map((kind) => [`${kind}~${t}`, { ...BASE[kind], swap: true }] as const))];
 if (!isMainThread) {
   const { from, step } = workerData as { from: number; step: number }, done: [number, Item[]][] = [];

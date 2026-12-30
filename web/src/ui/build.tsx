@@ -27,7 +27,7 @@ function PieceArt({ kind }: { kind: string }) {
   useEffect(() => {
     let on = true; const c = ref.current!, g = c.getContext('2d')!, d = PIECES[kind];
     if (d.on === 'rug') { const r = paintRug(d.w, d.h, RUG_COLORS[kind.split('-')[2] as RugColor]); c.width = r.width; c.height = r.height; g.drawImage(r, 0, 0); return; }
-    const parts = (kind === 'silla' ? ['woodNorth', 'seatWood'] : kind === 'sillaOficina' ? ['backNorth', 'seat'] : d.sit && d.w > 1 ? [kind, `${kind}Front`] : [kind]).map((n) => atlasSprite(`${n}-0`)!);
+    const parts = (kind === 'silla' ? ['woodNorth', 'seatWood'] : kind === 'sillaOficina' ? ['backNorth', 'seat'] : d.sit && atlasSprite(`${kind}Front-0`) ? [kind, `${kind}Front`] : [kind]).map((n) => atlasSprite(`${n}-0`)!);
     void atlas().then((im) => {
       if (!on) return; const x0 = Math.min(...parts.map((p) => -p.ox)), y0 = Math.min(...parts.map((p) => -p.oy)), x1 = Math.max(...parts.map((p) => p.W - p.ox)), y1 = Math.max(...parts.map((p) => p.H - p.oy)), k = 3;
       c.width = (x1 - x0) * k; c.height = (y1 - y0) * k; for (const p of parts) g.drawImage(im, p.cut!.x, p.cut!.y, p.W * k, p.H * k, (-p.ox - x0) * k, (-p.oy - y0) * k, p.W * k, p.H * k);

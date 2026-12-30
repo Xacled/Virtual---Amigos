@@ -47,7 +47,7 @@ La sala manda. El navegador solo adelanta el movimiento propio para que se sient
 | Dibujar autos, colectivos y el perro | `web/src/game/art/hd/moving.ts`; después `npm run atlas` |
 | Cambiar la ciudad nueva (de prueba, sin viajes: `npm run dev` y agregar `?nueva` a la dirección) | `core/src/nueva.ts` para el mapa y `web/src/game/art/kenney.ts` para los modelos 3D de `arte/kenney`; después `npm run kenney` |
 | Cambiar las casas por dentro: precios, plantas y con qué muebles vienen | `core/src/casas.ts`; los dibujos de paredes, pisos, ventanas y alfombras en `web/src/game/art/texturas.ts` |
-| Sumar un mueble, pared o piso al catálogo de las casas | `core/src/muebles.ts` (nombre, precio, medidas y hacia dónde se gira); el dibujo en `web/src/game/art/hd/home.ts` o `hd/wall.ts`, y después `npm run atlas` |
+| Sumar un mueble, pared o piso al catálogo de las casas | `core/src/muebles.ts` (nombre, precio, medidas y hacia dónde se gira); el dibujo en `web/src/game/art/hd/hogar.ts`, `hd/home.ts` o `hd/wall.ts`, y después `npm run atlas` |
 | Cambiar cómo se decora una casa | `web/src/game/Decor.ts` en el mapa y `web/src/ui/build.tsx` en los botones; las reglas en `cantPut`, de `core/src/casas.ts` |
 | Cambiar por dónde van los autos y el taxi | `web/src/game/routes.ts` |
 | Cambiar autos, palomas, pelota y fuegos | `web/src/game/CityLife.ts` y `core/src/ball.ts` |

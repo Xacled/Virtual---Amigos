@@ -72,6 +72,9 @@ function lampsOf(floor: Floor, blocks: Block[], found: Lamp[], props: Solid[]): 
       const at = (dx: number, dy: number, rad: number, c: RGB, power: number) => { const [a, b] = p.turn === 1 ? [p.w - dy, dx] : p.turn === 2 ? [p.w - dx, p.h - dy] : p.turn === 3 ? [dy, p.h - dx] : [dx, dy]; light(p.x - x0 + a, p.y + b, rad, c, power, clip); };
       switch (p.kind) {
         case 'lamp': at(0.5, 0.5, 6, WARM, 1); break;
+        case 'lamparaPapel': at(0.5, 0.5, 5, WARM, 0.9); break;
+        case 'lamparaLava': at(0.5, 0.5, 3.4, VIOLET, 0.8); break;
+        case 'escritorioGamer': at(1, 1.2, 3.4, VIOLET, 0.8); break;
         case 'hogar': at(1, 1.4, 5.5, WARM, 1); break;
         case 'tuboLuz': case 'cuboRosa': case 'cuboCeleste': at(0.5, 0.5, 3.4, p.kind === 'cuboCeleste' ? COOL : VIOLET, 0.8); break;
         case 'mesaLuz': at(1, 0.5, 2.8, COOL, 0.6); break;
