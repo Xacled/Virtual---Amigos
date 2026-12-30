@@ -15,11 +15,19 @@ export type Facing = 'up' | 'down' | 'left' | 'right';
 export interface Tile { x: number; y: number }
 
 export type TrackId = 'cumbia' | 'regueton' | 'synth' | 'lofi';
-export interface Song { id: string; title: string; broken?: boolean; /** El ritmo que marcó alguien: tiempos por minuto y en qué segundo cae uno. */ beat?: { bpm: number; at: number } }
+export interface Song { id: string; title: string; broken?: boolean; /** Quién lo guardó. */ by?: string; /** El ritmo, que averigua el servidor: tiempos por minuto y en qué segundo cae uno (0 si no se sabe). */ beat?: { bpm: number; at: number } }
+/** Un pedido de la cola. owner es la huella de quien lo pidió. */
+export interface Request { id: string; owner: string; name: string }
 export interface Lounge {
   track: TrackId | null;
   /** Tema de YouTube que suena; startedAt es la hora del servidor, para que todos vean lo mismo. */
   video: { id: string; startedAt: number } | null;
+  /** Quién pidió el que suena. null = salió solo, de los guardados. */
+  by: Pick<Request, 'owner' | 'name'> | null;
+  /** Lo que viene, ya en orden. */
+  queue: Request[];
+  /** Huellas de quienes votaron saltar el que suena, y cuántos votos hacen falta. Con 1, se salta sin votar. */
+  votes: string[]; need: number;
 }
 /** Un puesto ocupado. owner es una huella pública de la persona, nunca su clave. */
 export interface DeskClaim { desk: string; owner: string; name: string; title: string }
@@ -154,10 +162,13 @@ export type RoomCommand =
   | { type: 'playlist.add'; url: string }
   | { type: 'playlist.remove'; id: string }
   | { type: 'music.set'; track: TrackId | null }
-  | { type: 'music.video'; id: string }
+  /** Pide un video para la cola. Si no estaba guardado, lo guarda. */
+  | { type: 'music.request'; id: string }
+  | { type: 'music.cancel'; id: string }
+  /** Saltar el que suena, o votarlo si hay mucha gente. yes = false retira el voto. */
+  | { type: 'music.skip'; id: string; startedAt: number; yes: boolean }
   /** Con el inicio del tema que terminó: si varios avisan a la vez, solo cuenta el primero. */
   | { type: 'music.next'; id: string; startedAt: number }
-  | { type: 'music.beat'; id: string; bpm: number; at: number }
   | { type: 'music.failed'; id: string }
   | { type: 'film.add'; url: string }
   | { type: 'film.remove'; id: string }

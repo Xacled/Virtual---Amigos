@@ -5,13 +5,14 @@ import { extname, join, normalize, sep } from 'node:path';
 import { MAX, MAX_PLAYERS, type Room, type RoomState, type ServerMessage, cleanCode, cleanText, parseMessage, wearable, youtubeId } from '@la-ofi/core';
 import { WebSocket, WebSocketServer } from 'ws';
 import { type Rooms, ownerIn } from './rooms';
+import { findTempo } from './tempo';
 
 const TICK_MS = 80, HOUR = 3_600_000, ROOMS_PER_HOUR = 12, PEOPLE_PER_HOUR = 120, SOCKETS_PER_ROOM = MAX_PLAYERS * 2, /** Largo de los ids. */ ID = 8;
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2',
   '.woff': 'font/woff', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json',
 };
-export interface AppOptions { rooms: Rooms; webDir?: string; allowedOrigins?: string[]; /** Detrás de un servicio que agrega la dirección real de cada visitante. */ behindProxy?: boolean; songTitle?: (id: string) => Promise<string | null> }
+export interface AppOptions { rooms: Rooms; webDir?: string; allowedOrigins?: string[]; /** Detrás de un servicio que agrega la dirección real de cada visitante. */ behindProxy?: boolean; songTitle?: (id: string) => Promise<string | null>; songTempo?: (id: string) => Promise<number | null> }
 
 /** Pregunta a YouTube cómo se llama un video. El id ya viene validado. */
 async function askYoutube(id: string): Promise<string | null> {
@@ -25,7 +26,7 @@ async function askYoutube(id: string): Promise<string | null> {
 /** El chat ya no va en la sala, pero una pestaña que quedó abierta con la versión anterior lo espera: sin esto se le cae el juego. */
 const forAll = (state: RoomState): RoomState => Object.assign({ ...state }, { chat: [] });
 
-export async function createApp({ rooms, webDir, allowedOrigins = [], behindProxy = false, songTitle = askYoutube }: AppOptions) {
+export async function createApp({ rooms, webDir, allowedOrigins = [], behindProxy = false, songTitle = askYoutube, songTempo = findTempo }: AppOptions) {
   await rooms.start();
   const live = new Map<Room, Map<string, WebSocket>>();
   const created = new Map<string, number[]>(), born = new Map<string, number[]>();
@@ -145,18 +146,31 @@ export async function createApp({ rooms, webDir, allowedOrigins = [], behindProx
       const no = room.handle(id, m, now, Date.now());
       post(room, all);
       if (no) return send(ws, { type: 'rejected', reason: no });
-      if (m.type === 'playlist.add' || m.type === 'film.add') { const v = youtubeId(m.url)!; songTitle(v).then((t) => { if (t) room.renameSong(v, t); }).catch(() => {}); }
+      const asked = m.type === 'music.request' && room.state.playlist.some((x) => x.id === m.id && x.title === `YouTube ${m.id}`) ? m.id : null;
+      if (asked || m.type === 'playlist.add' || m.type === 'film.add') { const v = asked ?? youtubeId((m as { url: string }).url)!; songTitle(v).then((t) => { if (t) room.renameSong(v, t); }).catch(() => {}); }
     };
     early.forEach(ready);
   });
 
+  /** Lo ya averiguado, para no preguntar dos veces por el mismo video. Si falló, se reintenta a los diez minutos. */
+  const tempos = new Map<string, { at: number; bpm: Promise<number | null> }>();
+  const measure = (room: Room) => {
+    for (const id of room.unmeasured()) {
+      let known = tempos.get(id);
+      if (known && Date.now() - known.at < 600_000) continue;
+      if (tempos.size >= 500) tempos.delete(tempos.keys().next().value!);
+      tempos.set(id, (known = { at: Date.now(), bpm: songTempo(id).catch(() => null) }));
+      // La canción puede estar esperando en más de una sala.
+      void known.bpm.then((bpm) => { if (bpm) for (const r of live.keys()) if (r.unmeasured().includes(id)) r.setBeat(id, bpm); });
+    }
+  };
   const dirty = new Set<Room>();
   let before = performance.now();
   const ticker = setInterval(() => {
     const now = performance.now(), dt = Math.min((now - before) / 1000, 0.5); before = now;
     for (const [room, all] of live) {
       const state = room.drainState(), players = room.drainPlayers(now);
-      if (state) { broadcast(all, { type: 'state', state: forAll(state) }); dirty.add(room); }
+      if (state) { broadcast(all, { type: 'state', state: forAll(state) }); dirty.add(room); measure(room); }
       if (players) broadcast(all, { type: 'players', players });
       post(room, all);
       const ball = room.tick(dt); if (ball) broadcast(all, { type: 'ball', ball });

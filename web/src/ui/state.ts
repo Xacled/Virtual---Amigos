@@ -1,4 +1,5 @@
 import { FPS, type Fps } from '../game/pace';
+import { playsMusic } from '@la-ofi/core';
 import type { AvatarLook, Facing, FloorId, HomeId, RoomId, Thing } from '@la-ofi/core';
 import type { Held } from '../game/Decor';
 
@@ -66,4 +67,4 @@ class UiStore {
 }
 export const ui = new UiStore();
 /** La música se escucha solo adentro de los lugares que la pasan. */
-export const hearsMusic = ({ room }: Pick<UiState['place'], 'room'>) => room === 'disco' || room === 'fiestas';
+export const hearsMusic = ({ room }: Pick<UiState['place'], 'room'>) => playsMusic(room);

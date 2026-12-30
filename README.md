@@ -37,8 +37,9 @@ Con `localhost` solo entrás vos. Para que entren tus amigos desde su casa:
 - **La Moda:** la tienda de ropa del centro comercial, con 14 prendas y accesorios que ven los demás.
 - **Locales:** al restaurante, el cine, la discoteca y la biblioteca se entra por la puerta, con `E` o tocando el edificio. Cada uno es un mapa aparte, que se arma recién la primera vez que entras.
 - **Videos:** la discoteca y el Salón de Fiestas comparten la música, y se escucha solo adentro. El cine tiene su propia lista de películas, que solo ven y escuchan los que están adentro (se eligen hablando con Rulo, en la boletería); con «Modo cine» se ve en grande.
+- **Cola de música:** adentro de la discoteca o del Salón de Fiestas, cada uno pide videos y suenan por turnos, así nadie acapara (hasta 5 pedidos por persona). Hasta 3 personas, cualquiera salta el video; con más, se vota y hace falta más de la mitad. Quien lo pidió puede saltarlo siempre. Cuando la cola se vacía, siguen los videos guardados.
 - **Voz por cercanía:** se prende con el micrófono de arriba. Cuanto más lejos está alguien, más bajito se escucha. Lo que se habla en Reuniones y en el cine no sale de ahí.
-- **Discoteca al compás:** la pista, los focos, los láseres y los que bailan siguen la música. Los temas de 8 bits van solos; en un video, alguien toca el botón de Música al compás y el ritmo queda guardado en la sala.
+- **Discoteca al compás:** la pista, los focos, los láseres y los que bailan siguen la música. Los temas de 8 bits van solos; en un video, el servidor busca la canción por su título en Deezer, mide el tempo de su fragmento de muestra y lo guarda en la sala. Si no la encuentra, usa un ritmo general.
 - **Luces:** sombras según la hora y las lámparas, reflejos en los pisos lustrados y faroles de noche. Se apagan en Ajustes con «Sombras y reflejos».
 
 La voz va directo entre los navegadores, así que quienes hablan entre sí podrían ver la dirección IP del otro. En las redes que no dejan conectarse directo, pasa por el servidor del juego, que la reenvía sin guardarla. El micrófono necesita `https` o `localhost`.
@@ -55,7 +56,7 @@ La voz va directo entre los navegadores, así que quienes hablan entre sí podr�
 - El personaje es uno por persona y se guarda aparte de las salas; el puesto sí es de cada sala. Se reconocen por el navegador. Para seguir desde otro, o desde otro link, copiá tu código personal desde Ajustes y usalo en «Usar mi código personal». Quien tenga ese código puede usar tu personaje.
 - Cada sala es un archivo en `server/salas`. El chat no se guarda en el servidor: cada uno ve lo que se habló desde que entró. Las salas sin uso se borran a los 60 días.
 - Las monedas son solo del juego: no se compran ni valen plata real.
-- No hay usuarios ni contraseñas. Quien tenga el código entra, y cualquiera de la sala puede cambiarle el nombre o la música.
+- No hay usuarios ni contraseñas. Quien tenga el código entra, y cualquiera de la sala puede cambiarle el nombre.
 
 ## Comandos
 

@@ -1,5 +1,5 @@
 import { Ball } from './ball';
-import { DESKS, GRID_H, SEATS, THINGS, buildWalkable, inDisco, seatBy, throughPortal } from './office';
+import { DESKS, GRID_H, SEATS, THINGS, buildWalkable, inDisco, playsMusic, roomAt, seatBy, throughPortal } from './office';
 import { MAX, isDance } from './messages';
 import { MAX_PIECES, STOCK, cantPut, homeAt, homeOf, itemsOf, layoutOf, levelAt, nearest } from './casas';
 import { GROUNDS, PIECES, WALLS } from './muebles';
@@ -7,7 +7,7 @@ import { ANCHOA, BAG, CATCHES, CLOTHES, COINS, DROPS, FISHING, INVITE, STALLS, T
 import { People } from './people';
 import { CITY, CITY_THINGS } from './city';
 import { DISCO_FLOOR } from './locales';
-import type { ClientMessage, Facing, HomeClaim, HomeId, Order, Placed, Player, Profile, RoomCommand, RoomState, ServerMessage, WorkMessage } from './types';
+import type { ClientMessage, Facing, HomeClaim, HomeId, Order, Placed, Player, Profile, Request, RoomCommand, RoomState, ServerMessage, WorkMessage } from './types';
 import { youtubeId } from './youtube';
 import { hearing } from './voice';
 
@@ -15,6 +15,8 @@ import { hearing } from './voice';
 export const MAX_PLAYERS = DESKS.length;
 const FISH_SPOT = CITY_THINGS.find((t) => t.kind === 'fish')!, SHOP = CITY_THINGS.find((t) => t.kind === 'shop')!;
 const MAX_SONGS = 50, WAVE_MS = 1600;
+/** Cuántos pedidos puede tener cada uno en la cola, y hasta cuánta gente se salta sin votar. */
+export const MAX_REQUESTS = 5, FREE_SKIP = 3;
 /** Se empieza en la Plaza Central. */
 /** Cuánto espera respuesta una invitación a bailar. */
 export const DUO_MS = 20_000;
@@ -39,6 +41,8 @@ export class Room {
   private moved = false;
   private changed = false;
   private line = 0;
+  /** El inicio del video por el que ya se avisó que hay votación. */
+  private asked = 0;
   readonly ball = new Ball();
   private ballMoved = false;
   private show = false;
@@ -55,7 +59,7 @@ export class Room {
   /** Se cambia en las pruebas. */
   random = Math.random;
 
-  constructor(saved: SavedRoom, private people = new People()) { this.state = { films: [], homes: [], record: null, ...structuredClone(saved), lounge: { track: null, video: null }, cinema: null }; for (const h of this.state.homes) if (h.items) h.items = h.items.filter((i) => PIECES[i.kind]); }
+  constructor(saved: SavedRoom, private people = new People()) { this.state = { films: [], homes: [], record: null, ...structuredClone(saved), lounge: { track: null, video: null, by: null, queue: [], votes: [], need: 1 }, cinema: null }; for (const h of this.state.homes) if (h.items) h.items = h.items.filter((i) => PIECES[i.kind]); }
   static fresh(code: string, name: string, people?: People): Room { return new Room({ code, name, desks: [], playlist: [] }, people); }
   save(): SavedRoom { const { code, name, desks, homes, playlist, films, record } = this.state; return structuredClone({ code, name, desks, homes, playlist, films, record }); }
 
@@ -75,7 +79,7 @@ export class Room {
     this.moved = false;
     return this.list();
   }
-  drainState(): RoomState | null { if (!this.changed) return null; this.changed = false; return this.state; }
+  drainState(date = Date.now()): RoomState | null { this.count(date); if (!this.changed) return null; this.changed = false; return this.state; }
 
   /** Avanza la pelota. Devuelve su estado si cambió. */
   tick(dt: number) { const moved = this.ball.step(dt) || this.ballMoved; this.ballMoved = false; return moved ? this.ball.state : null; }
@@ -365,8 +369,24 @@ export class Room {
     for (const to of this.players.keys()) this.mail.push({ to, m: { type: 'chat', line } });
     this.moved = true;
   }
+  private hearsMusic(p: Live) { return playsMusic(roomAt(p.x, p.y)?.id); }
+  /** Cuenta a los que están en la música: solo valen sus votos. Si con los que quedan alcanza, salta. */
+  private count(date: number) {
+    const l = this.state.lounge, here = new Set([...this.players.values()].filter((p) => this.hearsMusic(p)).map((p) => p.owner));
+    const need = here.size <= FREE_SKIP ? 1 : Math.floor(here.size / 2) + 1, votes = l.votes.filter((o) => here.has(o));
+    if (need !== l.need || votes.length !== l.votes.length) { this.state.lounge = { ...l, need, votes }; this.changed = true; }
+    if (l.video && votes.length >= need) { this.next(l.video.id, date); this.changed = true; }
+  }
+  /** Pone un pedido en la cola por turnos: nadie suena dos veces mientras otro espera su primera. */
+  private enqueue(r: Request) {
+    const l = this.state.lounge, turns = new Map<string, number>(l.by ? [[l.by.owner, 1]] : []);
+    const turn = (owner: string) => { const n = turns.get(owner) ?? 0; turns.set(owner, n + 1); return n; };
+    const rounds = l.queue.map((q) => turn(q.owner)), mine = turn(r.owner), at = rounds.findIndex((n) => n > mine);
+    l.queue = at < 0 ? [...l.queue, r] : [...l.queue.slice(0, at), r, ...l.queue.slice(at)];
+  }
   private command(p: Live, c: RoomCommand, date: number): string | null {
     const s = this.state;
+    if ((c.type === 'music.set' || c.type === 'music.request' || c.type === 'music.cancel' || c.type === 'music.skip') && !this.hearsMusic(p)) return 'Entra a la discoteca o al Salón de Fiestas para manejar la música';
     switch (c.type) {
       case 'room.rename': s.name = c.name; break;
       case 'desk.claim': {
@@ -383,24 +403,49 @@ export class Room {
         if (!id) return 'Ese enlace no es de un video de YouTube';
         if (old && !old.broken) return 'Ese video ya está en la lista';
         if (!old && s[list].length >= MAX_SONGS) return `La lista está llena: entran ${MAX_SONGS} videos`;
-        s[list] = [...s[list].filter((x) => x.id !== id), { id, title: `YouTube ${id}` }];
+        s[list] = [...s[list].filter((x) => x.id !== id), { id, title: `YouTube ${id}`, by: p.owner }];
         break;
       }
-      case 'playlist.remove':
-        if (s.lounge.video?.id === c.id) this.next(c.id, date);
-        s.playlist = s.playlist.filter((x) => x.id !== c.id);
-        if (s.lounge.video?.id === c.id) s.lounge = { track: null, video: null };
+      case 'playlist.remove': {
+        const song = s.playlist.find((x) => x.id === c.id); if (!song) return null;
+        // Si quien lo guardó no está, lo puede quitar cualquiera.
+        if (song.by !== undefined && song.by !== p.owner && this.present(song.by)) return 'Solo puede quitarlo quien lo guardó';
+        if (s.lounge.video?.id === c.id || s.lounge.queue.some((q) => q.id === c.id)) return 'Ese video está sonando o en la cola';
+        s.playlist = s.playlist.filter((x) => x.id !== c.id); break;
+      }
+      case 'music.set':
+        this.count(date);
+        if (s.lounge.queue.length) return 'Los temas de 8 bits suenan cuando la cola está vacía';
+        if (s.lounge.video && s.lounge.need > 1 && s.lounge.by?.owner !== p.owner) return 'Hay mucha gente: vota para saltar el video';
+        s.lounge = { ...s.lounge, track: c.track, video: null, by: null, votes: [] }; break;
+      case 'music.request': {
+        const mine = { id: c.id, owner: p.owner, name: p.name }, old = s.playlist.find((x) => x.id === c.id);
+        if (s.lounge.queue.some((q) => q.id === c.id)) return 'Ese video ya está en la cola';
+        if (s.lounge.queue.filter((q) => q.owner === p.owner).length >= MAX_REQUESTS) return `Puedes tener hasta ${MAX_REQUESTS} pedidos en la cola`;
+        if (!old && s.playlist.length >= MAX_SONGS) return `La lista está llena: entran ${MAX_SONGS} videos`;
+        if (!old) s.playlist = [...s.playlist, { id: c.id, title: `YouTube ${c.id}`, by: p.owner }];
+        else if (old.broken) s.playlist = s.playlist.map((x) => { const { broken: _b, ...ok } = x; return x === old ? ok : x; });
+        if (s.lounge.video) this.enqueue(mine); else this.play(mine, date);
         break;
-      case 'music.set': s.lounge = { track: c.track, video: null }; break;
-      case 'music.video':
-        if (!s.playlist.some((x) => x.id === c.id)) return 'Ese video no está en la lista';
-        s.lounge = { track: null, video: { id: c.id, startedAt: date } }; break;
+      }
+      case 'music.cancel': {
+        const q = s.lounge.queue.find((x) => x.id === c.id); if (!q) return null;
+        if (q.owner !== p.owner && this.present(q.owner)) return `Ese pedido es de ${q.name}`;
+        s.lounge.queue = s.lounge.queue.filter((x) => x !== q); break;
+      }
+      case 'music.skip': {
+        this.count(date);
+        const l = s.lounge; if (l.video?.id !== c.id || l.video.startedAt !== c.startedAt) return null;
+        if (c.yes && l.by?.owner === p.owner) { this.next(c.id, date); break; }
+        if (c.yes === l.votes.includes(p.owner)) return null;
+        l.votes = c.yes ? [...l.votes, p.owner] : l.votes.filter((o) => o !== p.owner);
+        // Se avisa una sola vez por video, aunque alguien vote y se arrepienta.
+        if (c.yes && l.need > 1 && this.asked !== c.startedAt) { this.asked = c.startedAt; for (const q of this.players.values()) if (q !== p && this.hearsMusic(q)) this.tell(q, `${p.name} quiere saltar el video. Vota en Música`); }
+        this.count(date); break;
+      }
       case 'music.next':
         if (s.lounge.video?.id !== c.id || s.lounge.video.startedAt !== c.startedAt) return null;
         this.next(c.id, date); break;
-      case 'music.beat':
-        if (!s.playlist.some((x) => x.id === c.id)) return null;
-        s.playlist = s.playlist.map((x) => (x.id === c.id ? { ...x, beat: { bpm: c.bpm, at: c.at } } : x)); break;
       case 'music.failed':
         if (s.lounge.video?.id !== c.id) return null;
         s.playlist = s.playlist.map((x) => (x.id === c.id ? { ...x, broken: true } : x));
@@ -420,12 +465,25 @@ export class Room {
     this.changed = true;
     return null;
   }
-  /** Sigue con el próximo video de la lista; si ninguno sirve, para. */
-  private next(after: string, date: number) {
-    const all = this.state.playlist, from = all.findIndex((x) => x.id === after);
-    const n = [...all.slice(from + 1), ...all.slice(0, from + 1)].find((x) => !x.broken);
-    this.state.lounge = { track: null, video: n ? { id: n.id, startedAt: date } : null };
+  private present(owner: string) { return [...this.players.values()].some((p) => p.owner === owner); }
+  private play(r: { id: string; owner?: string; name?: string } | null, date: number) {
+    this.state.lounge = { ...this.state.lounge, track: null, video: r && { id: r.id, startedAt: date }, by: r?.owner !== undefined ? { owner: r.owner, name: r.name! } : null, votes: [] };
   }
+  /** Sigue con la cola; si está vacía, con el próximo de los guardados. Si ninguno sirve, para. */
+  private next(after: string, date: number) {
+    const all = this.state.playlist, l = this.state.lounge, i = l.queue.findIndex((q) => all.some((x) => x.id === q.id && !x.broken));
+    if (i >= 0) { const r = l.queue[i]; l.queue = l.queue.slice(i + 1); return this.play(r, date); }
+    l.queue = []; const from = all.findIndex((x) => x.id === after);
+    const n = [...all.slice(from + 1), ...all.slice(0, from + 1)].find((x) => !x.broken);
+    this.play(n ? { id: n.id } : null, date);
+  }
+  /** Los videos que suenan o esperan y todavía no tienen ritmo, primero el que suena. */
+  unmeasured(): string[] {
+    const { video, queue } = this.state.lounge, ids = [...(video ? [video.id] : []), ...queue.map((q) => q.id)];
+    return ids.filter((id) => this.state.playlist.some((x) => x.id === id && !x.beat && !x.broken));
+  }
+  /** El ritmo también llega después. */
+  setBeat(id: string, bpm: number) { this.state.playlist = this.state.playlist.map((x) => (x.id === id ? { ...x, beat: { bpm, at: 0 } } : x)); this.changed = true; }
   /** El título llega después, cuando el servidor lo averigua. */
   renameSong(id: string, title: string) {
     const clean = title.replace(/\s+/g, ' ').trim().slice(0, 100);

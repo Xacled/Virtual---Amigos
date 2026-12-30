@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { VENUES, DISCO_FLOOR, venueAt, CITY_W, floorAt, HOME_LEVELS, HOME_LIST, STOCK, PIECES, cantPut, layoutOf, nearest, roomFor, seatBy, homeAt, newProfile, throughPortal, DANCES, danceAt, PLACES, cityAt, AVATAR_DEFAULTS, ANCHOA, ALL_ROOMS, AVATAR_OPTIONS, Ball, CATCHES, CITY, CLOTHES, COINS, DROPS, FISHING, FREE, TANO, makeOrder, pickCatch, CITY_GATE, ENTRANCE, NPCS, People, PITCH, TAPS, tempoOf, PROPS, CORRIDOR, DESKS, F2, FLOORS, MAX_PLAYERS, Room, SEATS, STALLS, THINGS, TREATS, TREAT_MS, buildWalkable, findPath, hearing, isCode, parseMessage, youtubeId } from './index';
+import { VENUES, DISCO_FLOOR, venueAt, CITY_W, floorAt, HOME_LEVELS, HOME_LIST, STOCK, PIECES, cantPut, layoutOf, nearest, roomFor, seatBy, homeAt, newProfile, throughPortal, DANCES, danceAt, PLACES, cityAt, AVATAR_DEFAULTS, ANCHOA, ALL_ROOMS, AVATAR_OPTIONS, Ball, CATCHES, CITY, CLOTHES, COINS, DROPS, FISHING, FREE, TANO, makeOrder, pickCatch, CITY_GATE, ENTRANCE, NPCS, People, PITCH, tempoOf, PROPS, CORRIDOR, DESKS, F2, FLOORS, MAX_PLAYERS, Room, SEATS, STALLS, THINGS, TREATS, TREAT_MS, buildWalkable, findPath, hearing, isCode, parseMessage, youtubeId } from './index';
 
 const look = { skin: 0, hair: 0, style: 0, outfit: 0, color: 0 }, token = 'a'.repeat(20);
 const make = () => Room.fresh('ABC234', 'Prueba');
 /** Lo que le llegó del chat a cada uno. */
 const heard = (r: Room, id: string) => r.drainMail().flatMap(({ to, m }) => (to === id && m.type === 'chat' ? [m.line] : []));
 const enter = (r: Room, id: string, at?: { x: number; y: number }) => r.join(id, { type: 'player.join', name: id, look, token, ...at }, `o-${id}`, 0);
+const PISTA = { x: DISCO_FLOOR.x + 2.5, y: DISCO_FLOOR.y + 2.5 };
 const door = { x: CORRIDOR.x + 30, y: 16 };
 
 test('se puede llegar caminando a todas las sillas, salas y cosas', () => {
@@ -68,16 +69,41 @@ test('la charla les llega a los que están, no a los que entran después, y el g
   assert.ok(!('chat' in r.state));
 });
 test('los videos siguen en orden y dos avisos a la vez cuentan una sola vez', () => {
-  const r = make(); enter(r, 'a');
+  const r = make(); enter(r, 'a', PISTA);
   const ids = ['aaaaaaaaaaa', 'bbbbbbbbbbb', 'ccccccccccc'], go = (m: Parameters<Room['handle']>[1], at = 0) => r.handle('a', m, 0, at);
   for (const i of ids) go({ type: 'playlist.add', url: `https://youtu.be/${i}` });
   assert.match(go({ type: 'playlist.add', url: 'https://ejemplo.com' })!, /YouTube/);
-  go({ type: 'music.video', id: ids[0] }, 100);
+  go({ type: 'music.request', id: ids[0] }, 100);
   go({ type: 'music.next', id: ids[0], startedAt: 100 }, 200); go({ type: 'music.next', id: ids[0], startedAt: 100 }, 201);
   assert.deepEqual(r.state.lounge.video, { id: ids[1], startedAt: 200 });
   go({ type: 'music.failed', id: ids[1] }, 300); assert.equal(r.state.lounge.video!.id, ids[2]);
   go({ type: 'music.next', id: ids[2], startedAt: 300 }, 400); assert.equal(r.state.lounge.video!.id, ids[0]);
-  go({ type: 'playlist.remove', id: ids[0] }); go({ type: 'playlist.remove', id: ids[2] }); assert.equal(r.state.lounge.video, null);
+  assert.match(go({ type: 'playlist.remove', id: ids[0] })!, /sonando/); go({ type: 'playlist.remove', id: ids[2] }); go({ type: 'music.failed', id: ids[0] }); assert.equal(r.state.lounge.video, null);
+});
+test('la cola va por turnos y cada uno quita solo lo suyo', () => {
+  const r = make(), at = PISTA; for (const i of ['a', 'b', 'c']) enter(r, i, at); enter(r, 'z');
+  const id = (n: string) => n.repeat(11), ask = (who: string, n: string) => r.handle(who, { type: 'music.request', id: id(n) }, 0, 10), queue = () => r.state.lounge.queue.map((q) => q.id[0]).join('');
+  assert.match(ask('z', '1')!, /Entra/); assert.equal(r.state.playlist.length, 0);
+  for (const n of ['1', '2', '3']) assert.equal(ask('a', n), null);
+  assert.equal(r.state.lounge.video!.id, id('1')); assert.equal(r.state.lounge.by!.name, 'a');
+  ask('b', '4'); ask('b', '5'); ask('c', '6'); assert.equal(queue(), '46253');
+  assert.match(ask('c', '4')!, /ya está/); for (const n of ['7', '8', '9']) ask('a', n); assert.match(ask('a', '0')!, /hasta 5/);
+  assert.match(r.handle('b', { type: 'music.cancel', id: id('2') }, 0, 0)!, /pedido es de a/); assert.equal(r.handle('a', { type: 'music.cancel', id: id('2') }, 0, 0), null); assert.ok(!queue().includes('2'));
+  assert.match(r.handle('b', { type: 'playlist.remove', id: id('2') }, 0, 0)!, /guardó/); assert.match(r.handle('b', { type: 'music.set', track: 'lofi' }, 0, 0)!, /vacía/);
+  r.leave('a'); assert.equal(r.handle('b', { type: 'music.cancel', id: id('3') }, 0, 0), null);
+  r.handle('b', { type: 'music.next', id: id('1'), startedAt: 10 }, 0, 20); assert.deepEqual([r.state.lounge.video, r.state.lounge.by!.name], [{ id: id('4'), startedAt: 20 }, 'b']);
+});
+test('hasta tres personas se salta directo; con más, por mayoría de los que están adentro', () => {
+  const r = make(), at = PISTA, id = (n: string) => n.repeat(11); for (const i of ['a', 'b', 'c']) enter(r, i, at);
+  const skip = (who: string, yes = true) => r.handle(who, { type: 'music.skip', id: r.state.lounge.video!.id, startedAt: r.state.lounge.video!.startedAt, yes }, 0, ++clock), on = () => r.state.lounge.video!.id[0]; let clock = 100;
+  for (const n of ['1', '2', '3', '4']) r.handle('a', { type: 'music.request', id: id(n) }, 0, 10);
+  skip('b'); assert.equal(on(), '2');
+  enter(r, 'd', at); enter(r, 'z'); r.drainState(0); assert.equal(r.state.lounge.need, 3); assert.match(skip('z')!, /Entra/);
+  r.drainMail(); skip('b'); skip('b'); assert.equal(on(), '2'); assert.equal(r.state.lounge.votes.length, 1); assert.equal(r.drainMail().filter(({ m }) => m.type === 'news' && /quiere saltar/.test(m.text)).length, 3);
+  skip('b', false); assert.equal(r.state.lounge.votes.length, 0); skip('b'); skip('c'); assert.equal(on(), '2'); skip('d'); assert.equal(on(), '3'); assert.deepEqual(r.state.lounge.votes, []);
+  skip('a'); assert.equal(on(), '4', 'quien lo pidió no necesita votos');
+  skip('b'); r.leave('b'); r.drainState(0); assert.equal(on(), '4', 'el voto se va con la persona');
+  assert.equal(new Room(r.save()).state.lounge.queue.length, 0);
 });
 test('la sala tiene tope y no acepta órdenes de quien no entró', () => {
   const r = make();
@@ -159,7 +185,7 @@ test('la pelota rebota, entra al arco y vuelve al medio', () => {
   b.clear(); assert.deepEqual(b.state.score, [0, 0]);
 });
 test('el cine va aparte de la música', () => {
-  const r = make(); enter(r, 'a'); const go = (m: Parameters<Room['handle']>[1], at = 0) => r.handle('a', m, 0, at), id = 'aaaaaaaaaaa';
+  const r = make(); enter(r, 'a', PISTA); const go = (m: Parameters<Room['handle']>[1], at = 0) => r.handle('a', m, 0, at), id = 'aaaaaaaaaaa';
   assert.match(go({ type: 'cinema.play', id })!, /lista/); go({ type: 'playlist.add', url: `https://youtu.be/${id}` }); assert.deepEqual(r.state.films, []); assert.match(go({ type: 'cinema.play', id })!, /lista/);
   go({ type: 'film.add', url: `https://youtu.be/${id}` }); go({ type: 'music.set', track: 'lofi' });
   go({ type: 'cinema.play', id }, 50); assert.deepEqual(r.state.cinema, { id, startedAt: 50 }); assert.equal(r.state.lounge.track, 'lofi');
@@ -270,17 +296,14 @@ test('el personaje es el mismo en todas las salas', () => {
   people.prune(NOON + 400 * DAY, 60, 365); assert.ok(people.get('clave-ana'), 'conectada no se borra'); a.leave('x'); b.leave('y'); people.prune(NOON + 300 * DAY, 60, 365); assert.ok(people.get('clave-ana')); people.prune(NOON + 400 * DAY, 60, 365); assert.equal(people.size, 0);
 });
 
-test('el ritmo de una canción sale de los toques y queda en la lista', () => {
-  let seed = 7; const shaky = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32 - 0.5) * 0.07, taps = (bpm: number, from: number, n: number) => Array.from({ length: n }, (_, i) => from + (i * 60) / bpm + shaky());
-  assert.equal(tempoOf(taps(120, 3, TAPS - 1)), null);
-  for (const bpm of [84, 98, 128, 174]) { const t = tempoOf(taps(bpm, 10, 20))!; assert.ok(Math.abs(t.bpm - bpm) < 0.7, `${bpm}: ${t.bpm}`); const off = ((10 - t.at) * t.bpm) / 60; assert.ok(Math.abs(off - Math.round(off)) < 0.15); }
-  // Saltearse un tiempo no lo arruina, y una segunda marca más adelante lo afina
-  const gap = taps(100, 5, 14).filter((_, i) => i !== 6); assert.ok(Math.abs(tempoOf(gap)!.bpm - 100) < 1);
-  const rough = { bpm: 100.4, at: 5 % 2.4 }, fine = tempoOf(Array.from({ length: 12 }, (_, i) => 5 + (60 + i) * 0.6), rough)!; assert.ok(Math.abs(fine.bpm - 100) < 0.1, String(fine.bpm));
-  const r = Room.fresh('AAAAAA', 'uno'); r.join('x', { type: 'player.join', name: 'Ana', look, token }, 'o', 0, NOON);
-  r.handle('x', { type: 'playlist.add', url: 'https://youtu.be/dQw4w9WgXcQ' }, 0, NOON); r.handle('x', { type: 'music.beat', id: 'dQw4w9WgXcQ', bpm: 113, at: 0.4 }, 0, NOON);
-  assert.deepEqual(r.save().playlist[0].beat, { bpm: 113, at: 0.4 }); r.renameSong('dQw4w9WgXcQ', 'Tema'); assert.equal(r.state.playlist[0].beat!.bpm, 113);
-  assert.equal(parseMessage({ type: 'music.beat', id: 'dQw4w9WgXcQ', bpm: 900, at: 0 }), null); assert.ok(parseMessage({ type: 'music.beat', id: 'dQw4w9WgXcQ', bpm: 90, at: 1 }));
+test('el ritmo se mide del sonido y queda guardado con la canción', () => {
+  const rate = 8000, drum = (bpm: number) => { let seed = 7; const s = new Float32Array(rate * 20); for (let t = 0.3, i = 0; t < 19.8; t += 30 / bpm, i++) for (let k = 0; k < 500; k++) { seed = (seed * 1664525 + 1013904223) >>> 0; s[Math.floor(t * rate) + k] += (i % 2 ? 0.25 * (seed / 2 ** 31 - 1) : Math.sin((2 * Math.PI * 60 * k) / rate)) * Math.exp(-k / 120); } return s; };
+  for (const bpm of [84, 98, 113.3, 128]) { const t = tempoOf(drum(bpm), rate)!; assert.ok(Math.abs(t - bpm) < 1, `${bpm}: ${t}`); }
+  assert.equal(tempoOf(new Float32Array(rate * 20), rate), null); assert.equal(tempoOf(drum(120).slice(0, rate), rate), null);
+  const r = make(), id = 'dQw4w9WgXcQ', next = 'aaaaaaaaaaa'; enter(r, 'x', PISTA); r.handle('x', { type: 'playlist.add', url: `https://youtu.be/${next}` }, 0, 0); assert.deepEqual(r.unmeasured(), []);
+  for (const i of [id, next]) r.handle('x', { type: 'music.request', id: i }, 0, 0); assert.deepEqual(r.unmeasured(), [id, next]);
+  r.setBeat(id, 113); r.renameSong(id, 'Tema'); assert.deepEqual(r.unmeasured(), [next]); assert.deepEqual(r.save().playlist.find((x) => x.id === id)!.beat, { bpm: 113, at: 0 });
+  assert.equal(parseMessage({ type: 'music.beat', id, bpm: 90, at: 1 }), null);
 });
 
 test('se puede ir caminando a todos los lugares del mapa, y cada uno sabe su nombre', () => {

@@ -106,6 +106,7 @@ input { width: 100%; background: var(--bone); color: var(--ink); border: 0; padd
 .prices div { display: flex; justify-content: space-between; padding: 4px 0; } .who { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .track { display: flex; align-items: center; gap: 12px; } .track.on, button.track.on:hover { background: var(--gold); color: var(--ink); } .track.on small, .track.on .coins, .track.on .close { color: var(--ink); }
 .song { padding: 0 6px 0 0; } .song > .grow { display: flex; align-items: center; gap: 12px; padding: 9px 0 9px 12px; }
+.queue { display: contents; list-style: none; } .queue .song { padding-left: 12px; } .turn { flex: none; min-width: 20px; text-align: center; color: var(--gold); } .skip .dim { margin: 6px 0 0; }
 .eq { display: flex; align-items: flex-end; gap: 3px; height: 20px; } .eq i { width: 4px; height: 6px; background: currentColor; } .on .eq i { animation: eq .5s steps(3) infinite alternate; } .on .eq i:nth-child(2) { animation-delay: -.2s; } .on .eq i:nth-child(3) { animation-delay: -.35s; }
 @keyframes eq { to { height: 20px; } }
 .lines { list-style: none; } .lines li { margin-bottom: 12px; } .lines b { color: var(--gold); } .lines time { color: var(--dim); font-size: 18px; margin-left: 4px; } .lines p { overflow-wrap: anywhere; }

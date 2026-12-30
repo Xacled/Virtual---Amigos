@@ -154,6 +154,8 @@ export const SCREENS: Screen[] = [
   { id: 'fiestas', x: F2 + 31.5, y: 7, top: 72, w: 5, h: 2.8125 }, { id: 'disco', x: DISCO_FLOOR.x + DISCO_FLOOR.w / 2 - 4, y: venueOf('disco').floor.y, top: 90, w: 8, h: 4.5 }, { id: 'cine', x: venueOf('cine').floor.x + 4, y: venueOf('cine').floor.y, top: 118, w: 12, h: 6.75 },
 ];
 /** La invitación a bailar es cosa de la discoteca. */
+/** Dónde se escucha la música de la sala, y desde dónde se maneja. */
+export const playsMusic = (room: string | null | undefined) => room === 'disco' || room === 'fiestas';
 export const inDisco = (p: Tile) => roomAt(p.x, p.y)?.id === 'disco';
 export const DANCE_FLOOR = { x: F2 + 29, y: 9, w: 10, h: 4 };
 

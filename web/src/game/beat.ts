@@ -1,7 +1,7 @@
 import type { RoomStore } from '../net/store';
 import { musicBox } from '../ui/music';
 
-/** Pulso para los videos a los que todavía nadie les marcó el ritmo. */
+/** Pulso para los videos de los que no se pudo averiguar el ritmo. */
 const FREE = 112;
 
 /** En qué tiempo de la música vamos. La pista, las luces y los que bailan miran este reloj. */

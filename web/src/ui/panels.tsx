@@ -1,6 +1,5 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
-import { DESKS, type Tile, MAX, MAX_PLAYERS, ROOMS, placeName, TAPS, TRACKS, roomOfDesk, tempoOf, youtubeId } from '@la-ofi/core';
-import { beat } from '../game/beat';
+import { DESKS, type Tile, MAX, MAX_PLAYERS, ROOMS, placeName, FREE_SKIP, TRACKS, roomOfDesk, youtubeId } from '@la-ofi/core';
 import { FPS, pace } from '../game/pace';
 import { useFrom, usePeople, useRoom, useStore, useUi, useVoice } from './hooks';
 import { Creator } from './creator';
@@ -64,56 +63,52 @@ export function DeskPanel() {
 }
 
 export function MusicPanel() {
-  const room = useRoom(), store = useStore(), u = useUi(), { track, video } = room.lounge;
+  const room = useRoom(), store = useStore(), u = useUi(), owner = useFrom((s) => s.owner), { track, video, by, queue, votes, need } = room.lounge, inside = hearsMusic(u.place);
+  const title = (id: string) => room.playlist.find((x) => x.id === id)?.title ?? 'YouTube', here = (o?: string) => o !== undefined && o !== owner && store.people.some((p) => p.owner === o);
+  const own = !!by && by.owner === owner, voted = !!owner && votes.includes(owner), vote = need > 1 && !own;
+  const ask = (id: string) => { play('click'); if (!video) ui.set({ music: true }); store.act({ type: 'music.request', id }); };
   return <Window title={u.place.room === 'disco' ? 'Discoteca Bit' : 'Música y videos'} shop={hearsMusic(u.place) ? { night: true } : undefined}>
     {hearsMusic(u.place) && <NowPlaying />}
-    {video && <Button className="wide" onClick={() => store.act({ type: 'music.next', ...video })}>Siguiente video</Button>}
-    {video && u.music && hearsMusic(u.place) && <TapBeat key={video.id} id={video.id} />}
+    {video && inside && <div className="skip"><Button className="wide" aria-pressed={vote ? voted : undefined} onClick={() => { play('click'); store.act({ type: 'music.skip', id: video.id, startedAt: video.startedAt, yes: !(vote && voted) }); }}>{!vote ? 'Saltar video' : `${voted ? 'Retirar mi voto' : 'Votar para saltar'} (${votes.length} de ${need})`}</Button>
+      {vote && <p className="dim">Con más de {FREE_SKIP} personas se salta por mayoría.</p>}</div>}
     {(track || video) && !u.music && <p className="note">La música está apagada en Ajustes.</p>}
-    {!hearsMusic(u.place) && <p className="note">Se escucha adentro de la discoteca y del Salón de Fiestas.</p>}
-    <h3>Videos de YouTube</h3>
-    {room.playlist.map((x) => { const on = video?.id === x.id; return (
+    {!inside && <p className="note">Se escucha y se pide adentro de la discoteca y del Salón de Fiestas.</p>}
+    <h3>Cola {queue.length > 0 && <small>{queue.length}</small>}</h3>
+    {!queue.length && <p className="empty">{video || !inside ? 'No hay pedidos en espera.' : 'Pide un video y empieza a sonar.'}</p>}
+    {queue.length > 0 && <ol className="queue">{queue.map((q, i) => <li key={q.id} className="slot track song"><b className="turn" aria-hidden>{i + 1}</b><span className="grow"><span className="grow"><b>{title(q.id)}</b><small>{q.owner === owner ? 'Lo pediste tú' : `Lo pidió ${q.name}`}</small></span></span>
+      {inside && !here(q.owner) && <button type="button" className="close" aria-label={`Quitar ${title(q.id)} de la cola`} onClick={() => { play('click'); store.act({ type: 'music.cancel', id: q.id }); }}>X</button>}</li>)}</ol>}
+    {inside && <AddVideo to="music.request" />}
+    <h3>Videos guardados</h3>
+    {!room.playlist.length && <p className="empty">Los videos que pidan quedan guardados aquí.</p>}
+    {room.playlist.map((x) => { const on = video?.id === x.id, waits = queue.some((q) => q.id === x.id); return (
       <div key={x.id} className={`slot track song ${on ? 'on' : ''}`}>
-        <button type="button" className="grow" aria-pressed={on} onClick={() => { play('click'); if (!on) ui.set({ music: true }); store.act(on ? { type: 'music.set', track: null } : { type: 'music.video', id: x.id }); }}><Eq /><span className="grow"><b>{x.title}</b><small>{x.broken ? 'No disponible' : on ? 'Sonando' : 'Poner'}</small></span></button>
-        <button type="button" className="close" aria-label={`Quitar ${x.title}`} onClick={() => { play('click'); store.act({ type: 'playlist.remove', id: x.id }); }}>X</button>
+        <button type="button" className="grow" disabled={!inside || on || waits} onClick={() => ask(x.id)}><Eq /><span className="grow"><b>{x.title}</b><small>{on ? 'Sonando' : waits ? 'En la cola' : x.broken ? 'No disponible' : inside ? 'Pedir' : 'Guardado'}</small></span></button>
+        {!on && !waits && !here(x.by) && <button type="button" className="close" aria-label={`Quitar ${x.title}`} onClick={() => { play('click'); store.act({ type: 'playlist.remove', id: x.id }); }}>X</button>}
       </div>); })}
-    <AddVideo />
+    {!inside && <AddVideo />}
     <h3>Temas de 8 bits</h3>
-    {TRACKS.map((t) => <button key={t.id} type="button" className={`slot track ${track === t.id ? 'on' : ''}`} aria-pressed={track === t.id} onClick={() => { play('click'); if (track !== t.id) ui.set({ music: true }); store.act({ type: 'music.set', track: track === t.id ? null : t.id }); }}><Eq /><b className="grow">{t.name}</b><small>{track === t.id ? 'Sonando' : 'Poner'}</small></button>)}
+    {queue.length > 0 && <p className="dim">Suenan cuando la cola está vacía.</p>}
+    {TRACKS.map((t) => <button key={t.id} type="button" className={`slot track ${track === t.id ? 'on' : ''}`} disabled={!inside || queue.length > 0 || (!!video && vote)} aria-pressed={track === t.id} onClick={() => { play('click'); if (track !== t.id) ui.set({ music: true }); store.act({ type: 'music.set', track: track === t.id ? null : t.id }); }}><Eq /><b className="grow">{t.name}</b><small>{track === t.id ? 'Sonando' : 'Poner'}</small></button>)}
   </Window>;
-}
-
-/** Para que las luces y el baile sigan un video: YouTube no deja escuchar su sonido, así que el compás lo marca una persona y queda para todos. */
-function TapBeat({ id }: { id: string }) {
-  const store = useStore(), song = useRoom().playlist.find((x) => x.id === id), [n, setN] = useState(0), taps = useRef<number[]>([]);
-  if (!song) return null;
-  const tap = () => {
-    const t = beat.videoTime(); if (t === null) return;
-    const last = taps.current.at(-1); if (last !== undefined && (t - last > 2.5 || t <= last)) taps.current = [];
-    taps.current = [...taps.current, t].slice(-32); setN(taps.current.length);
-    const found = tempoOf(taps.current, song.beat); if (found) store.act({ type: 'music.beat', id, ...found });
-  };
-  return <div className="slot tap"><p>{song.beat ? 'Las luces siguen esta canción.' : 'Marca el ritmo para que las luces y el baile sigan esta canción.'}</p>
-    <button type="button" className={`btn wide ${song.beat ? 'plain' : 'main'}`} onPointerDown={tap} onKeyDown={(e) => { if (!e.repeat && (e.key === ' ' || e.key === 'Enter')) tap(); }}>{n === 0 ? (song.beat ? 'Corregir el ritmo' : 'Toca aquí al compás') : n < TAPS ? `Sigue: ${n} de ${TAPS}` : 'Listo. Si sigues, queda más exacto'}</button></div>;
 }
 
 /** En la pista: lo que suena, con sus barras. */
 function NowPlaying() {
-  const { lounge: { track, video }, playlist } = useRoom(), on = useUi().music && !!(track || video);
+  const { lounge: { track, video, by }, playlist } = useRoom(), on = useUi().music && !!(track || video);
   return <div className={`playing ${on ? 'on' : ''}`}><div className="bars" aria-hidden>{[0, 5, 2, 7, 3, 1, 6, 2, 8, 4, 1, 5].map((d, i) => <i key={i} style={{ height: `${on ? 20 + d * 9 : 8}%`, animationDelay: `-${d / 10}s` }} />)}</div>
-    <h4>{playlist.find((x) => x.id === video?.id)?.title ?? TRACKS.find((t) => t.id === track)?.name ?? 'Sin música'}</h4><p className="dim">{on ? 'Suena para todos los que están en la pista' : 'Elige algo para que empiece la fiesta'}</p></div>;
+    <h4>{playlist.find((x) => x.id === video?.id)?.title ?? TRACKS.find((t) => t.id === track)?.name ?? 'Sin música'}</h4><p className="dim">{video && by ? `Lo pidió ${by.name}` : on ? 'Suena para todos los que están en la pista' : 'Elige algo para que empiece la fiesta'}</p></div>;
 }
 
 /** Las barritas que se mueven en lo que está sonando. */
 const Eq = () => <span className="eq" aria-hidden><i /><i /><i /></span>;
-function AddVideo({ to = 'playlist.add' }: { to?: 'playlist.add' | 'film.add' }) {
+function AddVideo({ to = 'playlist.add' }: { to?: 'playlist.add' | 'music.request' | 'film.add' }) {
   const store = useStore(), [url, setUrl] = useState(''), [bad, setBad] = useState(false);
-  const add = (e: FormEvent) => { e.preventDefault(); if (!youtubeId(url)) { setBad(true); return; } store.act({ type: to, url }); setUrl(''); play('open'); };
+  const add = (e: FormEvent) => { e.preventDefault(); const id = youtubeId(url); if (!id) { setBad(true); return; } if (to === 'music.request') { ui.set({ music: true }); store.act({ type: to, id }); } else store.act({ type: to, url }); setUrl(''); play('open'); };
   return <form className="slot form" onSubmit={add}>
-    <label htmlFor="yt">Agregar un video</label>
+    <label htmlFor="yt">{to === 'music.request' ? 'Pedir un video' : 'Agregar un video'}</label>
     <input id="yt" value={url} maxLength={500} onChange={(e) => { setUrl(e.target.value); setBad(false); }} placeholder="Enlace de YouTube" autoComplete="off" inputMode="url" aria-invalid={bad} aria-describedby={bad ? 'yt-bad' : undefined} />
     {bad && <p id="yt-bad" className="reason">Ese enlace no es de un video.</p>}
-    <Button tone="main" type="submit" disabled={!url.trim()}>Agregar</Button>
+    <Button tone="main" type="submit" disabled={!url.trim()}>{to === 'music.request' ? 'Pedir' : 'Agregar'}</Button>
   </form>;
 }
 export function CinePanel() {

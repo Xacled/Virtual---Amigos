@@ -104,9 +104,9 @@ export function parseMessage(raw: unknown): ClientMessage | null {
     case 'desk.claim': return DESKS.some((d) => d.id === m.desk) ? { type: 'desk.claim', desk: m.desk as string, title: cleanText(m.title, MAX.title) } : null;
     case 'desk.leave': return { type: 'desk.leave' };
     case 'playlist.add': case 'film.add': return typeof m.url === 'string' && m.url.length <= 500 ? { type: m.type, url: m.url } : null;
-    case 'playlist.remove': case 'film.remove': case 'music.video': case 'music.failed': case 'cinema.play': case 'cinema.failed': return video(m.id) ? { type: m.type, id: m.id } : null;
+    case 'playlist.remove': case 'film.remove': case 'music.request': case 'music.cancel': case 'music.failed': case 'cinema.play': case 'cinema.failed': return video(m.id) ? { type: m.type, id: m.id } : null;
     case 'music.next': return video(m.id) && Number.isFinite(m.startedAt) ? { type: 'music.next', id: m.id, startedAt: m.startedAt as number } : null;
-    case 'music.beat': return video(m.id) && Number.isFinite(m.bpm) && (m.bpm as number) >= 50 && (m.bpm as number) <= 220 && Number.isFinite(m.at) && (m.at as number) >= 0 && (m.at as number) < 5 ? { type: 'music.beat', id: m.id, bpm: m.bpm as number, at: m.at as number } : null;
+    case 'music.skip': return video(m.id) && Number.isFinite(m.startedAt) && typeof m.yes === 'boolean' ? { type: 'music.skip', id: m.id, startedAt: m.startedAt as number, yes: m.yes } : null;
     case 'cinema.stop': return m.startedAt === undefined ? { type: 'cinema.stop' } : Number.isFinite(m.startedAt) ? { type: 'cinema.stop', startedAt: m.startedAt as number } : null;
     case 'music.set': return m.track === null || TRACKS.some((t) => t.id === m.track) ? { type: 'music.set', track: m.track as TrackId | null } : null;
     default: return null;
