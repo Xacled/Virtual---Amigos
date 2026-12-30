@@ -4,6 +4,7 @@ import { type IncomingMessage, type ServerResponse, createServer } from 'node:ht
 import { extname, join, normalize, sep } from 'node:path';
 import { MAX, MAX_PLAYERS, type Room, type RoomState, type ServerMessage, cleanCode, cleanText, parseMessage, wearable, youtubeId } from '@la-ofi/core';
 import { WebSocket, WebSocketServer } from 'ws';
+import { Crowd } from './crowd';
 import { type Rooms, ownerIn } from './rooms';
 import { findTempo } from './tempo';
 
@@ -28,7 +29,9 @@ const forAll = (state: RoomState): RoomState => Object.assign({ ...state }, { ch
 
 export async function createApp({ rooms, webDir, allowedOrigins = [], behindProxy = false, songTitle = askYoutube, songTempo = findTempo }: AppOptions) {
   await rooms.start();
-  const live = new Map<Room, Map<string, WebSocket>>();
+  const live = new Map<Room, Map<string, WebSocket>>(), crowds = new WeakMap<Room, Crowd>();
+  /** Pestañas que quedaron abiertas con la versión anterior: esperan siempre la lista entera. */
+  const dated = new WeakSet<WebSocket>();
   const created = new Map<string, number[]>(), born = new Map<string, number[]>();
 
   /* Un sitio ajeno abierto en el navegador no debe poder usar las salas. */
@@ -98,7 +101,8 @@ export async function createApp({ rooms, webDir, allowedOrigins = [], behindProx
 
   wss.on('connection', async (ws, req) => {
     ws.on('error', () => {});
-    const code = cleanCode(new URL(req.url ?? '/', 'http://x').searchParams.get('sala') ?? '').slice(0, 12);
+    const asked = new URL(req.url ?? '/', 'http://x').searchParams, code = cleanCode(asked.get('sala') ?? '').slice(0, 12);
+    if (!asked.has('pasos')) dated.add(ws);
     const early: unknown[] = []; let ready: ((data: unknown) => void) | null = null, voice: ((data: Buffer) => void) | null = null;
     ws.on('message', (d, binary) => { if (binary) voice?.(d as Buffer); else if (ready) ready(d); else if (early.length < 5) early.push(d); });
     const room = await rooms.get(code);
@@ -171,7 +175,14 @@ export async function createApp({ rooms, webDir, allowedOrigins = [], behindProx
     for (const [room, all] of live) {
       const state = room.drainState(), players = room.drainPlayers(now);
       if (state) { broadcast(all, { type: 'state', state: forAll(state) }); dirty.add(room); measure(room); }
-      if (players) broadcast(all, { type: 'players', players });
+      let crowd = crowds.get(room); if (!crowd) crowds.set(room, (crowd = new Crowd()));
+      const news = crowd.next(players, all.keys(), now), whole = news.all && JSON.stringify(news.all), list = players && [...all.values()].some((c) => dated.has(c)) ? JSON.stringify({ type: 'players', players }) : null;
+      for (const [id, c] of all) {
+        if (c.readyState !== WebSocket.OPEN) continue;
+        if (dated.has(c)) { if (list) c.send(list); continue; }
+        if (whole) c.send(whole);
+        const moves = news.moves.get(id); if (moves) send(c, { type: 'moves', moves });
+      }
       post(room, all);
       const ball = room.tick(dt); if (ball) broadcast(all, { type: 'ball', ball });
       if (room.drainShow()) broadcast(all, { type: 'fireworks' });

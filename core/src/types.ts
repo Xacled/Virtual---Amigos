@@ -182,11 +182,17 @@ export type SignalMessage = { type: 'voice.signal'; to: string; data: VoiceSigna
 export type RecallMessage = { type: 'player.recall'; token: string };
 export type ClientMessage = PlayerMessage | WorkMessage | RoomCommand | SignalMessage | RecallMessage;
 
+/** Un paso de alguien: quién, dónde, hacia dónde mira y si está quieto (0), camina (1) o corre (2). */
+export type Move = [id: string, x: number, y: number, facing: Facing, pace: 0 | 1 | 2];
+
 export type ServerMessage =
   /** now: hora del servidor, para corregir relojes distintos. */
   | { type: 'hello'; you: string; now: number; state: RoomState; players: Player[] }
   | { type: 'state'; state: RoomState }
   | { type: 'players'; players: Player[] }
+  /** Solo los que cambiaron, enteros; y solo los pasos. */
+  | { type: 'some'; players: Player[] }
+  | { type: 'moves'; moves: Move[] }
   | { type: 'joined'; owner: string }
   /** Solo le llegan a su dueño. */
   | { type: 'profile'; profile: Profile; order: Order | null }

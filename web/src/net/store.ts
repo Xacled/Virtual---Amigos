@@ -114,7 +114,7 @@ export class RoomStore {
     history.replaceState(null, '', location.pathname); this.ping();
   }
   private dial() {
-    const ws = (this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?sala=${this.code}`));
+    const ws = (this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?sala=${this.code}&pasos`));
     ws.binaryType = 'arraybuffer';
     ws.onmessage = (e) => {
       if (this.ws !== ws) return;
@@ -166,6 +166,8 @@ export class RoomStore {
       }
       case 'state': this.state = m.state; break;
       case 'players': this.setPlayers(m.players); break;
+      case 'some': { const by = new Map(m.players.map((p) => [p.id, p])); this.setPlayers(this.players.map((p) => by.get(p.id) ?? p)); break; }
+      case 'moves': { const by = new Map(m.moves.map((s) => [s[0], s])); this.setPlayers(this.players.map((p) => { const s = by.get(p.id); return s ? { ...p, x: s[1], y: s[2], facing: s[3], moving: s[4] > 0, run: s[4] > 1 } : p; })); break; }
       case 'ball': this.ball = m.ball; return;
       case 'fireworks': this.shows++; return;
       case 'invite': clearTimeout(this.inviteTimer); this.invite = { from: m.from, name: this.players.find((p) => p.id === m.from)?.name ?? 'Alguien' }; this.inviteTimer = window.setTimeout(() => { this.invite = null; this.ping(); }, m.ms); break;
