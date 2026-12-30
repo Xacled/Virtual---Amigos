@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { type FloorId, HOME_LEVELS, HOME_LINKS, HOME_PROPS, type HomeClaim, type HomeId, type HomeLevel, PIECES, RUG_COLORS, type RugColor, type Spot, type Turn, canReach, cantPut, homeAt, itemsOf, layoutOf, levelAt, nearest, roomFor, sizeOf, walkHomes } from '@la-ofi/core';
+import { type FloorId, HOME_LEVELS, HOME_LINKS, type HomeClaim, type HomeId, type HomeLevel, PIECES, RUG_COLORS, type RugColor, type Spot, type Turn, canReach, cantPut, homeAt, itemsOf, layoutOf, levelAt, nearest, roomFor, structure, sizeOf, walkHomes } from '@la-ofi/core';
 import type { OfficeScene, SceneBridge, Strips } from './OfficeScene';
 import { paintHome, paintRug } from './art/casas';
 import { K } from './art/texturas';
@@ -41,7 +41,7 @@ export class Decor {
   /* ───────── Dibujar ───────── */
   build(id: FloorId) {
     const level = HOME_LEVELS[id - 5], fixed: Bits[] = [], v: View = { level, base: this.s.add.image(0, 0, 'halo').setOrigin(0).setDepth(-10), style: '?', fixed, bits: new Map(), halos: [] };
-    for (const p of HOME_PROPS) if (levelAt(p.x) === level) fixed.push(this.piece(p.kind, 0, p.x, p.y));
+    for (const p of structure(level)) fixed.push(this.piece(p.kind, 0, p.x, p.y));
     this.views.set(id, v); this.paint(id, v);
   }
   /** Le pone (o le cambia) los muebles, las paredes y el piso. */
@@ -87,7 +87,7 @@ export class Decor {
     const { all, key } = reg(name(kind)), strips = s.place(`${key}-0`, all[0], x, y); return { imgs: strips.imgs, ...(all.length > 1 && { anim: { ...strips, key, n: all.length } }) };
   }
   /** Muebles con lo que hace falta para calcular la luz. */
-  solids(id: FloorId) { const l = HOME_LEVELS[id - 5]; return [...HOME_PROPS.filter((p) => levelAt(p.x) === l), ...this.layout(l.home).props.filter((p) => levelAt(p.x) === l && p.solid).map((p) => ({ ...p, turn: p.item.at!.turn }))]; }
+  solids(id: FloorId) { const l = HOME_LEVELS[id - 5]; return [...structure(l), ...this.layout(l.home).props.filter((p) => levelAt(p.x) === l && p.solid).map((p) => ({ ...p, turn: p.item.at!.turn }))]; }
   get halos() { return [...this.views].flatMap(([floor, v]) => v.halos.map((h) => ({ ...h, floor }))); }
 
   update(now: number, homes: HomeClaim[]) {

@@ -29,7 +29,13 @@ const cat = (k: Kit, x: number, y: number, z: number, c: string) => { const eye 
   k.join(() => k.ball(x, y, z + 2.8, 2.9, 2.7, 3.2, c, (_u, _v, w) => (Math.abs((w * 2.4 + 9) % 1) < 0.24 ? dk(c, 0.8) : undefined)).rod([x - 2.4, y + 1.4, z + 0.8], [x - 3.6, y + 3, z + 3.6], 0.7, dk(c, 0.8), 0.7)).ball(x + 1.6, y + 1.6, z + 2.2, 1.2, 1.2, 2, '#fff0dc');
   k.join(() => k.ball(x + 0.8, y + 0.8, z + 7.4, 2.9, 2.9, 2.5, c).rod([x - 0.8, y + 2.4, z + 9], [x - 1.2, y + 2.8, z + 11.6], 1.1, c, 0.2).rod([x + 2.4, y - 0.8, z + 9], [x + 2.8, y - 1.2, z + 11.6], 1.1, c, 0.2)).ball(x + 2.7, y + 2.7, z + 6.6, 0.9, 0.9, 0.8, '#fff0dc').ball(x + 3.3, y + 3.3, z + 7, 0.4, 0.4, 0.35, '#d9607a').ball(x + 1.8, y + 3.4, z + 8, 0.45, 0.45, 0.6, eye).ball(x + 3.4, y + 1.8, z + 8, 0.45, 0.45, 0.6, eye); };
 
+/** Pared baja del baño: azulejos del lado de adentro, revoque del de afuera y un tapajuntas de madera. */
+const partition = (w: number, d: number, side: boolean): Model => { const tiled = (u: number, v: number) => (u % 4 < 0.34 || v % 4 < 0.34 ? '#8db6c8' : (Math.floor(u / 4) + Math.floor(v / 4)) % 2 ? '#cfe6ef' : '#e6f2f6'), plain = (_u: number, v: number) => (v > 15 ? '#c9b79c' : v > 14.4 ? '#a8937a' : null);
+  return { w, d, h: 22, draw: (k) => { k.box(0, 0, 0, w, d, 19, '#efe6d6', { s: side ? plain : (u, v) => (u < w - 8 ? tiled(u, v) : plain(u, v)), e: plain }).box(0, 0, 19, w, d, 1.6, OAK, wood(OAK)); } }; };
+
 export const HOGAR: M = {
+  tabique2: partition(40, 8, false), tabique3: partition(56, 8, false), tabiqueLado: partition(8, 40, true),
+
   /* Asientos */
   ...seats('sofaRosa', 48, ROSE, ['#fbe3ea', C.gold]), ...seats('sofaGris', 48, GREY, [C.gold, '#6fb9a6']),
   ...seats('sillonMiel', 16, HONEY), ...seats('sillonMenta', 16, MINT),

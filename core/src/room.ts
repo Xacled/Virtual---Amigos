@@ -1,7 +1,7 @@
 import { Ball } from './ball';
 import { DESKS, GRID_H, GUESTS, SEATS, THINGS, buildWalkable, inDisco, playsMusic, roomAt, seatBy, throughPortal } from './office';
 import { MAX, isDance } from './messages';
-import { BARE, MAX_PIECES, STOCK, cantPut, homeAt, homeOf, itemsOf, layoutOf, levelAt, nearest } from './casas';
+import { BARE, MAX_PIECES, STOCK, cantPut, homeAt, homeOf, itemsOf, layoutOf, levelAt, nearest, refit } from './casas';
 import { GROUNDS, PIECES, WALLS } from './muebles';
 import { ANCHOA, BAG, CATCHES, CLOTHES, COINS, DROPS, FISHING, INVITE, STALLS, TANO, TITO, TREATS, TREAT_MS, bagSize, dayOf, makeOrder, makeTray, nextPlate, pickCatch, wearable } from './life';
 import { People } from './people';
@@ -60,7 +60,7 @@ export class Room {
   /** Se cambia en las pruebas. */
   random = Math.random;
 
-  constructor(saved: SavedRoom, private people = new People()) { this.state = { films: [], homes: [], record: null, ...structuredClone(saved), lounge: { track: null, video: null, by: null, queue: [], votes: [], need: 1 }, cinema: null }; for (const h of this.state.homes) if (h.items) h.items = h.items.filter((i) => PIECES[i.kind]); }
+  constructor(saved: SavedRoom, private people = new People()) { this.state = { films: [], homes: [], record: null, ...structuredClone(saved), lounge: { track: null, video: null, by: null, queue: [], votes: [], need: 1 }, cinema: null }; for (const h of this.state.homes) if (h.items) h.items = refit(h.home, h.items.filter((i) => PIECES[i.kind])); }
   static fresh(code: string, name: string, people?: People): Room { return new Room({ code, name, desks: [], playlist: [] }, people); }
   save(): SavedRoom { const { code, name, desks, homes, playlist, films, record } = this.state; return structuredClone({ code, name, desks, homes, playlist, films, record }); }
 

@@ -386,9 +386,9 @@ test('en la casa propia se construye: mover, girar, guardar, comprar, vender y p
   const to = roomFor(h.id, items(), 'sofaTeal', 1, { x: 5, y: 5 }, sofa.id, 3)!; assert.equal(act('a', { type: 'work.put', id: sofa.id, at: to }), null); assert.equal([...layoutOf(h.id, items()).seats.values()].find((s) => s.on === 'sofaTeal')!.facing, 'right');
   // De a medio cuadro, y ni un poco menos
   const half = roomFor(h.id, items(), 'stool', 1, { x: 5, y: 5 }, undefined, 0, 0.5)!; assert.equal(parseMessage({ type: 'work.put', kind: 'stool', at: { ...half, x: 1.25 } }), null);
-  { const bare: typeof STOCK.kCasaa = [{ id: 1, kind: 'stool', at: { level: 1, x: 3.5, y: 3, turn: 0 } }], l = layoutOf(h.id, bare), x = f.x, y = f.y + 3.5; assert.equal(cantPut(h.id, [], 'stool', bare[0].at!), null);
-    assert.ok(l.open(x + 3.2, y) && !l.open(x + 3.7, y) && !l.open(x + 4.2, y) && l.open(x + 4.7, y)); assert.ok(!l.clear(x + 3, f.y + 3) && !l.clear(x + 4, f.y + 3) && l.clear(x + 5, f.y + 3));
-    assert.equal(cantPut(h.id, bare, 'stool', { level: 1, x: 4.5, y: 3, turn: 0 }), null); assert.match(cantPut(h.id, bare, 'stool', { level: 1, x: 4, y: 3, turn: 0 })!, /ya hay algo/); }
+  { const bare: typeof STOCK.kCasaa = [{ id: 1, kind: 'stool', at: { level: 1, x: 5.5, y: 3, turn: 0 } }], l = layoutOf(h.id, bare), x = f.x, y = f.y + 3.5; assert.equal(cantPut(h.id, [], 'stool', bare[0].at!), null);
+    assert.ok(l.open(x + 5.2, y) && !l.open(x + 5.7, y) && !l.open(x + 6.2, y) && l.open(x + 6.7, y)); assert.ok(!l.clear(x + 5, f.y + 3) && !l.clear(x + 6, f.y + 3) && l.clear(x + 7, f.y + 3));
+    assert.equal(cantPut(h.id, bare, 'stool', { level: 1, x: 6.5, y: 3, turn: 0 }), null); assert.match(cantPut(h.id, bare, 'stool', { level: 1, x: 6, y: 3, turn: 0 })!, /ya hay algo/); }
   // Vender: lo que vino con la casa no
   assert.match(act('a', { type: 'work.resell', id: sofa.id })!, /vino con la casa/); const before = coins(); assert.equal(act('a', { type: 'work.resell', id: plant.id }), null); assert.equal(coins(), before + PIECES.plant.price);
   // Pintar se paga una vez

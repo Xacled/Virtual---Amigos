@@ -1,4 +1,4 @@
-import { type HomeId, type HomeLevel, homeOf, panesOf } from '@la-ofi/core';
+import { type HomeId, type HomeLevel, bathOf, homeOf, panesOf } from '@la-ofi/core';
 import { Iso, lay } from './isopx';
 import { MODELS } from './kenney';
 import { C } from './palette';
@@ -27,11 +27,14 @@ const lookOf = (id: HomeId) => (id === 'kCasae' ? { ...MODELS[id].look!, wall: '
 export function finishSample(id: string): HTMLCanvasElement { const [part, name] = id.split('-'), wall = part === 'pared', p = new Px(TILE * 3, wall ? 96 : TILE * 2); (wall ? PAPERS : FLOORING)[name](p, p.w, p.h); return p.canvas; }
 /** Una alfombra acostada en el piso, a K píxeles por cada uno del mapa. */
 export const paintRug = (tw: number, th: number, [c, e]: readonly [string, string]) => lay(rug(tw, th, c, e).canvas);
+/** El baño: los azulejos se ven aunque se cambie la pared o el piso. */
+const BLUE = '#5fa3c4';
 /** Pared del fondo o del costado, vista de frente desde adentro. `at` = ventanas. */
-function inner(id: HomeId, w: number, at: number[], tiles: [from: number, to: number] | undefined, style: string | null) {
+function inner(id: HomeId, w: number, at: number[], tiles: [from: number, to: number] | undefined, style: string | null, bath?: [from: number, to: number]) {
   const { wall, trim, base, brick } = lookOf(id), p = new Px(w, HIGH), light = brick ? wall : mix(wall, '#fff6e6', 0.3);
   if (style) PAPERS[style.split('-')[1]](p, w, HIGH); else siding(p, w, HIGH, light, !!brick);
   if (tiles && !style) { const [a, b] = tiles, c = new Px(b - a, HIGH - 30); tiled(c, c.w, c.h); p.img(c.canvas, a, 30).r(a, 26, b - a, 6, base).r(a, 26, b - a, 1, lite(base, 0.35)).r(a, 31, b - a, 1, dark(base, 0.35)); }
+  if (bath) { const [a, b] = bath, c = new Px(b - a, HIGH - 30); tiled(c, c.w, c.h); c.r(0, 0, c.w, c.h, 'rgba(96,178,214,0.3)'); p.img(c.canvas, a, 30).r(a, 26, b - a, 6, BLUE).r(a, 26, b - a, 1, lite(BLUE, 0.35)).r(a, 31, b - a, 1, dark(BLUE, 0.35)); }
   p.r(0, 0, w, 7, dark(light, 0.24)).r(0, 7, w, 1, dark(light, 0.45)); if (!style) p.r(0, HIGH - 16, w, 16, dark(base, 0.08)).r(0, HIGH - 17, w, 1, dark(base, 0.5)).r(0, HIGH - 16, w, 2, lite(base, 0.3)).r(0, HIGH - 11, w, 1, dark(base, 0.22)).r(0, HIGH - 3, w, 3, dark(base, 0.3));
   for (const x of at) pane(p, x, 30, 20 * K, 18 * K, trim);
   return p.canvas;
@@ -64,11 +67,12 @@ export function paintHome(l: HomeLevel, wallStyle: string | null = null, floorSt
   // El piso
   const f = new Px(W, D); (floorStyle ? FLOORING[floorStyle.split('-')[1]] : planks(d.wood))(f, W, D);
   if (d.tiles && !floorStyle) { const [x, y, a, b] = d.tiles, c = new Px(a * U, b * U); checker('#efe6d6', lite(look.base, 0.55), TILE / 2, '#c6baa9')(c, c.w, c.h); f.img(c.canvas, x * U, y * U).r(x * U, (y + b) * U, a * U, 3, dark(d.wood, 0.45)).r(x * U, (y + b) * U, a * U, 1, lite(d.wood, 0.2)); }
+  const bath = bathOf(l); if (bath) { const [x, y, a, b] = bath, c = new Px(a * U, b * U); checker('#f1f6f8', '#a9d3e4', TILE / 2, '#8db6c8')(c, c.w, c.h); f.img(c.canvas, x * U, y * U).r((x + a) * U - 3, y * U, 3, b * U, dark(BLUE, 0.3)).r(x * U, y * U, a * U, 3, dark(BLUE, 0.3)); }
   for (const [n, a] of [[26, 0.07], [18, 0.09], [11, 0.1], [5, 0.12]] as const) f.r(0, 0, W, n, `rgba(26,20,35,${a})`).r(0, 0, n, D, `rgba(26,20,35,${a})`);
   g.px.img(lay(f.canvas), g.ox - D, g.oy + M);
   // Paredes del fondo, con el canto del color del techo
   const north = panes.north.map((x) => px(x)), west = panes.west.map((y) => D - px(y) - 20 * K), tiles = d.tiles && ([px(d.tiles[0]), px(d.tiles[0] + d.tiles[2])] as [number, number]);
-  g.south(M, M, 0, W + TH, HIGH, inner(home, W + TH, north, tiles, wallStyle)).east(M, M, 0, D + TH, HIGH, inner(home, D + TH, west.map((y) => y + TH), undefined, wallStyle));
+  g.south(M, M, 0, W + TH, HIGH, inner(home, W + TH, north, tiles, wallStyle)).east(M, M, 0, D + TH, HIGH, inner(home, D + TH, west.map((y) => y + TH), undefined, wallStyle, bath ? [D - (bath[1] + bath[3]) * U + (bath[1] + bath[3] < h ? TH : 0), D - bath[1] * U + TH] : undefined));
   g.south(M - TH, y1, 0, TH, HIGH, dark(look.wall, 0.05)).east(x1, M - TH, 0, TH, HIGH, dark(look.wall, 0.25));
   const cap = lite(look.roof, 0.22), lip = dark(look.roof, 0.3);
   g.top(M - TH, M - TH, HIGH, W + TH * 2, TH, lip).top(M - TH, M - TH, HIGH, TH, D + TH * 2, lip).top(M - TH, M - TH, HIGH, W + TH * 2, TH - 2, look.roof).top(M - TH, M - TH, HIGH, TH - 2, D + TH * 2, look.roof).top(M - TH, M - TH, HIGH, W + TH * 2, 3, cap).top(M - TH, M - TH, HIGH, 3, D + TH * 2, cap);
