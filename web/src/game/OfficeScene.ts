@@ -398,7 +398,8 @@ export class OfficeScene extends Phaser.Scene {
     const input = this.input;
     input.addPointer(1);
     this.keys = this.input.keyboard!.addKeys('W,A,S,D,UP,LEFT,DOWN,RIGHT,SHIFT', false) as Record<string, Phaser.Input.Keyboard.Key>;
-    input.on('pointerdown', (p: Phaser.Input.Pointer) => { if (p.button === 2) return; if (!input.pointer2.isDown && this.decor.down(p.positionToCamera(this.cameras.main) as Phaser.Math.Vector2, p.x, p.y)) return; this.drag = { x: p.x, y: p.y, cx: this.center.x, cy: this.center.y, moved: false }; this.pinch = 0; });
+    // El navegador no saca el cursor de una caja de texto al tocar el mapa: se saca acá.
+    input.on('pointerdown', (p: Phaser.Input.Pointer) => { if (this.typing()) (document.activeElement as HTMLElement).blur(); if (p.button === 2) return; if (!input.pointer2.isDown && this.decor.down(p.positionToCamera(this.cameras.main) as Phaser.Math.Vector2, p.x, p.y)) return; this.drag = { x: p.x, y: p.y, cx: this.center.x, cy: this.center.y, moved: false }; this.pinch = 0; });
     input.on('pointermove', (p: Phaser.Input.Pointer) => {
       const [a, b] = [input.pointer1, input.pointer2];
       if (a.isDown && b.isDown) {

@@ -109,6 +109,8 @@ function Game() {
       if (e.key === 'Escape') { el.blur(); const d = scene.current?.decor; if (d?.building) { if (d.held) d.drop(); else if (ui.state.panel) ui.close(); else d.stop(); return; } ui.close(); scene.current?.unpick(); return; }
       // Con el mapa abierto, caminar lo cierra.
       if (ui.state.panel === 'map' && /^([wasd]|arrow.+)$/.test(key)) ui.close();
+      // Sin nada escrito, las flechas salen del chat y ya caminan.
+      if (el.id === 'say' && !(el as HTMLInputElement).value && /^arrow/.test(key)) { el.blur(); return; }
       if (/INPUT|TEXTAREA|SELECT/.test(el.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
       if (ui.state.building) { if (key === '+' || key === '=') scene.current?.zoomBy(1); else if (key === '-') scene.current?.zoomBy(-1); else if (key === 'c' && !e.repeat) scene.current?.decor.stop(); else if (!(key === 'enter' && el.tagName === 'BUTTON') && scene.current?.decor.key(key)) e.preventDefault(); return; }
       if (key === 'c') { if (!e.repeat) scene.current?.decor.start(); return; }

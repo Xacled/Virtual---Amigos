@@ -65,7 +65,7 @@ function Friends({ walkTo }: { walkTo: (at: Tile) => void }) {
 
 /** Los últimos mensajes, siempre a la vista, y el cuadro para escribir. */
 function Talk({ onEmote }: { onEmote: (e: Emote) => void }) {
-  const store = useStore(), { panel } = useUi(), chat = useFrom((s) => s.chat), seated = usePeople().find((p) => p.id === store.me)?.seated ?? false, [text, setText] = useState(''), [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null);
+  const store = useStore(), { panel } = useUi(), chat = useFrom((s) => s.chat), seated = usePeople().find((p) => p.id === store.me)?.seated ?? false, [text, setText] = useState(''), [open, setOpen] = useState(false), [writing, setWriting] = useState(false), box = useRef<HTMLDivElement>(null);
   const say = (e: FormEvent) => { e.preventDefault(); if (text.trim()) store.act({ type: 'player.say', text }); setText(''); (document.activeElement as HTMLElement | null)?.blur(); };
   useEffect(() => {
     if (!open) return;
@@ -81,8 +81,9 @@ function Talk({ onEmote }: { onEmote: (e: Emote) => void }) {
     </div> : chat.length > 0 && panel !== 'chat' && <button type="button" className="said" title="Ver todo el chat" onClick={() => toggle('chat')}><span className="sr">Ver todo el chat</span><span aria-live="polite">{chat.slice(-3).map((c) => <span key={c.id} className="said-line"><b>{c.name}</b> {c.text}</span>)}</span></button>}
     <form className="box" onSubmit={say}>
       <button type="button" className="smile" aria-label="Gestos" title="Gestos" aria-expanded={open} onClick={() => { play('click'); setOpen(!open); }}>🙂</button>
-      <input id="say" aria-label="Mensaje" value={text} maxLength={MAX.say} onChange={(e) => setText(e.target.value)} placeholder="Escribe algo" autoComplete="off" />
-      <button type="button" className="past" title="Ver todo lo que se habló" aria-expanded={panel === 'chat'} onClick={() => toggle('chat')}>Historial</button>
+      <input id="say" aria-label="Mensaje" value={text} maxLength={MAX.say} onChange={(e) => setText(e.target.value)} placeholder="Escribe algo" autoComplete="off" onFocus={() => setWriting(true)} onBlur={() => setWriting(false)} />
+      {writing ? <button type="button" className="past out" aria-label="Salir del chat" title="Salir del chat (Esc)" onMouseDown={(e) => e.preventDefault()} onClick={() => { play('click'); setText(''); document.getElementById('say')?.blur(); }}>X</button>
+        : <button type="button" className="past" title="Ver todo lo que se habló" aria-expanded={panel === 'chat'} onClick={() => toggle('chat')}>Historial</button>}
     </form>
   </div>;
 }
