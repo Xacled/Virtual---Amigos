@@ -13,6 +13,7 @@ import { liftSign, neonSign, plaque, zoneSign } from './art/carteles';
 import { K } from './art/texturas';
 import { Terrain } from './Terrain';
 import { C } from './art/palette';
+import { SHOP_ART } from './art/negocios';
 import { ATLAS, CASAS, NUEVA, type Sprite, deskFrames, litPiece, pieceFrames } from './art/furniture';
 import atlasUrl from '../assets/atlas.png';
 import casasUrl from '../assets/casas.png';
@@ -213,7 +214,7 @@ export class OfficeScene extends Phaser.Scene {
       const key = `p-${p.kind}`, frames = pieceFrames(p.kind);
       frames.forEach((c, i) => this.register(`${key}-${i}`, c));
       // Lo que sobresale de un frente (toldo, marquesina, escalones) no cuenta para quién va adelante: en la puerta, la persona.
-      const strips = this.place(`${key}-0`, p.kind.startsWith('frente-') ? { ...frames[0], w: p.w * T, d: p.h * T } : frames[0], p.x, p.y);
+      const strips = this.place(`${key}-0`, p.kind.startsWith('frente-') || p.kind in SHOP_ART ? { ...frames[0], w: p.w * T, d: p.h * T } : frames[0], p.x, p.y);
       // Donde uno se sienta, el mueble va detrás de la persona; el respaldo de los que miran al fondo, adelante.
       if (soft.has(`${p.x},${p.y + p.h - 1}`)) for (const i of strips.imgs) i.setDepth(i.depth - 10);
       // El apoyabrazos de la punta de adelante va siempre sobre quien está sentado al lado.

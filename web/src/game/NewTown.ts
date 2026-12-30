@@ -1,14 +1,11 @@
 import Phaser from 'phaser';
-import { type AvatarLook, NEW, NEW_AVENUES, NEW_NPCS, NEW_ROAD, NEW_SHOPS, NEW_STREET, type Npc, type Tile, findPath } from '@la-ofi/core';
+import { type AvatarLook, NEW, NEW_AVENUES, NEW_NPCS, NEW_ROAD, NEW_STREET, type Npc, type Tile, findPath } from '@la-ofi/core';
 import { PlayerActor } from './PlayerActor';
 import { ATLAS } from './art/furniture';
-import { shopSign } from './art/nueva';
 import { depthAt, iso } from './iso';
 import { aim } from './sprites';
 
 interface Car { id: number; paint: string; x: number; y: number; dx: number; dy: number; v: number; img: Phaser.GameObjects.Image }
-/** Alto del cartel de los locales, en píxeles del mapa. */
-const SIGN_Z = 38;
 const LANE = 1.25, MID = NEW_ROAD / 2, FROM = -45, TO = 110;
 /** Hacia dónde mira cada dibujo del auto: abajo, derecha, arriba, izquierda. */
 const VIEW = (dx: number, dy: number) => (dy > 0 ? 0 : dx > 0 ? 1 : dy < 0 ? 2 : 3);
@@ -26,7 +23,6 @@ export class NewTown {
     PAINTS.forEach((paint, id) => { const [x, y, dx, dy] = lanes[id % lanes.length], s = FROM + ((id * 53) % (TO - FROM)); this.cars.push({ id, paint, dx, dy, v: 0, x: dx ? s : x, y: dy ? s : y, img: aim(scene.add.image(0, 0, ATLAS), `kAuto_${paint}-${VIEW(dx, dy)}`) }); });
     LOOKS.forEach((l, i) => { const [x, y] = STROLL[(i * 5 + 2) % STROLL.length], look: AvatarLook = { skin: l[0], hair: l[1], style: l[2], outfit: l[3], color: l[4], pants: l[5], extra: l[6] }; this.people.push({ route: [], rest: i * 0.8, actor: new PlayerActor(scene, { id: `vecino-n${i}`, name: '', look, owner: '', x: NEW + x + 0.5, y: y + 0.8, facing: 'down', moving: false, seat: null, emote: null, bubble: null, voice: null, job: null, treat: null }) }); });
     for (const n of NEW_NPCS) this.npcs.set(n.id, { npc: n, line: 0, until: 0, actor: new PlayerActor(scene, { id: n.id, name: n.name, look: n.look, owner: '', x: n.x + 0.5, y: n.y + 0.8, facing: n.facing, moving: false, seat: null, emote: null, bubble: null, voice: null, job: null, treat: null }) });
-    for (const s of NEW_SHOPS) { const c = shopSign(s.name, s.color), key = `cartel-${s.stall}`; scene.textures.addCanvas(key, c); const at = iso(NEW + s.x, 12, SIGN_Z); scene.add.image(Math.round(at.x), Math.round(at.y), key).setScale(1 / 3).setDepth(depthAt(NEW + s.x + 3, 12)); }
   }
   /** Dice su próxima frase, mirando a quien le habla. Lo ve solo esa persona. */
   talk(id: string, to: { x: number; y: number }) {

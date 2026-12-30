@@ -110,7 +110,7 @@ function lampsOf(floor: Floor, blocks: Block[], found: Lamp[], props: Solid[]): 
       const x = p.x - x0;
       if (p.kind === 'farol') light(x + 0.5, p.y + 0.5, 7, WARM, 1, all);
       if (p.kind === 'k_piedras') light(x + 1, p.y + 1, 6, WARM, 1, all);
-      if (/^(kLocal|kCasa|busStop)/.test(p.kind)) for (let k = 2; k < p.w; k += 5) light(x + k, p.y + p.h + 0.8, 4.5, WARM, 0.75, all);
+      if (/^(kLocal|negocio|kCasa|busStop)/.test(p.kind)) for (let k = 2; k < p.w; k += 5) light(x + k, p.y + p.h + 0.8, 4.5, WARM, 0.75, all);
     }
     return lamps;
   }

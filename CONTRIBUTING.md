@@ -42,7 +42,8 @@ La sala manda. El navegador solo adelanta el movimiento propio para que se sient
 | Dibujar muebles de la discoteca | `web/src/game/art/hd/club.ts`; después `npm run atlas` |
 | Cambiar las torres y el suelo de la ciudad | `web/src/game/art/city.ts` |
 | Cambiar los carteles | `web/src/game/art/carteles.ts` |
-| Dibujar casas, negocios y otros edificios | `web/src/game/art/buildings.ts` |
+| Dibujar los edificios que sirven para algo (centro comercial, terminal, correo, zona industrial y negocios de la ciudad nueva) | `web/src/game/art/negocios.ts`: cada uno tiene su propio dibujo |
+| Dibujar la municipalidad, o cambiar las herramientas para dibujar paredes | `web/src/game/art/buildings.ts` |
 | Dibujar autos, colectivos y el perro | `web/src/game/art/hd/moving.ts`; después `npm run atlas` |
 | Cambiar la ciudad nueva (de prueba, sin viajes: `npm run dev` y agregar `?nueva` a la dirección) | `core/src/nueva.ts` para el mapa y `web/src/game/art/kenney.ts` para los modelos 3D de `arte/kenney`; después `npm run kenney` |
 | Cambiar las casas por dentro: precios, plantas y con qué muebles vienen | `core/src/casas.ts`; los dibujos de paredes, pisos, ventanas y alfombras en `web/src/game/art/texturas.ts` |

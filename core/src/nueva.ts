@@ -23,7 +23,7 @@ export const inPond = (x: number, y: number, more = 0) => ((x - NEW_POND.x) / (N
 export const NEW_BACK: Prop[] = [p('kTorrea', 1, -3, 5, 5), p('kTorrec', 8, -5, 5, 5), p('kTorred', 15, -7, 5, 5), p('kTorree', 22, -4, 5, 5), p('kTorreb', 36, -5, 5, 5), p('kTorrec', 43, -7, 5, 5), p('kTorrea', 49, -5, 5, 5), p('kTorred', 57, -7, 5, 5)];
 export const NEW_PROPS: Prop[] = [
   // Centro
-  p('kLocalk', 1, 7, 10, 5), p('kLocalg', 12, 7, 5, 5), p('kLocali', 18, 6, 6, 6), p('kLocalj', 36, 6, 10, 6), p('kLocalf', 47, 7, 4, 5), p('kLocaln', 52, 4, 11, 8),
+  p('negocio-mercado', 1, 7, 10, 5), p('negocio-ramen', 12, 7, 5, 5), p('negocio-regalos', 18, 6, 6, 6), p('kLocalj', 36, 6, 10, 6), p('negocio-burger', 47, 7, 4, 5), p('kLocaln', 52, 4, 11, 8),
   // Parada del autobús, y los faroles de las veredas
   p('busStop', 38, 12, 4), ...many('farol', [[3, 13], [11, 13], [18, 13], [27, 13], [34, 13], [45, 13], [54, 13], [61, 13], [3, 19], [14, 19], [34, 19], [48, 19], [61, 19], [8, 35], [20, 35], [27, 35], [41, 35], [52, 35], [61, 35], [3, 41], [14, 41], [34, 41], [48, 41], [61, 41]]),
   ...many('planter', [[8, 12], [24, 13], [48, 13], [57, 13], [10, 19], [41, 19], [57, 41]]), p('trash', 37, 12), p('mailbox', 25, 19), p('hydrant', 16, 41), p('k_cono', 24, 41), p('k_cono', 26, 41), p('k_valla', 25, 41),
@@ -44,10 +44,6 @@ const stall = (id: string, x: number, y: number, label: string): Thing => ({ kin
 export const NEW_THINGS: Thing[] = [
   { kind: 'trip', ...NEW_GATE, label: 'Volver a la ciudad' },
   stall('mercado', 6, 12, 'Comprar en el mercado'), stall('ramen', 14, 12, 'Pedir la comida'), stall('regalos', 21, 12, 'Comprar un regalo'), stall('burger', 49, 12, 'Pedir la comida'), stall('paletas', 39, 27, 'Comprar un helado'),
-];
-/** Los locales con cartel: qué dice, sobre qué frente va (x del medio) y su color. */
-export const NEW_SHOPS = [
-  { name: 'MERCADO', stall: 'mercado', x: 8.4, color: '#2f7a5b' }, { name: 'RAMEN', stall: 'ramen', x: 15.2, color: '#b8323f' }, { name: 'REGALOS', stall: 'regalos', x: 22, color: '#6a4a9c' }, { name: 'BURGER', stall: 'burger', x: 48.6, color: '#c4643c' },
 ];
 const who = (id: string, name: string, x: number, y: number, facing: Facing, l: number[], more: Pick<Npc, 'does' | 'says'>): Npc => ({ id: `npc-${id}`, name, x: x + NEW, y, facing, look: { skin: l[0], hair: l[1], style: l[2], outfit: l[3], color: l[4], pants: l[5], extra: l[6] }, ...more });
 /** Quienes atienden, y los vecinos con quienes se puede hablar. */

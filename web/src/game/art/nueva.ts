@@ -49,11 +49,3 @@ export function paintNew(): { ground: HTMLCanvasElement; plants: Plant[] } {
   trees.filter(([x, y], i) => !trees.some(([a, b], j) => j < i && Math.hypot(a - x, (b - y) * 2) < 25)).forEach(([x, y], i) => plants.push(tree(p, x, y, i)));
   return { ground: p.canvas, plants };
 }
-/** Cartel de un local, inclinado como el frente del edificio. Tres puntos por píxel del mapa, como los muebles. */
-export function shopSign(text: string, color: string): HTMLCanvasElement {
-  const flat = document.createElement('canvas'), f = flat.getContext('2d')!, font = "33px 'La Ofi Numeros', 'Jersey 15', monospace"; f.font = font;
-  const w = (Math.ceil(f.measureText(text).width) + 25) & ~1, h = 39; flat.width = w; flat.height = h;
-  const r = (x: number, y: number, a: number, b: number, c: string) => { f.fillStyle = c; f.fillRect(x, y, a, b); };
-  r(0, 0, w, h, '#1c1b2e'); r(3, 3, w - 6, h - 6, '#f6ead0'); r(6, 6, w - 12, h - 12, color); f.font = font; f.fillStyle = '#fff6e0'; f.textAlign = 'center'; f.textBaseline = 'middle'; f.fillText(text, w / 2, h / 2 + 1);
-  const out = document.createElement('canvas'), g = out.getContext('2d')!; out.width = w; out.height = h + w / 2; for (let x = 0; x < w; x++) g.drawImage(flat, x, 0, 1, h, x, x >> 1, 1, h); return out;
-}

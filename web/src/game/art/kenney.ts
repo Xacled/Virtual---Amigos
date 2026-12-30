@@ -29,7 +29,7 @@ const wild = (k: string, scale: number, w = 1, d = 1): Kenney => ({ file: `natur
 
 export const MODELS: Record<string, Kenney> = {
   kCasaa: house('a', 0, 5, 4), kCasab: house('b', 1, 7, 4), kCasae: house('e', 4, 5, 4), kCasah: house('h', 3, 5, 4), kCasao: house('o', 0, 5, 4), kCasas: house('s', 2, 5, 4), kCasat: house('t', 5, 5, 5),
-  kLocalk: block('k', 2, 10, 5, 2), kLocalg: block('g', 4, 5, 5, 2), kLocali: block('i', 3, 6, 6, 2), kLocalj: block('j', 6, 10, 6, 2), kLocalf: block('f', 1, 4, 5, 2), kLocaln: block('n', 4, 11, 8, 2),
+  kLocalj: block('j', 6, 10, 6, 2), kLocaln: block('n', 4, 11, 8, 2),
   kTorrea: tower('a', 4), kTorreb: tower('b', 0), kTorrec: tower('c', 3), kTorred: tower('d', 2), kTorree: tower('e', 6),
   kAuto_rojo: car('sedan', '#d9483b'), kAuto_crema: car('sedan', '#e9c46a'), kAuto_taxi: car('taxi'), kAuto_azul: car('van', '#3f7fb8'), kAuto_verde: car('suv', '#4f9a5b'), kAuto_policia: car('police'), kAuto_ambulancia: car('ambulance'), kAuto_violeta: car('hatchback-sports', '#8a63b8'), kAuto_reparto: car('delivery', '#e08a3c'),
   k_pinoA: { ...wild('tree_pineRoundA', 44), leaf: '#3f8a56' }, k_pinoB: { ...wild('tree_pineRoundC', 46), leaf: '#4c9a52' }, k_cipres: { ...wild('tree_tall', 40), leaf: '#569f4a' },

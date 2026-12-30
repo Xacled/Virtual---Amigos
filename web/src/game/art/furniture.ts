@@ -6,6 +6,7 @@ import { Iso, shade } from './isopx';
 import { K } from './texturas';
 import { BUILDINGS } from './buildings';
 import { FRONT_ART } from './frentes';
+import { SHOP_ART } from './negocios';
 
 /** Textura donde están todos los muebles. La arma `npm run atlas` con los modelos de `hd/`. */
 export const ATLAS = 'atlas';
@@ -31,13 +32,13 @@ export function atlasSprite(name: string): Sprite | null { const [sheet, all] = 
 export function pieceFrames(kind: string): Sprite[] {
   const out: Sprite[] = []; for (let f = 0, s; (s = atlasSprite(`${kind}-${f}`)); f++) out.push(s);
   if (out.length) return out;
-  const b = BUILDINGS[kind] ?? FRONT_ART[kind]; if (!b) throw new Error(`Sin dibujo: ${kind}`);
+  const b = SHOP_ART[kind] ?? BUILDINGS[kind] ?? FRONT_ART[kind]; if (!b) throw new Error(`Sin dibujo: ${kind}`);
   const g = new Iso(b.w, b.d, b.h, 1, K); b.draw(g); g.outline().outline(); return [own(g, b.w, b.d)];
 }
 /** Las ventanas prendidas de un edificio, o null si no tiene. */
 export function litPiece(kind: string, image: (sheet: string) => CanvasImageSource): Sprite | null {
   const n = atlasSprite(`${kind}Luz-0`); if (n?.cut) { const c = document.createElement('canvas'), g = c.getContext('2d')!, { x, y, k, sheet } = n.cut; c.width = n.W; c.height = n.H; g.imageSmoothingEnabled = false; g.drawImage(image(sheet), x, y, n.W * k, n.H * k, 0, 0, n.W, n.H); return { ...n, cut: undefined, canvas: c }; }
-  if (atlasSprite(`${kind}-0`)) return null; const b = BUILDINGS[kind] ?? FRONT_ART[kind]; if (!b?.lit) return null; const g = new Iso(b.w, b.d, b.h); b.lit(g); return own(g, b.w, b.d); }
+  if (atlasSprite(`${kind}-0`)) return null; const b = SHOP_ART[kind] ?? BUILDINGS[kind] ?? FRONT_ART[kind]; if (!b?.lit) return null; const g = new Iso(b.w, b.d, b.h); b.lit(g); return own(g, b.w, b.d); }
 /** Caja suelta, para tabiques y marcos, con el canto de arriba biselado. Los dibujos de las caras van a K píxeles por cada uno del mapa. */
 export function boxSprite(w: number, d: number, h: number, faces: { top?: string; south?: string | HTMLCanvasElement; east?: string | HTMLCanvasElement }) {
   const g = new Iso(w, d, h, 1, K), e = 1 / K, { top } = faces; g.box(0, 0, 0, w, d, h, { south: faces.south, east: faces.east });
