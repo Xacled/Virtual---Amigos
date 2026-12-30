@@ -211,16 +211,16 @@ export class OfficeScene extends Phaser.Scene {
   furnish(props: Prop[]) {
     const soft = new Set(SEATS.filter((s) => s.on).map((s) => `${s.tile.x},${s.tile.y}`));
     for (const p of props) {
-      const key = `p-${p.kind}`, frames = pieceFrames(p.kind);
-      frames.forEach((c, i) => this.register(`${key}-${i}`, c));
+      const off = (p.x - p.y) % 1 ? 8 : 0, key = `p-${p.kind}${off ? '+' : ''}`, frames = pieceFrames(p.kind); // A medio cuadro las tiras se cortan en otro lado: ese dibujo se registra aparte.
+      frames.forEach((c, i) => this.register(`${key}-${i}`, c, off));
       // Lo que sobresale de un frente (toldo, marquesina, escalones) no cuenta para quién va adelante: en la puerta, la persona.
       const strips = this.place(`${key}-0`, p.kind.startsWith('frente-') || p.kind in SHOP_ART ? { ...frames[0], w: p.w * T, d: p.h * T } : frames[0], p.x, p.y);
       // Donde uno se sienta, el mueble va detrás de la persona; el respaldo de los que miran al fondo, adelante.
       if (soft.has(`${p.x},${p.y + p.h - 1}`)) for (const i of strips.imgs) i.setDepth(i.depth - 10);
       // El apoyabrazos de la punta de adelante va siempre sobre quien está sentado al lado.
       const end = depthAt(p.x + p.w - 0.5, p.y + 0.5) + 0.5, from = iso(p.x + p.w - 2, p.y).x, over = (i: Phaser.GameObjects.Image) => { if (!STALLS.has(p.kind) && i.x >= from) i.setDepth(Math.max(i.depth, end)); };
-      if (p.kind.endsWith('Up') || STALLS.has(p.kind)) this.place(this.register(`${key}Back-0`, pieceFrames(`${p.kind}Back`)[0]), this.sprites.get(`${key}Back-0`)!, p.x, p.y).imgs.forEach(over);
-      if (ARMREST.has(p.kind)) this.place(this.register(`${key}Front-0`, pieceFrames(`${p.kind}Front`)[0]), this.sprites.get(`${key}Front-0`)!, p.x, p.y).imgs.forEach(over);
+      if (p.kind.endsWith('Up') || STALLS.has(p.kind)) this.place(this.register(`${key}Back-0`, pieceFrames(`${p.kind}Back`)[0], off), this.sprites.get(`${key}Back-0`)!, p.x, p.y).imgs.forEach(over);
+      if (ARMREST.has(p.kind)) this.place(this.register(`${key}Front-0`, pieceFrames(`${p.kind}Front`)[0], off), this.sprites.get(`${key}Front-0`)!, p.x, p.y).imgs.forEach(over);
       if (frames[0].H > 90 && !indoors(floorAt(p.x).id) && floorAt(p.x).id >= 3) {
         const s = frames[0], o = iso(p.x, p.y), lit = litPiece(p.kind, (sheet) => this.textures.get(sheet).getSourceImage() as HTMLImageElement), at = { x: Math.round(o.x) - s.ox, y: Math.round(o.y) - s.oy };
         // Lo que queda más adelante tapa las luces de los que ya se pusieron: se borran de su dibujo.
@@ -273,7 +273,7 @@ export class OfficeScene extends Phaser.Scene {
     this.shadeFloor(f);
     for (const z of PLACES) { const at = iso(CITY + z.sign.x, z.sign.y, 40), key = `cartel-zona-${z.name}`; this.textures.addCanvas(key, zoneSign(z.name)); this.zones.push(this.add.image(Math.round(at.x), Math.round(at.y), key).setScale(1 / K).setDepth(9500).setVisible(false)); }
     this.city = new CityLife(this, this.bridge.store, this.walk, (score) => this.bridge.onGoal(score), () => this.bridge.onBoom());
-    this.pets.push({ floor: 3, pet: new Pet(this, 'pancho', 'Pancho', this.walk, [[40, 28], [32, 32], [51, 32], [43, 38], [43, 68], [43, 57], [30, 14], [62, 56], [14, 31], [69, 69], [81, 38]].map(([x, y]) => ({ x: CITY + x, y })), 'dog') });
+    this.pets.push({ floor: 3, pet: new Pet(this, 'pancho', 'Pancho', this.walk, [[44, 30], [38, 36], [51, 36], [44, 41], [28, 63], [60, 63], [45, 12], [46, 73], [12, 34], [43, 84], [73, 42]].map(([x, y]) => ({ x: CITY + x, y })), 'dog') });
     this.smooth = null; // Las texturas nuevas también toman el suavizado actual.
   }
 
@@ -585,7 +585,7 @@ export class OfficeScene extends Phaser.Scene {
     const desk = DESKS.find((d) => hit((p) => p.x >= d.x && p.x < d.x + 3 && p.y >= d.y && p.y < d.y + 1));
     const chair = this.seatsAt(at.x).find(([, s]) => (desk ? s.desk === desk.id : hit((p) => p.x >= s.tile.x && p.x < s.tile.x + 1 && p.y >= s.tile.y && p.y < s.tile.y + 1)));
     if (chair) {
-      const [id, { tile: c }] = chair; if (id === this.seat) return; if (!homeAt(c.x)) return this.go(c, this.seatTarget(id));
+      const [id, { tile: c }] = chair; if (id === this.seat) return; if (!homeAt(c.x) && Number.isInteger(c.x) && Number.isInteger(c.y)) return this.go(c, this.seatTarget(id));
       // Se acerca por el lado que le quede más a mano.
       const me = this.avatar, by = this.around(c.x + 0.5, c.y + 0.5), next = by.filter((q) => q.d < 1.2), steps = (q: Tile) => findPath(this.walk, { x: Math.floor(me.x), y: Math.floor(me.y) }, q)?.length ?? Infinity;
       const to = (next.length ? next : by).map((q) => ({ q, n: steps(q) })).sort((a, b) => a.n - b.n)[0]; if (to && to.n < Infinity) this.go(to.q, this.seatTarget(id)); return;
@@ -790,8 +790,11 @@ export class OfficeScene extends Phaser.Scene {
     if (f >= 1 && !(floor.id === 3 && street && !r.to.bus && !r.to.home && this.city?.riding(this.meId) && performance.now() - r.at < 11000)) {
       if (street) { me.x = r.to.x + 0.5; me.y = r.to.y + 0.8; me.hidden = false; }
       this.ride = null; this.justRode = true;
-      if (street) { const i = this.route.findIndex((t) => t.x === r.to.x && t.y === r.to.y); if (i >= 0) this.route.splice(0, i + 1); if (!this.route.length && this.arrival) { const t = this.arrival; this.arrival = null; this.use(t); } }
-      else while (this.route.length && this.route[0].x - floorAt(this.route[0].x).x <= LIFT.x) this.route.shift();
+      if (street) {
+        // Si cruzó por la baldosa de al lado de la que decía el camino, sigue desde la primera de este lado.
+        const i = this.route.findIndex((t) => t.x === r.to.x && t.y === r.to.y), first = this.route.findIndex((t) => floorAt(t.x) === floor); if (i >= 0) this.route.splice(0, i + 1); else if (this.route.length) this.route.splice(0, first < 0 ? Infinity : first);
+        if (!this.route.length && this.arrival) { const t = this.arrival; this.arrival = null; this.use(t); }
+      } else while (this.route.length && this.route[0].x - floorAt(this.route[0].x).x <= LIFT.x) this.route.shift();
     }
   }
   /** Estás mirando otra parte del mapa, lejos de tu muñeco. */
@@ -963,7 +966,7 @@ export class OfficeScene extends Phaser.Scene {
     for (const t of this.tall.slice(from)) {
       const g = t.litCanvas?.getContext('2d'); if (!g) continue;
       for (const p of props) {
-        const s = this.sprites.get(`p-${p.kind}-0`), o = iso(p.x, p.y); if (!s || s.H > 90 || p.x + p.w + p.y + p.h <= t.front) continue;
+        const s = this.sprites.get(`p-${p.kind}-0`) ?? this.sprites.get(`p-${p.kind}+-0`), o = iso(p.x, p.y); if (!s || s.H > 90 || p.x + p.w + p.y + p.h <= t.front) continue;
         const x = Math.round(o.x) - s.ox - t.x, y = Math.round(o.y) - s.oy - t.y; if (x >= t.w || y >= t.h || x + s.W <= 0 || y + s.H <= 0) continue;
         const c = s.cut ?? { x: 0, y: 0, k: s.k ?? 1, sheet: ATLAS }; g.imageSmoothingEnabled = false; g.globalCompositeOperation = 'destination-out'; g.drawImage(s.canvas ?? (this.textures.get(c.sheet).getSourceImage() as HTMLImageElement), c.x, c.y, s.W * c.k, s.H * c.k, x, y, s.W, s.H); g.globalCompositeOperation = 'source-over';
       }

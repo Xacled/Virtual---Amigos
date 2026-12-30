@@ -21,7 +21,7 @@ export const MAX_REQUESTS = 5, FREE_SKIP = 3;
 /** Cuánto espera respuesta una invitación a bailar. */
 export const DUO_MS = 20_000;
 /** Entre la fuente y los faroles, sin nada adelante. */
-const START = { x: CITY + 42.5, y: 37.8 };
+const START = { x: CITY + 44.5, y: 40.8 };
 /** Hasta cuántos mensajes seguidos se pueden mandar, y cada cuánto se recupera uno. */
 const CHAT_BURST = 5, CHAT_MS = 1500;
 /** Un mensaje largo queda más tiempo a la vista. */

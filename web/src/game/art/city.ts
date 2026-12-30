@@ -53,7 +53,7 @@ export function paintCity(): { /** Completa una franja del suelo visto de lejos:
     return { x: at.x - s.ox, y: at.y - s.oy, m: t.m };
   });
   // Arboleda detrás de los edificios
-  const wild = seeded(11); for (let x = -2; x < CITY_W + 16; x += 1.6) if (!STREETS.some((s) => x > s.x - 4 && x < s.x + ROAD_W + 3)) for (const y of x > CITY_W ? [-3, -0.5, 2, 5, 8] : [-3, -0.5]) { const o = spot(x + wild(), y + wild() * 1.4); plants.push(treeAt(o.x, o.y, Math.floor(wild() * 9))); }
+  const wild = seeded(11); for (let x = -2; x < CITY_W + 16; x += 1.6) if (!STREETS.some((s) => x > s.x - 4 && x < s.x + ROAD_W + 3)) for (const y of [-4, -2]) { const o = spot(x + wild(), y + wild() * 1.4); plants.push(treeAt(o.x, o.y, Math.floor(wild() * 9))); }
   // Muelle
   const pier = new Px(2 * T, 9 * T, K), wood = '#a8784f'; fill(pier, (f, w, h) => { const t = new Px(h, w); planks(wood, 18, 96)(t, h, w); f.ctx.setTransform(0, 1, 1, 0, 0, 0); f.ctx.drawImage(t.canvas, 0, 0); f.ctx.setTransform(1, 0, 0, 1, 0, 0); }, 0, 0, 32, 144);
   for (const x of [0, 30]) pier.r(x, 0, 2, 144, '#7a5238').r(x, 0, 0.4, 144, '#9a6c4a'); for (let y = 6; y < 144; y += 24) for (const x of [0.7, 30.7]) pier.r(x, y, 0.7, 0.7, '#4a3024');
@@ -61,8 +61,8 @@ export function paintCity(): { /** Completa una franja del suelo visto de lejos:
   const dock = own(g, 0, 0), at = spot(PIER.x, PIER.y); flats.push({ canvas: dock.canvas, x: at.x - dock.ox, y: at.y - dock.oy });
   // Árboles de los alrededores: solo donde no tapan nada
   const rnd = seeded(5), trees: [number, number][] = [];
-  for (let k = 0; k < 3600; k++) {
-    const x = -62 + rnd() * 196, y = -14 + rnd() * 134, far = (x < -25.5 && y > 1) || (x < -0.5 && y < 11) || (y > 54.5 && x < 21.5) || (x > CITY_W + 3 && y > 24 && y < 49);
+  for (let k = 0; k < 5200; k++) {
+    const x = -76 + rnd() * 246, y = -14 + rnd() * 85, far = x < -2 || (x > CITY_W + 1.5 && y > -2);
     if (far && ![-3.5, -1, 0, 2.5].some((m) => onRoad(x + m, y) || onRoad(x, y + m) || onRoad(x + m, y + m))) { const o = spot(x, y); trees.push([o.x, o.y]); }
   }
   trees.filter(([x, y], i) => !trees.some(([a, b], j) => j < i && Math.hypot(a - x, (b - y) * 2) < 25)).forEach(([x, y], i) => plants.push(treeAt(x, y, i)));

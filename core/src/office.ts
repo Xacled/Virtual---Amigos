@@ -32,7 +32,11 @@ for (const i of [0, 1]) link({ x: LIFT.x, y: LIFT.y + i }, { x: LIFT.x + F2, y: 
 for (let i = 0; i < ENTRANCE.h; i++) link({ x: ENTRANCE.x, y: ENTRANCE.y + i }, { x: CITY_GATE.x + i, y: CITY_GATE.y }, true);
 link(CITY_BUS, NEW_GATE, true, true);
 for (const { a, b, by } of HOME_LINKS) link(a, b, true, false, by);
-for (const v of VENUES) for (const i of [0, 1]) link({ x: v.out.x + i, y: v.out.y }, { x: v.inside.x + i, y: v.inside.y }, true, false, 'door');
+for (const v of VENUES) for (const i of [1, 0]) {
+  // Una puerta que empieza a medio cuadro toca tres: el tercero también entra.
+  if (i && v.wide) PORTALS.set(`${v.out.x + 2},${v.out.y}`, { x: v.inside.x + 1, y: v.inside.y, street: true, bus: false, home: 'door' });
+  link({ x: v.out.x + i, y: v.out.y }, { x: v.inside.x + i, y: v.inside.y }, true, false, 'door');
+}
 /** Si se puede pasar de un punto a otro por un ascensor o una puerta. */
 export const throughPortal = (a: Tile, b: Tile) => [...PORTALS].some(([k, to]) => { const [x, y] = k.split(',').map(Number); return Math.hypot(x + 0.5 - a.x, y + 0.5 - a.y) < 2.5 && Math.hypot(to.x + 0.5 - b.x, to.y + 0.5 - b.y) < 2.5; });
 export const portalFrom = (x: number, y: number) => PORTALS.get(`${x},${y}`);
@@ -175,7 +179,8 @@ export const THINGS: Thing[] = [
 export function buildWalkable(homes: HomeClaim[] = []): boolean[][] {
   const g = Array.from({ length: GRID_H }, () => new Array<boolean>(GRID_W).fill(false));
   const fill = (x: number, y: number, w: number, h: number, v: boolean) => {
-    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) g[j][i] = v;
+    // Lo que va a medio cuadro ocupa todos los que toca.
+    for (let j = Math.floor(y); j < y + h; j++) for (let i = Math.floor(x); i < x + w; i++) g[j][i] = v;
   };
   for (const r of ALL_ROOMS) {
     fill(r.floor.x, r.floor.y, r.floor.w, r.floor.h, true);
@@ -189,7 +194,7 @@ export function buildWalkable(homes: HomeClaim[] = []): boolean[][] {
   }
   for (const f of PROPS) if (f.solid) fill(f.x, f.y, f.w, f.h, false);
   for (const d of DESKS) fill(d.x, d.y, 3, 1, false);
-  for (const s of SEATS) g[s.tile.y][s.tile.x] = false;
+  for (const s of SEATS) fill(s.tile.x, s.tile.y, 1, 1, false);
   walkHomes(g, homes);
   return g;
 }

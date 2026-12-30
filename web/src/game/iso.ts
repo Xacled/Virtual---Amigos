@@ -1,4 +1,4 @@
-import { VENUES, HOME_LEVELS, HOME_X, HOME_Y, NEW_H, NEW_W, BUILDING, CITY_H, CITY_W, CITY_X0, F2, FLOORS, type Floor, type FloorId, LIFT, floorAt } from '@la-ofi/core';
+import { VENUES, HOME_LEVELS, HOME_X, HOME_Y, NEW_H, NEW_W, BUILDING, CITY_H, CITY_W, F2, FLOORS, type Floor, type FloorId, LIFT, floorAt } from '@la-ofi/core';
 
 /**
  * Vista isométrica 2:1. La simulación sigue en tiles vistos desde arriba; acá se pasa a píxeles del mundo.
@@ -45,7 +45,7 @@ export const VIEW = { x: -350, y: -36, w: 956, h: 600 };
 export const GROUND = { x: -1104, y: -726, w: 2816, h: 1792 };
 export interface Rect { x: number; y: number; w: number; h: number }
 /** Medidas propias de cada mapa: la oficina y la ciudad. */
-const OFFICE = { edge: EDGE, view: VIEW as Rect, ground: GROUND as Rect }, TOWN: typeof OFFICE = { edge: { x1: CITY_X0 + 1, y1: 2.625, x2: CITY_W - 0.6, y2: CITY_H - 1 }, view: { x: -1240, y: -60, w: 3240, h: 1560 }, ground: { x: -1824, y: -640, w: 4096, h: 2560 } };
+const OFFICE = { edge: EDGE, view: VIEW as Rect, ground: GROUND as Rect }, TOWN: typeof OFFICE = { edge: { x1: 1, y1: 0.5, x2: CITY_W - 1, y2: CITY_H - 1.5 }, view: { x: -1440, y: -70, w: 2880, h: 1530 }, ground: { x: -2048, y: -640, w: 4096, h: 2560 } };
 const NEW_TOWN: typeof OFFICE = { edge: { x1: 1, y1: 2, x2: NEW_W - 1, y2: NEW_H - 2 }, view: { x: -720, y: -40, w: 1660, h: 900 }, ground: { x: -1424, y: -560, w: 3072, h: 1920 } };
 /** Cada planta de una casa: solo ella, sin nada alrededor. */
 const boxed = (w: number, h: number, wall: number, step: number): typeof OFFICE => {

@@ -1,10 +1,10 @@
-import { CITY, FRONTS, HOME_X, HOME_Y, NEW_H, NEW_W, ALL_ROOMS, CITY_H, CITY_W, CITY_X0, CORRIDOR, DESKS, ENTRANCE, type Floor, MAP_H, MAP_W, PROPS, type Prop, floorAt, roomAt } from '@la-ofi/core';
+import { CITY, FRONTS, HOME_X, HOME_Y, NEW_H, NEW_W, ALL_ROOMS, CITY_H, CITY_W, CORRIDOR, DESKS, ENTRANCE, type Floor, MAP_H, MAP_W, PROPS, type Prop, floorAt, roomAt } from '@la-ofi/core';
 import { deskFrames, pieceFrames } from './furniture';
 import { EDGE, type Rect, T, WALL, RISE, indoors, insideOf, venueIn, iso, pick, shift, siteOf } from '../iso';
 
 /** Luz y sombra se calculan en celdas de 4 px y se muestran suavizadas: así los bordes salen parejos, sin escalones. */
 export const CELL = 4;
-const C = T / CELL, home = (f: Floor) => insideOf(f.id).floor, sizeOf = (f: Floor) => (indoors(f.id) ? [(HOME_X + home(f).w + 2) * C, (HOME_Y + home(f).h + 2) * C] : f.id === 3 ? [(CITY_W - CITY_X0) * C, CITY_H * C] : f.id === 4 ? [NEW_W * C, NEW_H * C] : [MAP_W * C, MAP_H * C]);
+const C = T / CELL, home = (f: Floor) => insideOf(f.id).floor, sizeOf = (f: Floor) => (indoors(f.id) ? [(HOME_X + home(f).w + 2) * C, (HOME_Y + home(f).h + 2) * C] : f.id === 3 ? [(CITY_W) * C, CITY_H * C] : f.id === 4 ? [NEW_W * C, NEW_H * C] : [MAP_W * C, MAP_H * C]);
 /** Difumina `n` valores por celda, primero a lo ancho y después a lo alto. */
 function blur(v: Float32Array, W: number, H: number, n: number, times: number) {
   const pass = (step: number, count: number, line: number, lines: number) => {
@@ -16,7 +16,7 @@ function blur(v: Float32Array, W: number, H: number, n: number, times: number) {
   for (let t = 0; t < times; t++) { pass(n, W, W * n, H); pass(W * n, H, n, W); }
 }
 /** Dónde empieza el plano de cada mapa: el de la ciudad arranca antes del cero. */
-const startOf = (f: Floor) => (f.id === 3 ? f.x + CITY_X0 : f.x);
+const startOf = (f: Floor) => f.x;
 type RGB = [number, number, number];
 const WARM: RGB = [1, 0.78, 0.48], COOL: RGB = [0.45, 0.72, 1], GREEN: RGB = [0.5, 1, 0.6], VIOLET: RGB = [0.8, 0.6, 1];
 
@@ -115,7 +115,7 @@ function lampsOf(floor: Floor, blocks: Block[], found: Lamp[], props: Solid[]): 
     return lamps;
   }
   if (floor.id === 3) {
-    const all = [0, 0, CITY_W - CITY_X0, CITY_H];
+    const all = [0, 0, CITY_W, CITY_H];
     for (const p of PROPS) if (floorAt(p.x) === floor) {
       const x = p.x - x0;
       if (p.kind === 'farol') light(x + 0.5, p.y + 0.5, 7, WARM, 1, all);

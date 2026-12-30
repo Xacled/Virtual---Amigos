@@ -9,17 +9,20 @@ const heard = (r: Room, id: string) => r.drainMail().flatMap(({ to, m }) => (to 
 const enter = (r: Room, id: string, at?: { x: number; y: number }) => r.join(id, { type: 'player.join', name: id, look, token, ...at }, `o-${id}`, 0);
 const PISTA = { x: DISCO_FLOOR.x + 2.5, y: DISCO_FLOOR.y + 2.5 };
 const door = { x: CORRIDOR.x + 30, y: 16 };
+/** El cuadro donde cae el medio de algo, aunque esté a medio cuadro. */
+const cell = (t: { x: number; y: number }) => ({ x: Math.floor(t.x + 0.5), y: Math.floor(t.y + 0.8) });
 
 test('se puede llegar caminando a todas las sillas, salas y cosas', () => {
   const walk = buildWalkable();
   for (const r of ALL_ROOMS) assert.ok(findPath(walk, door, r.door), r.id);
-  for (const [i, s] of SEATS.entries()) assert.ok([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => walk[s.tile.y + b]?.[s.tile.x + a] && findPath(walk, door, { x: s.tile.x + a, y: s.tile.y + b })), `silla ${i}`);
+  for (const [i, s] of SEATS.entries()) assert.ok([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => walk[cell(s.tile).y + b]?.[cell(s.tile).x + a] && findPath(walk, door, { x: cell(s.tile).x + a, y: cell(s.tile).y + b })), `silla ${i}`);
   for (const t of THINGS) assert.ok([[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2]].some(([a, b]) => walk[Math.floor(t.y) + b]?.[Math.floor(t.x) + a]), t.label);
   assert.equal(new Set(SEATS.map((s) => `${s.tile.x},${s.tile.y}`)).size, SEATS.length);
   assert.equal(FLOORS.length, 4 + HOME_LEVELS.length + VENUES.length); FLOORS.forEach((f, i) => { assert.equal(f.id, i + 1); assert.equal(f.x % F2, 0); for (const d of [-24, 0, 60]) assert.equal(floorAt(f.x + d), f); }); for (const l of HOME_LEVELS) assert.equal(floorAt(l.floor.x).x, l.x); assert.equal(floorAt(CITY + CITY_W).id, 3);
-  for (const n of NPCS) assert.ok(!walk[n.y][n.x] && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => walk[n.y + b]?.[n.x + a] && findPath(walk, door, { x: n.x + a, y: n.y + b })), n.name);
+  for (const n of NPCS) assert.ok(!walk[cell(n).y][cell(n).x] && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => walk[cell(n).y + b]?.[cell(n).x + a] && findPath(walk, door, { x: cell(n).x + a, y: cell(n).y + b })), n.name);
   for (const t of THINGS) assert.ok([[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2]].some(([a, b]) => { const x = Math.floor(t.x) + a, y = Math.floor(t.y) + b; return walk[y]?.[x] && findPath(walk, door, { x, y }); }), `llegar a ${t.label}`);
-  const seen = new Map<string, string>(); for (const f of PROPS) for (let y = f.y; y < f.y + f.h; y++) for (let x = f.x; x < f.x + f.w; x++) { assert.ok(!seen.has(`${x},${y}`), `${f.kind} pisa a ${seen.get(`${x},${y}`)} en ${x},${y}`); seen.set(`${x},${y}`, f.kind); }
+  // De a cuartos de cuadro. Los arbustos de un cerco se tocan entre ellos a propósito.
+  const seen = new Map<string, string>(); for (const f of PROPS) for (let y = f.y * 2; y < (f.y + f.h) * 2; y++) for (let x = f.x * 2; x < (f.x + f.w) * 2; x++) { const k = `${x / 2},${y / 2}`; assert.ok(!seen.has(k) || (f.kind === 'bush' && seen.get(k) === 'bush'), `${f.kind} pisa a ${seen.get(k)} en ${k}`); seen.set(k, f.kind); }
   for (const s of SEATS) if (!s.on) assert.ok(!seen.has(`${s.tile.x},${s.tile.y}`), `silla sobre ${seen.get(`${s.tile.x},${s.tile.y}`)}`);
   for (const r of ALL_ROOMS) for (const x of [0, 1]) assert.ok(walk[r.door.y][r.door.x + x] && walk[r.door.y - 1][r.door.x + x] && (venueAt(r.door.x) || walk[r.door.y + 1][r.door.x + x]), `puerta tapada: ${r.id}`);
 });
@@ -176,7 +179,7 @@ test('por voz solo se conectan quienes la prendieron', () => {
 test('a la ciudad se va solo por la puerta, y se vuelve en remis', () => {
   const r = make(); enter(r, 'a', { x: ENTRANCE.x - 0.5, y: 16 });
   const move = (x: number, y: number) => { r.handle('a', { type: 'player.move', x, y, facing: 'right', moving: true }, 0, 0); return r.list()[0].x; };
-  assert.equal(move(CITY + 30, 14), ENTRANCE.x - 0.5); assert.equal(move(CITY_GATE.x + 0.5, 14.5), CITY_GATE.x + 0.5); assert.equal(move(20.5, 16), CITY_GATE.x + 0.5); assert.equal(move(ENTRANCE.x + 0.5, 16), ENTRANCE.x + 0.5);
+  assert.equal(move(CITY + 44, 40), ENTRANCE.x - 0.5); assert.equal(move(CITY_GATE.x + 0.5, CITY_GATE.y + 0.5), CITY_GATE.x + 0.5); assert.equal(move(20.5, 16), CITY_GATE.x + 0.5); assert.equal(move(ENTRANCE.x + 0.5, 16), ENTRANCE.x + 0.5);
 });
 test('la pelota rebota, entra al arco y vuelve al medio', () => {
   const b = new Ball(), run = (s: number) => { for (let i = 0; i < s / 0.08; i++) { b.step(0.08); const { x, y } = b.state; assert.ok(x > PITCH.x - 1.5 && x < PITCH.x + PITCH.w + 1.5 && y > PITCH.y && y < PITCH.y + PITCH.h); } };

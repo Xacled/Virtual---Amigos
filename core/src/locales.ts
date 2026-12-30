@@ -18,6 +18,8 @@ export interface Venue extends Place<CityRoomId> {
   x: number; wall: number;
   /** El umbral, de dos cuadros: del lado de la calle y del lado de adentro. */
   out: Tile; inside: Tile;
+  /** La puerta de calle cae a medio cuadro y toca tres. */
+  wide: boolean;
   /** Todo lo que se dibuja: muebles, sillas, alfombras y lo que va colgado. Ya en la grilla. */
   fittings: Fitting[]; dividers: Divider[];
   /** No tiene ventanas: adentro siempre es de noche. */
@@ -92,8 +94,8 @@ export const VENUE_SEATS: Seat[] = [];
 export const VENUE_THINGS: Thing[] = [];
 export const VENUE_NPCS: Npc[] = [];
 FRONTS.forEach((f, n) => {
-  const plan = PLANS[f.id], x = HOMES_END + n * STEP, X = x + HOME_X, Y = HOME_Y, out = { x: CITY + f.x + f.door, y: f.y + f.h }, inside = { x: X + plan.door, y: Y + plan.h };
-  const v: Venue = { id: f.id, name: f.name, x, wall: plan.wall, floor: { x: X, y: Y, w: plan.w, h: plan.h }, door: inside, out, inside, dark: !!plan.dark, fittings: [], dividers: (plan.dividers ?? []).map(([a, b, w, h]) => ({ x: X + a, y: Y + b, w, h })) };
+  const plan = PLANS[f.id], x = HOMES_END + n * STEP, X = x + HOME_X, Y = HOME_Y, out = { x: Math.floor(CITY + f.x + f.door), y: f.y + f.h }, wide = (f.x + f.door) % 1 > 0, inside = { x: X + plan.door, y: Y + plan.h };
+  const v: Venue = { id: f.id, name: f.name, x, wall: plan.wall, floor: { x: X, y: Y, w: plan.w, h: plan.h }, door: inside, out, wide, inside, dark: !!plan.dark, fittings: [], dividers: (plan.dividers ?? []).map(([a, b, w, h]) => ({ x: X + a, y: Y + b, w, h })) };
   for (const [kind, a, b, turn = 0] of plan.items) {
     const d = PIECES[kind], [w, h] = SIZES[kind] ?? (d ? [sizeOf(kind, d.turns.includes(turn) ? turn : 0).w, sizeOf(kind, d.turns.includes(turn) ? turn : 0).h] : [1, 1]), at = { kind, x: X + a, y: Y + b, w, h };
     // Los que se ven igual de todos lados se dibujan sin girar, aunque quien se sienta mire a otro lado.
@@ -104,7 +106,7 @@ FRONTS.forEach((f, n) => {
     if (d?.sit) for (let i = 0; i < d.w; i++) VENUE_SEATS.push({ tile: turn % 2 ? { x: at.x, y: at.y + i } : { x: at.x + i, y: at.y }, facing: FACE[turn], ...(kind === 'silla' ? { chair: 'wood' as const } : { on: d.w > 1 && (turn === 1 || turn === 2) ? `${kind}Up` : kind, spot: [i, d.w] as [number, number] }) });
   }
   for (const [kind, a, b, label, stall] of plan.things) VENUE_THINGS.push({ kind, x: X + a, y: Y + b, label, ...(stall && { stall }) });
-  VENUE_THINGS.push({ kind: 'venue', x: out.x + 0.5, y: out.y - 0.5, label: `Entrar ${f.to}`, room: f.id }, { kind: 'exit', x: inside.x + 0.5, y: inside.y - 0.5, label: 'Salir', room: f.id });
+  VENUE_THINGS.push({ kind: 'venue', x: CITY + f.x + f.door + 0.5, y: out.y - 0.5, label: `Entrar ${f.to}`, room: f.id }, { kind: 'exit', x: inside.x + 0.5, y: inside.y - 0.5, label: 'Salir', room: f.id });
   for (const [id, name, a, b, facing, l, more] of plan.folk) VENUE_NPCS.push({ id: `npc-${id}`, name, x: X + a, y: Y + b, facing, look: { skin: l[0], hair: l[1], style: l[2], outfit: l[3], color: l[4], pants: l[5] ?? 1, extra: l[6] ?? 0 } satisfies AvatarLook, ...more });
   VENUES.push(v);
 });

@@ -19,12 +19,12 @@ const TRIP_MS = 9000;
 interface Neighbor { actor: PlayerActor; route: Tile[]; rest: number }
 interface Pigeon { x: number; y: number; img: Phaser.GameObjects.Image; fly: number; from: { x: number; y: number }; phase: number; kind: string }
 export interface Walker { id?: string; x: number; y: number }
-const SPOTS = [[40, 27], [45, 27], [39, 36], [46, 37], [43, 27], [40, 40], [35, 31], [50, 31], [89, 14], [38, 13], [43, 62], [72, 40], [45, 85], [66, 57], [11, 32]];
+const SPOTS = [[40, 32], [47, 32], [40, 40], [47, 40], [44, 30], [38, 36], [50, 36], [44, 42], [70, 42], [44, 13], [28, 64], [83, 42], [12, 67], [45, 79], [12, 34], [76, 63]];
 /** Por dónde pasean los vecinos. */
-const STROLL = [[9, 14], [30, 14], [38, 13], [48, 13], [72, 14], [89, 14], [109, 14], [102, 22], [112, 36], [55, 21], [43, 27], [35, 33], [50, 35], [43, 42], [72, 40], [81, 38], [92, 36], [101, 38], [11, 32], [21, 24], [3, 32], [15, 41], [-12, 34], [-19, 33], [43, 68], [43, 58], [45, 85], [36, 54], [62, 57], [78, 60], [93, 60], [69, 68], [63, 44], [88, 50], [23, 42], [31, 52]];
+const STROLL = [[7, 9], [18, 9], [12, 17], [37, 10], [44, 13], [50, 12], [43, 18], [73, 13], [80, 13], [68, 18], [44, 27], [40, 36], [48, 36], [44, 42], [33, 35], [54, 35], [70, 41], [83, 41], [75, 44], [62, 40], [11, 34], [4, 34], [14, 44], [23, 45], [27, 58], [28, 68], [60, 64], [37, 62], [46, 64], [51, 63], [71, 62], [81, 63], [76, 66], [20, 73], [47, 73], [70, 73], [24, 80], [56, 79], [71, 79], [12, 53]];
 const NEIGHBORS: number[][] = [[0, 3, 4, 2, 3, 2, 0], [2, 1, 7, 7, 5, 1, 0], [3, 0, 2, 6, 7, 3, 1], [1, 5, 9, 3, 0, 4, 0], [4, 0, 5, 9, 4, 1, 4], [0, 4, 12, 5, 6, 5, 0], [2, 6, 3, 10, 1, 0, 3], [1, 2, 11, 1, 9, 2, 0]];
 /** Gatos de la ciudad: cuál es y por dónde anda. Nunca bajan a la calle. */
-const CATS: [number, number, number][] = [[1, 11, 30], [2, 72, 13], [3, 44, 35], [4, 80, 41], [5, 70, 59], [6, 56, 53], [7, 93, 38]];
+const CATS: [number, number, number][] = [[1, 11, 34], [2, 73, 42], [3, 40, 36], [4, 44, 13], [5, 56, 79], [6, 40, 62], [7, 76, 63]];
 const depth = (x: number, y: number) => (x + y) * 8;
 
 /** Lo que se mueve en la ciudad y no es una persona conectada. Salvo la pelota, cada navegador lo anima por su cuenta. */
@@ -68,7 +68,7 @@ export class CityLife {
     }
     for (let i = 0; i < 7; i++) { const [x, y] = SPOTS[i]; this.pigeons.push({ x: x + Math.random(), y: y + Math.random(), fly: 0, from: { x, y }, phase: Math.random() * 9, kind: i % 4 === 2 ? 'torcaza' : 'paloma', img: this.model('paloma-0') }); }
     this.ballShadow = scene.add.image(0, 0, 'shadow').setAlpha(0.32).setScale(0.2); this.ball = this.model('pelota-0');
-    const b = iso(CITY + 43 + 1 / 16, 70 + 10 / 16, 45); this.board = scene.add.image(Math.round(b.x), Math.round(b.y), 'shadow').setOrigin(0).setDepth(8050).setVisible(false);
+    const b = iso(CITY + 10 + 1 / 16, 55 + 10 / 16, 45); this.board = scene.add.image(Math.round(b.x), Math.round(b.y), 'shadow').setOrigin(0).setDepth(8050).setVisible(false);
     this.boat = this.model('velero').setDepth(-15);
     // Sombras de nubes que cruzan despacio.
     const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = 340; c.height = 130;
@@ -100,7 +100,7 @@ export class CityLife {
     const using = [...this.trips.values()].some((t) => t.kind === 'come' || t.car.s < 12); this.taxi.setAlpha(using ? 0 : Math.min(1, this.taxi.alpha + dt * 3));
     for (const p of this.pigeons) this.peck(p, dt, now, people);
     this.clouds.forEach((c, i) => { const o = iso(CITY, 0), k = (now / 1000 / 240 + i / 6) % 1; c.setPosition(Math.round(o.x - 1500 + k * 3600), Math.round(o.y + 60 + ((i * 373) % 1250))); });
-    const sail = ((now / 1000) % 150) / 150, s = iso(CITY + 64 + sail * 56, 98 - sail * 16); this.boat.setPosition(Math.round(s.x), Math.round(s.y + Math.sin(now / 700) * 1.5));
+    const sail = ((now / 1000) % 150) / 150, s = iso(CITY + 2 + sail * 96, 100 - sail * 12); this.boat.setPosition(Math.round(s.x), Math.round(s.y + Math.sin(now / 700) * 1.5));
   }
 
   /** Alguien se sube al remis para irse, o llega en él. */
@@ -175,7 +175,7 @@ export class CityLife {
   }
   private fireworks() {
     for (let i = 0; i < 9; i++) this.scene.time.delayedCall(i * 380 + Math.random() * 150, () => {
-      const base = iso(CITY + 43.5, 40.5), x = base.x + (Math.random() - 0.5) * 300, y = base.y - 170 - Math.random() * 150, r = this.scene.add.rectangle(base.x, base.y, 2, 8, 0xfbe28a).setDepth(8700);
+      const base = iso(CITY + 39.5, 80.5), x = base.x + (Math.random() - 0.5) * 300, y = base.y - 170 - Math.random() * 150, r = this.scene.add.rectangle(base.x, base.y, 2, 8, 0xfbe28a).setDepth(8700);
       this.scene.tweens.add({ targets: r, x, y, ease: 'Quad.easeOut', duration: 650, onComplete: () => { r.destroy(); this.burst(x, y, 40, 78); this.onBoom(); } });
     });
   }

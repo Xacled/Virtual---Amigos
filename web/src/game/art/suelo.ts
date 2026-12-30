@@ -1,4 +1,4 @@
-import { AVENUES, BEACH, CITY, CITY_W, CIVIC, ENTRANCE, HOMES, HOUSES, JETTY, MALL, PARKING, PASEO, PITCH, PLAZA, RING, ROAD_W, STATION, STREETS, TAXI, YARD, ZEBRAS, onRoad } from '@la-ofi/core';
+import { AVENUES, CITY, CITY_W, CIVIC, COAST, ENTRANCE, FIELD, HOMES, HOUSES, MALL, NIGHT, PARKING, PASEO, PITCH, PLAZA, RING, ROAD_W, STATION, STREETS, TAXI, YARD, ZEBRAS, onRoad } from '@la-ofi/core';
 import { EDGE, siteOf } from '../iso';
 import { cloud, dark, lite, mod, num, rnd } from './texturas';
 
@@ -104,14 +104,16 @@ function materials(k: number) {
 
 /** El suelo de la ciudad. */
 function city(k: number): Ground {
-  const m = materials(k), { S } = m, P = PITCH.x - CITY, px0 = P * 16, py0 = PITCH.y * 16, pw = PITCH.w * 16, ph = PITCH.h * 16, cx = (PLAZA.x + PLAZA.w / 2) * 16, cy = 32 * 16, shore = BEACH.shore * 16, mid = ROAD_W / 2, houses = HOUSES.map((c) => ({ x: c.x + c.door, y: c.y + c.h }));
+  const m = materials(k), { S } = m, P = PITCH.x - CITY, px0 = P * 16, py0 = PITCH.y * 16, pw = PITCH.w * 16, ph = PITCH.h * 16, cx = (PLAZA.x + PLAZA.w / 2) * 16, cy = (PLAZA.y + PLAZA.h / 2) * 16, shore = COAST.shore * 16, mid = ROAD_W / 2, south = AVENUES[1] + ROAD_W, houses = HOUSES.map((c) => ({ x: c.x + c.door, y: c.y + c.h }));
   const [mowA, mowA2, mowB, mowB2] = rgb('5da552 569c4b 69b35c 62ab55'), edge = tone('#cfc6b4', -0.42)[0], ringLine = tone('#a4654f', -0.35)[0];
-  const inside = (r: { x: number; y: number; w: number; h: number }, x: number, y: number) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
-  /** Vereda: dos tiles a cada lado de las calles, y una explanada delante de los locales de la primera avenida. */
-  const paved = (x: number, y: number) => (y >= 12.5 && y < 16 && x > -26) || AVENUES.some((a) => y >= a - 2 && y < a + ROAD_W + 2) || STREETS.some((s) => x >= s.x - 2 && x < s.x + ROAD_W + 2 && y < s.end) || Math.hypot(x - RING.x, y - RING.y) < RING.r + 2;
+  type Zone = { x: number; y: number; w: number; h: number }; const inside = (r: Zone, x: number, y: number) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h, bay = (x: number, y: number, w: number, h: number): Zone => ({ x, y, w, h });
+  /** Por dónde andan los autobuses y los camiones, y la entrada del estacionamiento. */
+  const BUSES = bay(1.5, 10.4, 23.5, 3.2), TRUCKS = bay(70.6, 8.5, 5, 9.5), GATE = bay(76, 25, 5, 2.2);
+  /** Vereda: dos tiles a cada lado de las calles. */
+  const paved = (x: number, y: number) => AVENUES.some((a) => y >= a - 2 && y < a + ROAD_W + 2) || STREETS.some((s) => x >= s.x - 2 && x < s.x + ROAD_W + 2 && y < s.end) || Math.hypot(x - RING.x, y - RING.y) < RING.r + 2;
   // Qué baldosas tienen calle o vereda cerca: afuera de ellas no hace falta ni preguntar, y son la mayoría.
   const FAR = 160, N = 440, near = new Uint8Array(N * N);
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = i - FAR, y = j - FAR; for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0.5]]) { if (onRoad(x + a * 0.99, y + b * 0.99)) near[j * N + i] |= 1; if (paved(x + a * 0.99, y + b * 0.99) || (y === 12 && x >= 0)) near[j * N + i] |= 2; } }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = i - FAR, y = j - FAR; for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0.5]]) { if (onRoad(x + a * 0.99, y + b * 0.99)) near[j * N + i] |= 1; if (paved(x + a * 0.99, y + b * 0.99)) near[j * N + i] |= 2; } }
   return (u, v, i, j) => {
     // U, V = lo mismo en píxeles del mapa; x, y = en tiles.
     const close = near[(Math.floor(v / S) + FAR) * N + Math.floor(u / S) + FAR], x = (u + 0.5) / S, y = (v + 0.5) / S, U = x * 16, V = y * 16;
@@ -124,60 +126,60 @@ function city(k: number): Ground {
       const a = AVENUES.find((q) => y >= q && y < q + ROAD_W), s = STREETS.find((q) => x >= q.x && x < q.x + ROAD_W && y < q.end);
       if (a !== undefined && !s && Math.abs(y - a - mid) < 0.07 && mod(U, 48) < 28) return m.line(u, v, i, j);
       if (s && a === undefined && Math.abs(x - s.x - mid) < 0.07 && mod(V, 48) < 28) return m.line(u, v, i, j);
-      if ((a !== undefined) !== !!s) { const w = a !== undefined ? x : y, stop = ZEBRAS.some((z) => (z.down ? a !== undefined && y >= z.y - 1 && y < z.y + z.h : !!s && x >= z.x && x < z.x + z.w) && Math.abs(w - (z.down ? (y > z.y + mid ? z.x - 0.35 : z.x + 2.35) : x < z.x + mid ? z.y - 0.35 : z.y + 2.35)) < 0.09); if (stop) return m.zebra(u, v, i, j); }
       return m.road(u, v, i, j);
     }
     if (close && Math.hypot(x - RING.x, y - RING.y) < RING.island) return m.garden(u, v, i, j);
-    if (x > TAXI.x && x < TAXI.x + TAXI.w && y > 14.55 && y < 16) return (y < 14.68 || x < TAXI.x + 0.13 || x > TAXI.x + TAXI.w - 0.13 ? m.curb : y < 14.85 || Math.abs(x - TAXI.x - 0.6) < 0.06 || Math.abs(x - TAXI.x - TAXI.w + 0.6) < 0.06 ? m.line : m.road)(u, v, i, j);
+    if (inside(TAXI, x, y)) return (y < TAXI.y + 0.15 || x < TAXI.x + 0.13 || x > TAXI.x + TAXI.w - 0.13 ? m.curb : y < TAXI.y + 0.3 ? m.line : m.road)(u, v, i, j);
+    if (inside(BUSES, x, y)) return (y < 10.55 || y > 13.45 || x < 1.65 ? m.curb : m.lot)(u, v, i, j);
+    if (inside(TRUCKS, x, y) || (x >= TRUCKS.x && x < TRUCKS.x + TRUCKS.w && y >= 18 && y < 20)) return (x < TRUCKS.x + 0.15 || x > TRUCKS.x + TRUCKS.w - 0.15 ? m.curb : m.lot)(u, v, i, j);
+    if (inside(GATE, x, y)) return (x < GATE.x + 0.15 || x > GATE.x + GATE.w - 0.15 ? m.curb : m.lot)(u, v, i, j);
     if (close & 2 && paved(x, y)) return m.walk(u, v, i, j);
-    if (inside(CIVIC, x, y)) return m.tiles(u, v, i, j);
-    if (V < 41 || (x > CITY_W && y < 45) || (x > 103 && y > 22 && y < 45)) return m.meadow(u, v, i, j);
-    if (x < 1 && y < 16) return m.grass(u, v, i, j);
-    if (inside(STATION, x, y)) return (y > 5.4 && y < 8.6 && x > 10.6 ? (y < 5.55 || y > 8.45 || Math.abs(mod(U - STATION.x * 16, 96) - 58) < 1 ? m.line : m.lot) : m.big)(u, v, i, j);
-    if (y < 16) return m.yard(u, v, i, j);
-    if (inside(HOMES, x, y)) {
-      // Senderito de baldosas entre las casas, y de cada puerta a la calle
-      const way = (y > 31 && y < 32.6) || (x > 7 && x < 8.4 && y > 30) || (x > 14 && x < 15.4 && y > 30) || houses.some((h) => Math.abs(x - h.x) < 0.7 && y > h.y && y < (h.y > 34 ? 43 : 32));
-      return (way ? m.step : m.garden)(u, v, i, j);
-    }
-    if (inside(YARD, x, y)) return (y < 31.6 && y > 31.2 ? (mod(U + V, 16) < 8 ? m.line : m.road) : m.deck)(u, v, i, j);
-    if (inside(MALL, x, y)) {
-      if (inside(PARKING, x, y)) return (V < PARKING.y * 16 + 2 ? m.curb : mod(U - PARKING.x * 16, 32) < 2 && V > PARKING.y * 16 + 6 ? m.zebra : m.lot)(u, v, i, j);
-      return (y < 28.5 || (x < 82 && (y > 41.6 || x < 65.4)) ? m.garden : m.bricks)(u, v, i, j);
-    }
-    if (U >= BEACH.x * 16 - 8 || (x > PLAZA.x - 2 && y > JETTY.y + JETTY.h)) {
-      const nx = U - 72 * 16, ny = V - 53 * 16; if (nx >= 0 && ny >= 0 && nx < 112 && ny < 112 && (nx < 2 || ny < 2 || nx > 110 || ny > 110)) return m.white(u, v, i, j);
+    if (y >= COAST.sand) {
+      const nx = U - 57 * 16, ny = V - 75 * 16; if (nx >= 0 && ny >= 0 && nx < 112 && ny < 90 && (nx < 2 || ny < 2 || nx > 110 || ny > 88)) return m.white(u, v, i, j);
       const w = shore + 4 * Math.sin(U / 23) + 3 * Math.sin(U / 9);
-      if (U < BEACH.x * 16 && (U >= BEACH.x * 16 - 8 ? V > shore - 10 && y < JETTY.y + JETTY.h + 0.4 : y < JETTY.y + JETTY.h + 0.4)) return m.rock(u, v, i, j);
-      if (V < w - 7 && U >= BEACH.x * 16 - 8) return m.sand(u, v, i, j);
-      if (x >= BEACH.x) {
-        if (V < w) return m.wet(u, v, i, j);
-        // La espuma: un borde lleno y, más adentro, otro que se deshace.
-        if (V < w + 2.4 + (m.fine ? Math.sin(U / 5) * 0.7 : 0.6)) return m.foam;
-        if (m.fine) { const back = V - w - 9 - 3 * Math.sin(U / 13); if (Math.abs(back) < 0.9 && cloud(u, v, 18, 120) > 0.42) return m.foam; if (V < w + 9 && cloud(u, v, 8, 121) > 0.62) return m.mist; }
-      }
+      if (V < w - 7) return m.sand(u, v, i, j);
+      if (V < w) return m.wet(u, v, i, j);
+      // La espuma: un borde lleno y, más adentro, otro que se deshace.
+      if (V < w + 2.4 + (m.fine ? Math.sin(U / 5) * 0.7 : 0.6)) return m.foam;
+      if (m.fine) { const back = V - w - 9 - 3 * Math.sin(U / 13); if (Math.abs(back) < 0.9 && cloud(u, v, 18, 120) > 0.42) return m.foam; if (V < w + 9 && cloud(u, v, 8, 121) > 0.62) return m.mist; }
       return (V > w + 150 || (m.fine && V > w + 112 + haze(u, v, 110, 122) * 76) ? m.deep : m.sea)(u, v, i, j);
     }
+    // Alrededor de la ciudad, campo
+    if (x < 0 || y < 0 || x >= CITY_W) return (y >= COAST.y && y > COAST.sand - 0.25 ? m.sand : m.meadow)(u, v, i, j);
+    if (y >= COAST.y) return (y < COAST.y + 0.18 || y > COAST.sand - 0.25 ? m.curb : m.tiles)(u, v, i, j);
+    // Las bajadas a la playa siguen la línea de las calles
+    if (y >= south && STREETS.some((s) => x >= s.x && x < s.x + ROAD_W)) return (STREETS.some((s) => (x >= s.x && x < s.x + 0.9) || (x >= s.x + ROAD_W - 0.9 && x < s.x + ROAD_W)) ? m.garden : m.big)(u, v, i, j);
+    if (inside(STATION, x, y)) return (y > 7 && y < 17 && x < 14.5 ? m.big : y > 7.8 ? m.tiles : m.garden)(u, v, i, j);
+    if (inside(CIVIC, x, y)) return ((y > 8 && y < 10.8) || (Math.abs(x - 44) < 2 && y > 5) || (Math.abs(x - 37.5) < 1.5 && y > 7) || (Math.abs(x - 51) < 1.5 && y > 7) || y > 16.6 ? m.tiles : m.garden)(u, v, i, j);
+    if (inside(YARD, x, y)) return (y > 14.6 ? m.garden : y < 8.4 && y > 8 ? (mod(U + V, 16) < 8 ? m.line : m.road) : m.deck)(u, v, i, j);
+    // Un caminito entre las casas, y de cada puerta hasta él o hasta la calle
+    if (inside(HOMES, x, y)) return (Math.abs(y - 33.8) < 0.8 || (x > 7.3 && x < 8.6 && y > 33 && y < 46) || houses.some((h) => Math.abs(x - h.x) < 0.7 && y > h.y && y < (h.y > 36 ? 46 : 34)) ? m.step : m.garden)(u, v, i, j);
     if (inside(PLAZA, x, y)) {
-      const du = U - cx, dv = V - cy, d = Math.hypot(du, dv), rim = Math.min(U - PLAZA.x * 16, (PLAZA.x + PLAZA.w) * 16 - U, V - PLAZA.y * 16, (PLAZA.y + PLAZA.h) * 16 - V);
-      if (d >= 92 && Math.abs(du) >= 26 && Math.abs(dv) >= 26 && rim >= 20) return m.garden(u, v, i, j);
+      const du = U - cx, dv = V - cy, d = Math.hypot(du, dv);
+      if (d >= 92 && Math.abs(du) >= 26 && Math.abs(dv) >= 26) return m.garden(u, v, i, j);
       if (d >= 80) return d < 86 && d > 80 ? (m.fine && (d < 80.7 || d > 85.3) ? ringLine : m.ring(u, v, i, j)) : m.tiles(u, v, i, j);
       // El dibujo redondo alrededor de la fuente: cuñas alternadas, con su junta.
       const ringAt = d / 9, arc = (Math.atan2(dv, du) + 4) * 5, n = Math.floor(ringAt) + Math.floor(arc), A = ringAt - Math.floor(ringAt), B = arc - Math.floor(arc);
       return fan[(n & 1) + (m.fine && (A * 9 < 0.45 || (B * d) / 5 < 0.45) ? 2 : m.fine && (A * 9 < 0.9 || (B * d) / 5 < 0.9) ? 4 : 0)];
     }
-    if (U >= px0 - 2 && U < px0 + pw + 2 && V >= py0 - 2 && V < py0 + ph + 2) {
-      const a = U - px0, b = V - py0, side = Math.min(a, pw - a), c = Math.hypot(a - pw / 2, b - ph / 2), box = Math.abs(b - ph / 2);
+    if (inside(NIGHT, x, y)) {
+      const way = x > GATE.x && x < GATE.x + GATE.w;
+      if (inside(PARKING, x, y)) return ((V < PARKING.y * 16 + 2 && !way) || y > PARKING.y + PARKING.h - 0.15 ? m.curb : mod(U - PARKING.x * 16, 48) < 2 && y < PARKING.y + 3 && !way ? m.zebra : m.lot)(u, v, i, j);
+      return (y < 33 || (x > 76 && x < 78.5 && y < 38.6) ? m.garden : m.bricks)(u, v, i, j);
+    }
+    if (inside(FIELD, x, y)) {
+      const a = U - px0, b = V - py0; if (a < -2 || b < -2 || a >= pw + 2 || b >= ph + 2) return (x > 1.6 && x < 22.4 && y > 54 && y < 71.4 ? m.walk : m.garden)(u, v, i, j);
+      const side = Math.min(a, pw - a), c = Math.hypot(a - pw / 2, b - ph / 2), box = Math.abs(b - ph / 2);
       if (a < 1 || b < 1 || a >= pw - 1 || b >= ph - 1 || Math.abs(a - pw / 2) < 1 || Math.abs(c - 34) < 1 || c < 2.5 || (Math.abs(side - 46) < 1 && box < 56) || (Math.abs(box - 56) < 1 && side < 46)) return m.white(u, v, i, j);
       const band = Math.floor(a / 32) & 1, blade = m.fine && rnd(i, j >> 1, 130) < 0.16; return band ? (blade ? mowA2 : mowA) : blade ? mowB2 : mowB;
     }
-    if (inside(JETTY, x, y) || (x >= 56 && x < 56.5 && y > 63 && y < JETTY.y + JETTY.h)) return (x > 34 && x < 54 && y > 71 && y < 85 ? m.grass : y > 86.8 || x > 55.8 ? m.rock : m.walk)(u, v, i, j);
     if (inside(PASEO, x, y)) {
-      // Un sendero al medio, otro contra la canchita, y el arenero de los juegos
-      const bx = Math.max(0, 45.6 - x, x - 53.2), by = Math.max(0, 56.4 - y, y - 62.6), d = Math.hypot(bx, by);
-      if (d < 1) return m.sand(u, v, i, j); if (d < 1.2) return m.fine && (d < 1.03 || d > 1.17) ? ringLine : m.ring(u, v, i, j);
-      return (Math.abs(x - 42.8) < 0.9 || y > 66.4 ? m.tiles : Math.abs(y - 60.6) < 0.6 + (m.fine ? (cloud(u, 7, 22, 131) - 0.5) * 0.3 : 0) && x > 34 && x < 45 ? m.dirt : m.garden)(u, v, i, j);
+      // El arenero de los juegos, y baldosas para las mesas del restaurante
+      const d = Math.hypot(Math.max(0, 47 - x, x - 55), Math.max(0, 55.4 - y, y - 62.4));
+      if (d < 0.8) return m.sand(u, v, i, j); if (d < 1) return m.fine && (d < 0.83 || d > 0.97) ? ringLine : m.ring(u, v, i, j);
+      return ((x > 30.6 && x < 45.4 && y > 61) || y > 70.6 ? m.tiles : m.garden)(u, v, i, j);
     }
+    if (inside(MALL, x, y)) return (y < 55 || x < 65.8 || (x > 88 && y < 61) ? m.garden : m.bricks)(u, v, i, j);
     return m.grass(u, v, i, j);
   };
 }
