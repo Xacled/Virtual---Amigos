@@ -1,4 +1,4 @@
-import { BUILDING, CITY_H, CITY_W, CITY_X0, F2, FLOORS, type Floor, type FloorId, LIFT, floorAt } from '@la-ofi/core';
+import { VENUES, HOME_LEVELS, HOME_X, HOME_Y, NEW_H, NEW_W, BUILDING, CITY_H, CITY_W, CITY_X0, F2, FLOORS, type Floor, type FloorId, LIFT, floorAt } from '@la-ofi/core';
 
 /**
  * Vista isométrica 2:1. La simulación sigue en tiles vistos desde arriba; acá se pasa a píxeles del mundo.
@@ -23,7 +23,7 @@ export function iso(gx: number, gy: number, z = 0): Point {
 }
 /** Tile del piso que está bajo un punto del mundo, o null si es afuera. */
 export function pick(px: number, py: number): Point | null {
-  const f: Floor = FLOORS[Math.max(0, Math.min(2, Math.round(px / FAR)))], { edge } = siteOf(f.id), a = (px - shift(f.id)) / T, b = ((py + (f.id === 2 ? RISE : 0)) * 2) / T;
+  const f: Floor = FLOORS[Math.max(0, Math.min(FLOORS.length - 1, Math.round(px / FAR)))], { edge } = siteOf(f.id), a = (px - shift(f.id)) / T, b = ((py + (f.id === 2 ? RISE : 0)) * 2) / T;
   const x = (a + b) / 2, y = (b - a) / 2;
   return x >= edge.x1 && x < edge.x2 && y >= edge.y1 && y < edge.y2 ? { x: x + f.x, y } : null;
 }
@@ -33,7 +33,7 @@ export const depthAt = (gx: number, gy: number) => (((gx % F2) + gy) * T) / 2;
 /** Dónde se dibujan los pies. En la cabina del ascensor todos se acomodan contra la puerta, para que no los tape la pared. */
 export function feet(gx: number, gy: number): Point & { depth: number } {
   const f = floorAt(gx), lx = gx - f.x, door = LIFT.x + 1.6;
-  if (f.id !== 3 && lx < door + 0.9 && Math.abs(gy - LIFT.y - 1) < 1.2) {
+  if (f.id < 3 && lx < door + 0.9 && Math.abs(gy - LIFT.y - 1) < 1.2) {
     const k = Math.max(0, (lx - door) / 0.9), y = LIFT.y + 0.6 + (gy - LIFT.y - 0.6) * k;
     gx = f.x + Math.max(lx, door); gy = y;
   }
@@ -46,4 +46,19 @@ export const GROUND = { x: -1104, y: -726, w: 2816, h: 1792 };
 export interface Rect { x: number; y: number; w: number; h: number }
 /** Medidas propias de cada mapa: la oficina y la ciudad. */
 const OFFICE = { edge: EDGE, view: VIEW as Rect, ground: GROUND as Rect }, TOWN: typeof OFFICE = { edge: { x1: CITY_X0 + 1, y1: 2.625, x2: CITY_W - 0.6, y2: CITY_H - 1 }, view: { x: -1240, y: -60, w: 3240, h: 1560 }, ground: { x: -1824, y: -640, w: 4096, h: 2560 } };
-export function siteOf(id: FloorId) { return id === 3 ? TOWN : OFFICE; }
+const NEW_TOWN: typeof OFFICE = { edge: { x1: 1, y1: 2, x2: NEW_W - 1, y2: NEW_H - 2 }, view: { x: -720, y: -40, w: 1660, h: 900 }, ground: { x: -1424, y: -560, w: 3072, h: 1920 } };
+/** Cada planta de una casa: solo ella, sin nada alrededor. */
+const boxed = (w: number, h: number, wall: number, step: number): typeof OFFICE => {
+  const left = -h * T, top = (HOME_X + HOME_Y) * 8 - wall;
+  return { edge: { x1: HOME_X, y1: HOME_Y, x2: HOME_X + w, y2: HOME_Y + h + step }, view: { x: left, y: top, w: (w + h) * T, h: (w + h) * 8 + wall + 16 }, ground: { x: left - 48, y: top - 48, w: (w + h) * T + 96, h: Math.ceil(((w + h) * 8 + wall + 160) / 4) * 4 } };
+};
+const ROOMS = [...HOME_LEVELS.map(({ level, floor: { w, h } }) => boxed(w, h, WALL, level === 1 ? 1 : 0)), ...VENUES.map(({ floor: { w, h }, wall }) => boxed(w, h, wall, 1))];
+/** Las casas por dentro van después de los cuatro mapas grandes. */
+export const isHome = (id: FloorId) => id > 4 && id <= 4 + HOME_LEVELS.length;
+/** Y al final los locales de la ciudad: el restaurante, el cine, la discoteca y la biblioteca. */
+export const venueIn = (id: FloorId) => VENUES[id - 5 - HOME_LEVELS.length] ?? null;
+/** Es un interior, sin nada alrededor. */
+export const indoors = (id: FloorId) => id > 4;
+/** El piso y el alto de las paredes de un interior. */
+export const insideOf = (id: FloorId) => { const v = venueIn(id); return v ? { floor: v.floor, wall: v.wall } : { floor: HOME_LEVELS[id - 5].floor, wall: WALL }; };
+export function siteOf(id: FloorId) { return indoors(id) ? ROOMS[id - 5] : id === 4 ? NEW_TOWN : id === 3 ? TOWN : OFFICE; }

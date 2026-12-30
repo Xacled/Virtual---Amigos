@@ -18,8 +18,8 @@ export function Entry() {
   if (connection === 'idle') return <Lobby onEdit={() => setEdit(true)} />;
   if (here && connection === 'online' && !store.entering) return <EnterRoom onEdit={() => setEdit(true)} />;
   return <Frame><div className="box entry">
-    <p>{{ missing: `No existe ninguna sala con el código ${store.code}.`, full: 'La sala está llena. Probá en un rato.', moved: 'Entraste a esta sala desde otra pestaña u otro aparato.', offline: 'Sin conexión. Reconectando...', connecting: 'Abriendo la sala...', online: 'Entrando...' }[connection]}</p>
-    {connection === 'moved' && <Button tone="main" onClick={() => store.resume()}>Seguir acá</Button>}
+    <p>{{ missing: `No existe ninguna sala con el código ${store.code}.`, full: 'La sala está llena. Prueba en un rato.', moved: 'Entraste a esta sala desde otra pestaña u otro aparato.', offline: 'Sin conexión. Reconectando...', connecting: 'Abriendo la sala...', online: 'Entrando...' }[connection]}</p>
+    {connection === 'moved' && <Button tone="main" onClick={() => store.resume()}>Seguir aquí</Button>}
     <Button onClick={() => store.close()}>Volver al inicio</Button>
   </div></Frame>;
 }
@@ -27,7 +27,7 @@ export function Entry() {
 /** Crear el personaje, o cambiarlo, sin estar en ninguna sala. */
 function Character({ onDone }: { onDone: () => void }) {
   const profile = useFrom((s) => s.profile), key = useFrom((s) => s.key);
-  return <div className="title skin"><Creator key={key} recover title={profile ? 'Tu personaje' : 'Creá tu personaje'} action={profile ? 'Guardar' : 'Continuar'} onDone={onDone} onClose={profile ? onDone : undefined} /></div>;
+  return <div className="title skin"><Creator key={key} recover title={profile ? 'Tu personaje' : 'Crea tu personaje'} action={profile ? 'Guardar' : 'Continuar'} onDone={onDone} onClose={profile ? onDone : undefined} /></div>;
 }
 /** Quién sos, arriba de las salas. */
 function Mine({ onEdit }: { onEdit: () => void }) {
@@ -56,7 +56,7 @@ function Lobby({ onEdit }: { onEdit: () => void }) {
       </form>
       <form className="box entry" onSubmit={(e) => { e.preventDefault(); if (isCode(typed)) store.open(typed, true); }}>
         <h2>Entrar a una sala</h2>
-        <label htmlFor="r-code">Código o link</label>
+        <label htmlFor="r-code">Código o enlace</label>
         <input id="r-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="ABC123" autoComplete="off" autoCapitalize="characters" spellCheck={false} />
         <Button tone="main" type="submit" disabled={!isCode(typed)}>Entrar</Button>
       </form>

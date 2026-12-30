@@ -1,4 +1,5 @@
 import type { BallState } from './ball';
+import type { Turn } from './muebles';
 
 /** Contrato compartido entre servidor e interfaz. Sin dependencias gráficas. */
 export type DepartmentId = 'direccion' | 'sistemas' | 'laboratorio' | 'biblioteca' | 'administracion' | 'taller';
@@ -7,6 +8,8 @@ export type CommonRoomId = 'reuniones' | 'fiestas' | 'comedor' | 'terraza';
 /** Locales de la ciudad. */
 export type CityRoomId = 'resto' | 'libros' | 'cine' | 'disco';
 export type RoomId = DepartmentId | CommonRoomId | CityRoomId;
+/** Las casas del barrio que se pueden comprar. */
+export type HomeId = 'kCasaa' | 'kCasae' | 'kCasab' | 'kCasah' | 'kCasat' | 'kCasas';
 
 export type Facing = 'up' | 'down' | 'left' | 'right';
 export interface Tile { x: number; y: number }
@@ -20,6 +23,20 @@ export interface Lounge {
 }
 /** Un puesto ocupado. owner es una huella pública de la persona, nunca su clave. */
 export interface DeskClaim { desk: string; owner: string; name: string; title: string }
+/** Una casa con dueño. locked = cerrada con llave: solo entra él. */
+export interface HomeClaim {
+  home: HomeId; owner: string; name: string; locked: boolean;
+  /** Sus muebles, los puestos y los del baúl. Sin esto, está como vino. */
+  items?: Placed[];
+  /** Pared y piso de cada planta; null = los de la casa. */
+  walls?: (string | null)[]; floors?: (string | null)[];
+  /** Terminaciones que ya pagó. */
+  have?: string[];
+}
+/** Dónde está un mueble: en qué planta, su esquina del fondo contada desde la de la casa, y hacia dónde mira. */
+export interface Spot { level: 1 | 2; x: number; y: number; turn: Turn }
+/** Un mueble de una casa. Sin at, está en el baúl. free = vino con la casa: no se puede vender. */
+export interface Placed { id: number; kind: string; free?: true; at?: Spot }
 export interface ChatLine { id: number; name: string; text: string; at: number }
 
 /** Todo lo que comparten los que están en una sala, salvo dónde está cada uno. */
@@ -27,6 +44,7 @@ export interface RoomState {
   code: string;
   name: string;
   desks: DeskClaim[];
+  homes: HomeClaim[];
   lounge: Lounge;
   /** La lista de la música: discoteca y Salón de Fiestas. */
   playlist: Song[];
@@ -68,6 +86,8 @@ export interface Profile {
   day: string; earned: { order: number; fish: number };
   /** Pedidos entregados y pescas, en total. */
   done: { order: number; fish: number };
+  /** Su casa en cada sala, y lo que pagó: si la sala desaparece, se le devuelve. */
+  homes?: Record<string, { home: HomeId; paid: number }>;
   /** Última vez que entró. */
   seen: number;
 }
@@ -116,6 +136,15 @@ export type WorkMessage =
   | { type: 'work.order' } | { type: 'work.deliver' } | { type: 'work.leave' }
   | { type: 'work.cast' } | { type: 'work.pull' } | { type: 'work.sell' }
   | { type: 'work.buy'; item: string }
+  /** Comprar una casa, venderla, y cerrarla o abrirla. */
+  | { type: 'work.home'; home: HomeId } | { type: 'work.unhome' } | { type: 'work.lock'; locked: boolean }
+  /** Poner un mueble: uno que ya tiene (id), o uno nuevo, que se paga (kind). */
+  | { type: 'work.put'; id?: number; kind?: string; at: Spot }
+  /** Guardarlo en el baúl, o venderlo. */
+  | { type: 'work.store'; id: number } | { type: 'work.resell'; id: number }
+  | { type: 'work.paint'; level: 1 | 2; part: 'wall' | 'floor'; style: string | null }
+  /** Todo al baúl, o todo como vino. */
+  | { type: 'work.tidy'; how: 'empty' | 'stock' }
   /** Algo de un puesto; con to, para un amigo que esté cerca. */
   | { type: 'work.treat'; item: string; to?: string };
 export type RoomCommand =

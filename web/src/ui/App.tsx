@@ -9,7 +9,10 @@ import { StoreContext, VoiceContext, useFrom, usePeople, useStore, useUi, useVoi
 import { CityMap, Hud, MENU, roll, toggleMic } from './hud';
 import { Button } from './kit';
 import { Entry } from './entry';
-import { BagPanel, DeliveryPanel, FishPanel, OrderCard, ShopPanel, StallPanel } from './life';
+import { HomePanel } from './home';
+import { BuildPanel } from './build';
+import { BagPanel, OrderCard } from './life';
+import { DeliveryPanel, FishPanel, JobsPanel, ShopPanel, StallPanel } from './shops';
 import { YoutubeTV } from './YoutubeTV';
 import { musicBox } from './music';
 import { AvatarPanel, ChatPanel, CinePanel, DeskPanel, DesksPanel, FriendsPanel, MusicPanel, type PanelProps, SettingsPanel, VoicePanel } from './panels';
@@ -17,9 +20,9 @@ import { play } from './sound';
 import { type Target, hearsMusic, ui } from './state';
 import { toggleWheel } from './wheel';
 
-const PANELS = { friends: FriendsPanel, desks: DesksPanel, desk: DeskPanel, music: MusicPanel, chat: ChatPanel, voice: VoicePanel, cine: CinePanel, settings: SettingsPanel, bag: BagPanel, delivery: DeliveryPanel, fish: FishPanel, shop: ShopPanel, stall: StallPanel };
+const PANELS = { friends: FriendsPanel, desks: DesksPanel, desk: DeskPanel, music: MusicPanel, chat: ChatPanel, voice: VoicePanel, cine: CinePanel, settings: SettingsPanel, bag: BagPanel, delivery: DeliveryPanel, fish: FishPanel, jobs: JobsPanel, shop: ShopPanel, stall: StallPanel, home: HomePanel };
 /** Quien atiende un puesto muestra lo que vende. */
-const SELLERS: Record<string, string> = { 'npc-helado': 'helado', 'npc-kiosco': 'kiosco', 'npc-barra': 'playa', 'npc-mozo': 'resto' };
+const SELLERS: Record<string, string> = { 'npc-helado': 'helado', 'npc-kiosco': 'kiosco', 'npc-barra': 'playa', 'npc-mozo': 'resto', ...Object.fromEntries(['mercado', 'ramen', 'regalos', 'burger', 'paletas'].map((id) => [`npc-${id}`, id])) };
 
 /** Lo que pasa al usar algo que no es sentarse; de eso se ocupa el mapa. */
 function onUse(store: RoomStore, t: Target) {
@@ -28,8 +31,9 @@ function onUse(store: RoomStore, t: Target) {
   if (t.type === 'pull') { store.act({ type: 'work.pull' }); play('click'); return; }
   if (t.type === 'drop') { store.act({ type: 'work.deliver' }); return; }
   if (t.type !== 'thing') return;
-  const thing = THINGS[t.index];
+  const thing = t.own ?? THINGS[t.index];
   if (thing.kind === 'fish') { store.act({ type: 'work.cast' }); play('open'); return; }
+  if (thing.home) { play('open'); ui.openHome(thing.home); return; }
   if (thing.stall === 'chori') { play('open'); ui.open('delivery'); return; }
   if (thing.stall) { play('open'); ui.openStall(thing.stall); return; }
   if (thing.kind === 'shop' || thing.kind === 'atm') { play('open'); ui.open(thing.kind === 'shop' ? 'shop' : 'bag'); return; }
@@ -50,7 +54,7 @@ function Game() {
   useEffect(() => {
     const g = createGame(host.current!, {
       store,
-      view: () => ({ started: ui.state.started, floor: ui.state.floor, light: ui.state.light, fx: ui.state.fx, map: ui.state.started && ui.state.panel === 'map', inset: window.innerWidth > 760 && ui.state.panel && ui.state.panel !== 'map' ? 376 * ui.state.size : 0, insetLeft: 0, insetTop: window.innerWidth <= 760 && ui.state.panel !== 'map' ? 60 : 0 }),
+      view: () => ({ started: ui.state.started, floor: ui.state.floor, light: ui.state.light, fx: ui.state.fx, map: ui.state.started && ui.state.panel === 'map', inset: window.innerWidth > 760 && ui.state.panel && ui.state.panel !== 'map' ? Math.min(ui.state.panel === 'shop' ? 612 : 376, window.innerWidth / ui.state.size - 180) * ui.state.size : 0, insetLeft: 0, insetTop: window.innerWidth <= 760 && ui.state.panel !== 'map' ? 60 : 0 }),
       voice: (id) => { const p = store.players.find((x) => x.id === id); return p ? voice.markOf(p) : ''; },
       channel: () => (!ui.state.music ? null : ui.state.place.room === 'cine' ? (store.state?.cinema ? 'cine' : null) : store.state?.lounge.video ? 'lounge' : null),
       onPlace: (floor, room, name) => ui.set({ place: { floor, room, name } }),
@@ -61,8 +65,10 @@ function Game() {
       onTarget: (target) => ui.set({ target }),
       onUse: (t) => onUse(store, t),
       onSit: () => play('click'),
-      onLift: () => play('lift'),
+      onLift: (home) => play(home ? 'open' : 'lift'),
       onEmpty: () => ui.close(),
+      onBuild: (building) => ui.set({ building, held: null, wheel: false, tab: 'buy', panel: building && window.innerWidth > 760 ? 'build' : null }),
+      onHeld: (held) => ui.set({ held }),
     }, () => ui.state.fps);
     scene.current = g.scene;
     if (import.meta.env.DEV) Object.assign(window, { __store: store, __voice: voice, __scene: g.scene, __ui: ui });
@@ -98,10 +104,12 @@ function Game() {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement, key = e.key.toLowerCase();
       if (!ui.state.started) return;
-      if (e.key === 'Escape') { el.blur(); ui.close(); scene.current?.unpick(); return; }
+      if (e.key === 'Escape') { el.blur(); const d = scene.current?.decor; if (d?.building) { if (d.held) d.drop(); else if (ui.state.panel) ui.close(); else d.stop(); return; } ui.close(); scene.current?.unpick(); return; }
       // Con el mapa abierto, caminar lo cierra.
       if (ui.state.panel === 'map' && /^([wasd]|arrow.+)$/.test(key)) ui.close();
       if (/INPUT|TEXTAREA|SELECT/.test(el.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (ui.state.building) { if (key === '+' || key === '=') scene.current?.zoomBy(1); else if (key === '-') scene.current?.zoomBy(-1); else if (key === 'c' && !e.repeat) scene.current?.decor.stop(); else if (!(key === 'enter' && el.tagName === 'BUTTON') && scene.current?.decor.key(key)) e.preventDefault(); return; }
+      if (key === 'c') { if (!e.repeat) scene.current?.decor.start(); return; }
       // Con la rueda abierta, los números eligen baile y la B de nuevo es al azar.
       if (ui.state.wheel) {
         const pick = key === 'b' ? 'mix' : DANCES[+e.key - 1]?.id;
@@ -132,14 +140,15 @@ function Game() {
   useEffect(() => { if (job === 'bite') play('bite'); }, [job]);
   const lookOrder = () => { const o = store.order; if (o) { ui.close(); look({ spot: DROPS[o.to] }); } };
 
-  const PanelView = u.panel && u.panel !== 'map' && u.panel !== 'avatar' ? PANELS[u.panel] : null;
+  const PanelView = u.panel && u.panel !== 'map' && u.panel !== 'avatar' && u.panel !== 'build' ? PANELS[u.panel] : null;
   return <>
     <div ref={host} className="world" role="application" aria-label="Mapa de la oficina" />
     {u.started && lounge ? <>
       <div className="hud skin">
       <Hud scene={scene} onEmote={emote} onUse={() => scene.current?.use()} walkTo={go} />
-      {u.panel === 'map' ? <CityMap scene={scene} go={go} /> : <OrderCard onLook={lookOrder} />}
-      {PanelView && <PanelView key={`${u.panel}-${u.desk}-${u.stall}`} look={look} go={go} />}
+      {u.panel === 'map' ? <CityMap scene={scene} go={go} /> : !u.building && <OrderCard onLook={lookOrder} />}
+      {PanelView && <PanelView key={`${u.panel}-${u.desk}-${u.stall}-${u.home}`} look={look} go={go} decorate={() => scene.current?.decor.start()} />}
+      {u.building && u.panel === 'build' && <BuildPanel scene={scene} />}
       {u.panel !== 'map' && u.place.room === 'cine' && !(cinema && u.music) && <section className="tv box" aria-label="Cine">
         <div className="bar-row"><b>{cinema ? 'Película en curso' : 'Cine Pixel'}</b><Button tone="main" onClick={() => (cinema ? ui.set({ music: true }) : ui.open('cine'))}>{cinema ? 'Ver' : 'Elegir película'}</Button></div>
       </section>}

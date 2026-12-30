@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { floorAt } from '@la-ofi/core';
 import { T, iso } from './iso';
 import { DANCE_LOOKS } from './art/world';
+import { K } from './art/texturas';
 import { ATLAS } from './art/furniture';
 import { aim } from './sprites';
 
@@ -18,14 +19,14 @@ export class Party {
   private beams: Phaser.GameObjects.Graphics; private pools: Phaser.GameObjects.Image[];
   private glow: Phaser.GameObjects.Image; private ball: Phaser.GameObjects.Image; private heads: { x: number; y: number }[]; private last = -1; private on = false;
 
-  constructor(private scene: Phaser.Scene, private room: Zone, readonly floor: Zone, private screen: Zone, private dim: Phaser.GameObjects.Graphics) {
+  constructor(private scene: Phaser.Scene, private room: Zone, readonly floor: Zone, private screen: Zone, private dim: Phaser.GameObjects.Graphics, private look: string, rail = RAIL) {
     const at = iso(floor.x, floor.y), ball = iso(floor.x + floor.w / 2, floor.y + floor.h / 2, HANG), add = Phaser.BlendModes.ADD, front = iso(screen.x + screen.w / 2, screen.y + 1.6);
     this.ball = aim(scene.add.image(0, 0, ATLAS), 'bola-0').setPosition(Math.round(ball.x), Math.round(ball.y)).setDepth(8200);
     // Tres focos a cada lado de la pantalla.
     const left = [room.x + 1, screen.x - 1], right = [screen.x + screen.w + 1, room.x + room.w - 1];
-    this.heads = COLORS.map((_c, i) => { const [a, b] = i < 3 ? left : right, p = iso(a + ((i % 3) / 2) * (b - a), room.y, RAIL); aim(scene.add.image(0, 0, ATLAS), 'foco').setPosition(Math.round(p.x), Math.round(p.y)).setDepth(-3.9); return { x: Math.round(p.x), y: Math.round(p.y) - 6 }; });
-    this.dance = scene.add.image(at.x - floor.h * T, at.y, 'dance-0').setOrigin(0).setDepth(-4);
-    this.shine = scene.add.image(at.x - floor.h * T, at.y, 'dance-0').setOrigin(0).setDepth(8050).setBlendMode(add).setVisible(false);
+    this.heads = COLORS.map((_c, i) => { const [a, b] = i < 3 ? left : right, p = iso(a + ((i % 3) / 2) * (b - a), room.y, rail); aim(scene.add.image(0, 0, ATLAS), 'foco').setPosition(Math.round(p.x), Math.round(p.y)).setDepth(-3.9); return { x: Math.round(p.x), y: Math.round(p.y) - 6 }; });
+    this.dance = scene.add.image(at.x - floor.h * T, at.y, `${this.look}-0`).setOrigin(0).setScale(1 / K).setDepth(-4);
+    this.shine = scene.add.image(at.x - floor.h * T, at.y, `${this.look}-0`).setOrigin(0).setScale(1 / K).setDepth(8050).setBlendMode(add).setVisible(false);
     this.beams = scene.add.graphics().setDepth(8100).setBlendMode(add);
     this.pools = COLORS.map((c) => scene.add.image(0, 0, 'spot').setTint(c).setBlendMode(add).setDepth(8090).setVisible(false));
     this.glow = scene.add.image(Math.round(front.x), Math.round(front.y), 'spot').setBlendMode(add).setDepth(8040).setScale(2).setVisible(false);
@@ -34,11 +35,11 @@ export class Party {
   /** b = tiempo de la música, o null si no suena nada. */
   update(b: number | null, now: number, shown: boolean, fx: boolean, dancing: boolean) {
     const on = b !== null && shown;
-    if (!on) { if (this.on) { this.on = false; this.spots = []; this.beams.clear(); this.dance.setTexture('dance-0'); for (const o of [this.shine, this.glow, this.dim, ...this.pools]) o.setVisible(false); } return; }
+    if (!on) { if (this.on) { this.on = false; this.spots = []; this.beams.clear(); this.dance.setTexture(`${this.look}-0`); for (const o of [this.shine, this.glow, this.dim, ...this.pools]) o.setVisible(false); } return; }
     this.on = true;
     const beat = Math.floor(b), f = b - beat, hit = Math.exp(-f * 3.2), bar = Math.floor(beat / 4), scene8 = Math.floor(beat / 16) % 3, { floor: d, room: r } = this;
     this.dim.setVisible(true);
-    aim(this.ball, `bola-${Math.floor(b * 2) % 4}`); const key = `dance-${1 + (beat % DANCE_LOOKS)}`; this.dance.setTexture(key);
+    aim(this.ball, `bola-${Math.floor(b * 2) % 4}`); const key = `${this.look}-${1 + (beat % DANCE_LOOKS)}`; this.dance.setTexture(key);
     this.shine.setVisible(fx).setTexture(key).setAlpha(0.03 + hit * 0.13);
     this.glow.setVisible(fx).setTint(COLORS[bar % 6]).setAlpha(0.08 + hit * 0.12);
     const cx = d.x + d.w / 2, cy = d.y + d.h / 2, t = b / 4, g = this.beams.clear();

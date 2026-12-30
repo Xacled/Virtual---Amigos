@@ -1,17 +1,18 @@
 import type { Seat } from '@la-ofi/core';
 
-/** Cuánto se corre el muñeco desde el centro de su lugar para quedar bien apoyado, en píxeles: `u` a lo largo del mueble, `v` hacia adelante, `z` hacia arriba. */
+/** Cuánto se corre el muñeco desde el centro de su lugar para quedar bien apoyado, en píxeles: `u` a lo largo del mueble, `v` hacia el sur (los que miran a un costado son el espejo), `z` hacia arriba. */
 export interface Settle { u: number; v: number; z: number; /** En el piso o recostado: piernas estiradas. */ low?: boolean }
 const NONE: Settle = { u: 0, v: 0, z: 0 };
 const SOFA: Settle = { u: 0, v: 2, z: 2 }, SOFA_UP: Settle = { u: 0, v: -2, z: 4 }, DECK: Settle = { u: 0, v: -1, z: 5.5, low: true }, TOWEL: Settle = { u: 0, v: -11, z: -1, low: true };
 const AT: Record<string, Settle> = {
-  sofaRed: SOFA, sofaTeal: SOFA, bench: SOFA, sofaRedUp: SOFA_UP, sofaTealUp: SOFA_UP, cineUp: SOFA_UP,
+  sofaRed: SOFA, sofaTeal: SOFA, bench: SOFA, sofaRedUp: SOFA_UP, sofaTealUp: SOFA_UP, benchUp: SOFA_UP, cineUp: SOFA_UP,
+  sofaPista: SOFA, sofaNoche: SOFA, sofaPistaUp: SOFA_UP, sofaNocheUp: SOFA_UP, cuboRosa: { u: 0, v: 1, z: 5 }, cuboCeleste: { u: 0, v: 1, z: 5 }, banquetaPista: { u: 0, v: 0, z: 5 },
   banco: { u: 0, v: 3, z: 2 }, bancoUp: { u: 0, v: -2, z: 3 }, picnic: { u: 0, v: 6, z: 1.5 }, grada: { u: 0, v: 5, z: 2 },
   manta: { u: 0, v: -3, z: -1, low: true }, reposeraA: DECK, reposeraB: DECK, lonaA: TOWEL, lonaB: TOWEL,
   beanbagA: { u: 0, v: 2, z: 3 }, beanbagB: { u: 0, v: 2, z: 3 }, stool: { u: 0, v: 0, z: 5 },
 };
 /** Los que tienen apoyabrazos: los almohadones son más angostos que los lugares, así que los de las puntas van más adentro. */
-const ARMS = new Set(['sofaRed', 'sofaTeal', 'bench', 'sofaRedUp', 'sofaTealUp', 'cineUp']);
+const ARMS = new Set(['sofaPista', 'sofaNoche', 'sofaPistaUp', 'sofaNocheUp', 'sofaRed', 'sofaTeal', 'bench', 'sofaRedUp', 'sofaTealUp', 'benchUp', 'cineUp']);
 export function settle({ on, spot }: Seat): Settle {
   const at = on && AT[on]; if (!at) return NONE;
   return ARMS.has(on) && spot ? { ...at, u: 4 - (8 * (spot[0] + 0.5)) / spot[1] } : at;

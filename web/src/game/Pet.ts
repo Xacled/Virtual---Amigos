@@ -7,7 +7,7 @@ import { ATLAS } from './art/furniture';
 /** Mascota: pasea por su cuenta y se deja acariciar. Cada navegador la mueve por su lado. `look`: 'dog' o el gato que sea, 'cat0' a 'cat7'. */
 export class Pet {
   x: number; y: number; topY = 0; sx = 0;
-  private img: Phaser.GameObjects.Image; private shadow: Phaser.GameObjects.Image;
+  readonly img: Phaser.GameObjects.Image; private shadow: Phaser.GameObjects.Image;
   private route: Tile[] = []; private rest = 2; private flip = false; private t = Math.random() * 9; private nap = false;
   constructor(private scene: Phaser.Scene, readonly id: string, readonly name: string, private walk: boolean[][], private spots: Tile[], private look: string) {
     this.x = spots[0].x + 0.5; this.y = spots[0].y + 0.8;

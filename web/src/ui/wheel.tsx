@@ -8,7 +8,7 @@ import { ui } from './state';
 
 /** Abre o cierra la rueda. Sentado no se puede bailar. */
 export const toggleWheel = (seated: boolean, notice: (text: string) => void) => {
-  if (seated) { notice('Levantate para bailar'); return; }
+  if (seated) { notice('Levántate para bailar'); return; }
   play('open'); ui.set({ panel: null, wheel: !ui.state.wheel });
 };
 

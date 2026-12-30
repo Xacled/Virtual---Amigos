@@ -1,4 +1,5 @@
 import { roadCost } from './city';
+import { NEW, newRoadCost } from './nueva';
 import { floorAt, portalFrom } from './office';
 import type { Tile } from './types';
 
@@ -43,7 +44,7 @@ export function findPath(walk: boolean[][], from: Tile, to: Tile): Tile[] | null
       if (!walk[ny][nx] && nk !== goal) continue;
       // Un pequeño costo por girar da recorridos más naturales.
       const turn = prev !== undefined && k - prev !== nk - k ? 0.3 : 0;
-      const cost = g.get(k)! + 1 + turn + roadCost(nx, ny);
+      const cost = g.get(k)! + 1 + turn + (nx < NEW - 50 ? roadCost(nx, ny) : nx < NEW + 150 ? newRoadCost(nx, ny) : 0);
       if (cost < (g.get(nk) ?? Infinity)) {
         g.set(nk, cost); came.set(nk, k);
         open.push({ k: nk, f: cost + (floorAt(nx) === floorAt(to.x) ? Math.abs(nx - to.x) + Math.abs(ny - to.y) : 0) });

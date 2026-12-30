@@ -18,6 +18,7 @@
     "start": "npm run build && npm run start -w server",
     "test": "npm run test -w core && npm run test -w server && npm run test -w web",
     "atlas": "tsx web/scripts/atlas.ts",
+    "kenney": "tsx web/scripts/kenney.ts",
     "numeros": "tsx web/scripts/numeros.ts",
     "typecheck": "tsc -p core && tsc -p server && tsc -p web"
   },

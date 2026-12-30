@@ -172,7 +172,7 @@ export const INDOOR: M = {
   } },
   sofaRed: { w: 48, h: 20, draw: (k) => couch(k, 48, RED, false, [C.gold, '#f1e6d2']) }, sofaTeal: { w: 48, h: 20, draw: (k) => couch(k, 48, TEAL, false, ['#e98a4e', '#f1e6d2']) }, bench: { w: 32, h: 20, draw: (k) => couch(k, 32, BLUE) },
   sofaRedFront: { w: 48, h: 20, draw: (k) => couchFront(k, 48, RED) }, sofaTealFront: { w: 48, h: 20, draw: (k) => couchFront(k, 48, TEAL) }, benchFront: { w: 32, h: 20, draw: (k) => couchFront(k, 32, BLUE) },
-  sofaRedUp: { w: 48, h: 20, draw: (k) => couch(k, 48, RED, true) }, sofaRedUpBack: { w: 48, h: 20, draw: (k) => couchBack(k, 48, RED) }, sofaTealUp: { w: 48, h: 20, draw: (k) => couch(k, 48, TEAL, true) }, sofaTealUpBack: { w: 48, h: 20, draw: (k) => couchBack(k, 48, TEAL) },
+  sofaRedUp: { w: 48, h: 20, draw: (k) => couch(k, 48, RED, true) }, sofaRedUpBack: { w: 48, h: 20, draw: (k) => couchBack(k, 48, RED) }, sofaTealUp: { w: 48, h: 20, draw: (k) => couch(k, 48, TEAL, true) }, sofaTealUpBack: { w: 48, h: 20, draw: (k) => couchBack(k, 48, TEAL) }, benchUp: { w: 32, h: 20, draw: (k) => couch(k, 32, BLUE, true) }, benchUpBack: { w: 32, h: 20, draw: (k) => couchBack(k, 32, BLUE) },
   boxes: { w: 16, h: 24, draw: (k) => { const c = '#d3a06a', tape: Faces2 = (x) => ({ t: (_u, v) => (Math.abs(v - x) < 1 ? '#eed2a0' : null), e: (u, v) => (Math.abs(u - x) < 1 && v < 3 ? '#eed2a0' : null), s: (u, v) => (u > 1.4 && u < 4.4 && v > 5 && v < 7.4 ? '#9a6a42' : null) }); k.box(0.8, 1.6, 0, 14.4, 12.8, 10, c, tape(6.4)).box(2.6, 3.4, 10, 10, 9, 8, dk(c, 1.08), tape(4.5)); } },
   workbench: { w: 64, h: 28, draw: (k) => {
     table(k, 64, 15.4, 13.4, '#dba368'); k.box(5, 4, 3, 54, 8, 1.2, WALNUT).box(8, 5, 4.2, 9, 6, 5, C.sky).box(36, 5, 4.2, 14, 6, 4, '#c9cedb');

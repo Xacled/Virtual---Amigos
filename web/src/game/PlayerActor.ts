@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { type Emote, type Facing, type Player, SEATS, TREATS, danceAt, isDance } from '@la-ofi/core';
+import { type Emote, type Facing, type Player, type Seat, TREATS, danceAt, isDance } from '@la-ofi/core';
 import { DENSITY, FOOT, FRAME_H, type Move, avatarKey, characterFrame, framesOf, tallness } from './art/character';
 import { type VoiceMark, bubbleCanvas, emojiCanvas, tagCanvas, textSize } from './art/overlays';
 import { settle } from './seating';
@@ -46,6 +46,7 @@ class Label {
 export class PlayerActor {
   /** Los pone la escena: qué luz hay en un punto y por qué tiempo va la música. */
   static light: (x: number, y: number) => Lit | null = () => null;
+  static seatOf: (index: number) => Seat | undefined = () => undefined;
   static beat: number | null = null;
   /** Con el mapa abierto no van los nombres ni los globos: los muestra la interfaz. */
   static bare = false;
@@ -83,13 +84,13 @@ export class PlayerActor {
     this.x += dx * k; this.y += dy * k; this.facing = d.facing; this.moving = d.moving || Math.hypot(dx, dy) > 0.08; this.running = !!d.run && this.moving; this.seated = d.seat !== null && !this.moving;
   }
   /** Acomoda al muñeco propio en una silla. */
-  sit(seat: number) { const s = SEATS[seat]; this.x = s.tile.x + 0.5; this.y = s.tile.y + 0.8; this.facing = s.facing; this.moving = false; this.seated = true; }
+  sit(seat: number) { const s = PlayerActor.seatOf(seat); if (!s) return; this.x = s.tile.x + 0.5; this.y = s.tile.y + 0.8; this.facing = s.facing; this.moving = false; this.seated = true; }
   render(dt: number, mark: VoiceMark, mine = false) {
     this.t += dt;
     const { emote, name, job, treat } = this.data, bubble = job === 'bite' ? '❗' : this.data.bubble, at = feet(this.x, this.y - 0.3), { depth } = at;
     // Sentado, cada mueble tiene su altura y su lugar donde apoyarse.
-    const chair = this.seated ? SEATS[this.data.seat ?? -1] : undefined, on = chair && settle(chair);
-    const x = (this.sx = Math.round(at.x + (on ? on.u - on.v : 0))), y = (this.sy = Math.round(at.y + (on ? (on.u + on.v) / 2 - on.z : 0)));
+    const chair = this.seated && this.data.seat !== null ? PlayerActor.seatOf(this.data.seat) : undefined, on = chair && settle(chair), side = chair && (chair.facing === 'left' || chair.facing === 'right') ? -1 : 1;
+    const x = (this.sx = Math.round(at.x + (on ? (on.u - on.v) * side : 0))), y = (this.sy = Math.round(at.y + (on ? (on.u + on.v) / 2 - on.z : 0)));
     // Las dos vistas de frente y las dos de espalda; flip = mira hacia la izquierda.
     const dir = this.facing === 'up' || this.facing === 'left' ? 'up' : 'down', flip = this.facing === 'down' || this.facing === 'left', rod = job === 'fish' || job === 'bite';
     const tempo = PlayerActor.beat ?? this.t * 1.8;
@@ -124,6 +125,8 @@ export class PlayerActor {
     this.tag.img.setScale(px).setPosition(x, above).setDepth(9550 + y);
     this.topY = above - this.tag.img.height * px;
   }
+  /** Lo que se dibuja de esta persona y puede quedar delante de una ventana encendida. */
+  get parts() { return [this.body, this.gear]; }
   hit(wx: number, wy: number) { return Math.abs(wx - this.sx) <= 10 && wy <= this.sy + 2 && wy >= this.sy - 34; }
   destroy() { for (const o of [this.body, this.shadow, this.cast, this.mirror, this.gear, this.tag, this.bubble]) o.destroy(); }
 }

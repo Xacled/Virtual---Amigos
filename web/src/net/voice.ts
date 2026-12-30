@@ -45,12 +45,12 @@ export class VoiceChat {
       mic = (await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })).getAudioTracks()[0];
     } catch (e) {
       const name = (e as Error).name;
-      error = name === 'NotAllowedError' ? 'El navegador no dejó usar el micrófono. Por ahora solo escuchás.' : name === 'NotFoundError' ? 'No encontré ningún micrófono. Por ahora solo escuchás.' : 'No se pudo prender el micrófono. Por ahora solo escuchás.';
+      error = name === 'NotAllowedError' ? 'El navegador no dejó usar el micrófono. Por ahora solo escuchas.' : name === 'NotFoundError' ? 'No encontré ningún micrófono. Por ahora solo escuchas.' : 'No se pudo encender el micrófono. Por ahora solo escuchas.';
     }
     // Salió de la sala mientras el navegador preguntaba.
     if ((this.state.status as Status) !== 'asking' || !this.store.me) { mic?.stop(); this.leave(); return; }
     this.mic = mic;
-    if (mic) { this.micMeter = this.meter(new MediaStream([mic])); mic.onended = () => { this.set({ deaf: true, muted: true, error: 'Se desconectó el micrófono. Por ahora solo escuchás.' }); this.announce(); }; }
+    if (mic) { this.micMeter = this.meter(new MediaStream([mic])); mic.onended = () => { this.set({ deaf: true, muted: true, error: 'Se desconectó el micrófono. Por ahora solo escuchas.' }); this.announce(); }; }
     this.set({ status: 'on', muted: !mic, deaf: !mic, error });
     this.me = null; this.timer = window.setInterval(() => this.levels(), 100);
     this.sync();

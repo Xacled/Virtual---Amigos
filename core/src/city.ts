@@ -1,5 +1,6 @@
-import type { AvatarLook, CityRoomId, Facing } from './types';
-import type { Place, Prop, Seat, Thing, ThingKind } from './office';
+import { NEW_NPCS } from './nueva';
+import type { AvatarLook, CityRoomId, Facing, HomeId } from './types';
+import type { Prop, Seat, Thing, ThingKind } from './office';
 
 /** La ciudad va en la misma grilla que la oficina, corrida CITY tiles. Todo lo de acá está escrito en tiles propios y se corre al exportar. */
 export const CITY = 400, CITY_W = 120, CITY_H = 90;
@@ -27,13 +28,12 @@ export const ZEBRAS: Zebra[] = [...over(16, 9, 23, 30, 42, 55, 62, 72, 89, 108),
 /** Lo que cuesta de más pisar cada lugar: por eso quien camina solo busca la senda. */
 export const roadCost = (x: number, y: number) => { x += 0.5 - CITY; y += 0.5; return onRoad(x, y) && !ZEBRAS.some((z) => x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h) ? 1.5 : 0; };
 
-/** Locales donde se entra. Los altos van contra el fondo, así ninguno tapa la calle. */
-const shop = (id: CityRoomId, name: string, x: number, y: number, w: number, door: number): Place<CityRoomId> => ({ id, name, floor: { x: CITY + x, y, w, h: 9 }, door: { x: CITY + door, y: y + 9 } });
-export const CITY_ROOMS = [
-  shop('resto', 'Bodegón El Buen Bife', 65, 3, 16, 72),
-  shop('cine', 'Cine Pixel', 83, 3, 15, 89),
-  shop('disco', 'Discoteca Bit', 100, 3, 17, 108),
-  shop('libros', 'Biblioteca Popular', 66, 29, 14, 72),
+/** Los locales donde se entra, vistos de afuera: un edificio cerrado. Adentro cada uno es su propio mapa, en locales.ts. door = primer cuadro de la puerta, que ocupa dos. */
+export const FRONTS: { id: CityRoomId; name: string; /** Para «Entrar …». */ to: string; x: number; y: number; w: number; h: number; door: number }[] = [
+  { id: 'resto', name: 'Restaurante El Buen Sabor', to: 'al restaurante', x: 65, y: 4, w: 14, h: 8, door: 6 },
+  { id: 'cine', name: 'Cine Pixel', to: 'al cine', x: 83, y: 4, w: 14, h: 8, door: 6 },
+  { id: 'disco', name: 'Discoteca Bit', to: 'a la discoteca', x: 101, y: 4, w: 14, h: 8, door: 6 },
+  { id: 'libros', name: 'Biblioteca Popular', to: 'a la biblioteca', x: 66, y: 29, w: 14, h: 8, door: 6 },
 ];
 export const PLAZA = { x: 32, y: 23, w: 22, h: 20 };
 export const BEACH = { x: 57, y: 52, shore: 63 };
@@ -44,34 +44,35 @@ export const HOMES = { x: 1, y: 23, w: 22, h: 20 }, YARD = { x: -23, y: 23, w: 2
 export const PASEO = { x: 32, y: 52, w: 24, h: 16 }, JETTY = { x: 32, y: 68, w: 24, h: 19 };
 /** Cancha, y arcos en los extremos: ancho de la boca, desde y. */
 export const PITCH = { x: CITY + 35, y: 72, w: 18, h: 12, goalY: 76, goalH: 4 };
-export const CITY_DANCE = { x: CITY + 104, y: 6, w: 10, h: 4 };
 /** La parada del remis que va y viene de la oficina: dársena sobre la vereda. */
 export const TAXI = { x: 13, y: 15, w: 6 };
 /** Baldosas donde se sube y se baja, al lado del auto. */
 export const CITY_GATE = { x: CITY + 14, y: 14, w: 3 };
+/** Dónde para el autobús a la ciudad nueva, delante de los andenes. */
+export const CITY_BUS = { x: CITY + 14, y: 11 };
 
 /** Mesas con sillas de madera: esquina y ancho. */
-const dining = [[66, 6], [70, 6], [75, 6], [79, 6], [66, 10], [69, 10], [75, 10], [78, 10], [85, 37], [90, 37], [95, 37]] as const, reading = [[68, 33], [74, 33]] as const;
-export const HOUSES = [[2, 26], [9, 26], [16, 26], [2, 35], [9, 35], [16, 35]] as const, LOCALS = [83, 88, 93, 98] as const;
+const dining = [[85, 37], [90, 37], [95, 37]] as const;
+/** Las casas del barrio: dónde van, cuánto ocupan y a qué altura del frente está la puerta. */
+export const HOUSES: { kind: HomeId; x: number; y: number; w: number; h: number; door: number }[] = [
+  { kind: 'kCasaa', x: 2, y: 26, w: 5, h: 4, door: 2 }, { kind: 'kCasae', x: 9, y: 26, w: 5, h: 4, door: 2 }, { kind: 'kCasab', x: 15, y: 26, w: 7, h: 4, door: 2 },
+  { kind: 'kCasah', x: 2, y: 35, w: 5, h: 4, door: 3 }, { kind: 'kCasat', x: 9, y: 35, w: 5, h: 5, door: 2.3 }, { kind: 'kCasas', x: 16, y: 35, w: 5, h: 4, door: 2 },
+];
+export const LOCALS = [83, 88, 93, 98] as const;
 export const CITY_PROPS: Prop[] = [
-  // Restaurante
-  ...group(63, 0, p('counter', 2, 3, 4), p('stove', 7, 3, 3), p('bar', 10, 3, 5), p('aquarium', 15, 3, 2), p('plant', 17, 3), p('board', 8, 13)), ...dining.map(([x, y]) => p('mesa', x, y, 2)),
+  // Los cuatro locales donde se entra, y el verde que los separa
+  ...FRONTS.map((f) => p(`frente-${f.id}`, f.x, f.y, f.w, f.h)), ...[[81, 6], [80, 10], [99, 6], [98, 10], [117, 7], [63, 9]].map(([x, y], i) => p(['treeB', 'treeA', 'treeC'][i % 3], x, y)), ...[[79, 11], [82, 11], [97, 11], [100, 11], [115, 11], [64, 11]].map(([x, y]) => p('bush', x, y)),
+  ...dining.map(([x, y]) => p('mesa', x, y, 2)), p('board', 69, 12), p('planter', 65, 12), p('planter', 78, 12), p('planter', 83, 12), p('planter', 96, 12),
   // Terminal de colectivos: el edificio, dos andenes y los coches esperando
   p('terminal', 2, 3, 8, 6), p('anden', 11, 3, 12, 2), p('anden', 11, 9, 12, 2), p('car-4-01', 11, 6, 5, 2), p('car-7-01', 17, 6, 5, 2), p('planter', 2, 10), p('planter', 9, 10), p('board', 10, 9),
   // Municipalidad y correo
   p('municipal', 34, 3, 10, 7), p('flag', 33, 11), p('flowers', 34, 12, 2), p('flowers', 42, 12, 2), p('correo', 46, 3, 8, 6), p('busStop', 46, 11, 4), p('busStop', 50, 11, 4), p('bush', 32, 5), p('bush', 32, 8), p('treeA', 45, 4),
-  // Cine
-  ...group(47, 0, ...[5, 7].flatMap((y) => [p('cineUp', 38, y, 4), p('cineUp', 44, y, 4)]), p('cineUp', 38, 9, 4), p('reception', 45, 10, 3), p('popcorn', 48, 10), p('plant', 36, 3), p('plant', 50, 3), p('plant', 36, 11), p('plant', 50, 11), p('poster', 40, 13), p('poster', 45, 13)),
-  // Discoteca
-  ...group(47, 0, p('bar', 53, 3, 5), p('stool', 54, 4), p('stool', 56, 4), p('speaker', 58, 4), p('djBooth', 60, 4, 4), p('speaker', 65, 4), p('jukebox', 67, 3), p('plant', 69, 3), p('sofaRed', 67, 7, 3), p('sofaTealUp', 54, 11, 3), p('sofaRedUp', 65, 11, 3), p('plant', 53, 11), p('plant', 69, 11), p('neonPalm', 53, 7), p('neonPalm', 69, 9)),
-  // Biblioteca
-  ...group(46, 26, ...[20, 22, 24, 26, 28, 30].map((x) => p('bookshelf', x, 3, 2)), p('globe', 32, 3), p('plant', 33, 3), p('receptionSide', 22, 9, 1, 3), p('lamp', 33, 9), p('sofaTealUp', 30, 11, 3), p('plant', 33, 11), p('beanbagA', 30, 9), p('books', 20, 5), p('books', 33, 6)), ...reading.map(([x, y]) => p('reading', x, y, 4)),
   ...[[65, 24], [69, 25], [73, 24], [77, 25], [81, 24]].map(([x, y], i) => p(['treeA', 'treeB', 'treeC'][i % 3], x, y)), p('banco', 67, 40, 2), p('banco', 77, 40, 2), p('planter', 70, 39), p('planter', 75, 39), p('flowers', 65, 42, 2), p('flowers', 79, 42, 2), p('treeB', 64, 40),
   // Centro comercial: los locales, sus mesas y el estacionamiento
   ...LOCALS.map((x, i) => p(`local${i + 1}`, x, 29, 5, 6)), ...[84, 89, 95, 100].map((x, i) => p(['treeB', 'treeA', 'treeC'][i % 3], x, 26)), p('board', 88, 36), p('planter', 82, 37), p('planter', 99, 37), p('atm', 102, 36), p('autoA', 84, 40, 2, 3), p('autoB', 88, 40, 2, 3), p('autoC', 96, 40, 2, 3),
   // Barrio
-  ...HOUSES.map(([x, y], i) => p(`casa${i + 1}`, x, y, 5, 4)), ...[[8, 25], [15, 26], [22, 27], [1, 34], [8, 35], [15, 34], [22, 37]].map(([x, y], i) => p(['treeA', 'treeB', 'treeC'][i % 3], x, y)),
-  p('mailbox', 7, 30), p('mailbox', 14, 30), p('mailbox', 21, 30), p('flowers', 2, 30, 2), p('bush', 9, 30), p('bush', 16, 30), p('tender', 5, 33, 3), p('pileta', 12, 33, 2, 2), p('cucha', 18, 33), p('huerta', 19, 40, 3, 2), p('bikes', 9, 40, 3), p('bush', 2, 40), p('bush', 6, 40), p('swing', 13, 40, 3),
+  ...HOUSES.map((c) => p(c.kind, c.x, c.y, c.w, c.h)), ...[[8, 25], [14, 25], [22, 27], [1, 34], [8, 35], [15, 34], [22, 37]].map(([x, y], i) => p(['treeA', 'treeB', 'treeC'][i % 3], x, y)),
+  p('mailbox', 7, 30), p('mailbox', 14, 30), p('mailbox', 21, 30), p('flowers', 2, 30, 2), p('bush', 9, 30), p('bush', 16, 30), p('tender', 5, 33, 3), p('pileta', 12, 33, 2, 2), p('cucha', 18, 33), p('huerta', 19, 40, 3, 2), p('bush', 2, 40), p('bush', 6, 40),
   // Rotonda
   p('obelisco', 26, 46, 3, 3),
   // Zona industrial
@@ -107,23 +108,19 @@ export const CITY_PROPS: Prop[] = [
 const wood = (x: number, y: number, facing: 'up' | 'down'): Seat => ({ tile: { x: CITY + x, y }, facing, chair: 'wood' });
 export const CITY_SEATS: Seat[] = [
   ...dining.flatMap(([x, y]) => [0, 1].flatMap((i) => [wood(x + i, y - 1, 'down'), wood(x + i, y + 1, 'up')])),
-  ...reading.flatMap(([x, y]) => [0, 3].flatMap((i) => [wood(x + i, y - 1, 'down'), wood(x + i, y + 1, 'up')])),
 ];
 
 /** Personajes del lugar. */
 /** Los que venden van en la fila de atrás de su puesto, con el mostrador adelante. */
-export interface Npc { id: string; name: string; look: AvatarLook; x: number; y: number; facing: Facing; /** Lo que ofrece al acercarte. Sin esto, se lo saluda. */ does?: string }
-export const npcLabel = (n: Npc) => n.does ?? `Saludar a ${n.name}`;
+export interface Npc { id: string; name: string; look: AvatarLook; x: number; y: number; facing: Facing; /** Lo que ofrece al acercarte. Sin esto, se lo saluda. */ does?: string; /** Lo que cuenta al hablarle, una frase por vez. */ says?: string[] }
+export const npcLabel = (n: Npc) => n.does ?? `${n.says ? 'Hablar con' : 'Saludar a'} ${n.name}`;
 const npc = (id: string, name: string, x: number, y: number, facing: Facing, look: number[], does?: string): Npc => at({ id: `npc-${id}`, name, x, y, facing, ...(does && { does }), look: { skin: look[0], hair: look[1], style: look[2], outfit: look[3], color: look[4], pants: look[5] ?? 1, extra: look[6] ?? 0 } });
-export const NPCS: Npc[] = [
-  npc('mozo', 'Tito el mozo', 69, 4, 'down', [1, 0, 8, 4, 6, 1], 'Pedir la comida'),
-  npc('libros', 'Norma', 67, 36, 'right', [0, 4, 3, 5, 4, 1, 1]),
-  npc('cine', 'Rulo', 93, 9, 'down', [2, 2, 4, 9, 1, 0, 4], 'Elegir la película'),
-  npc('dj', 'DJ Bitácora', 109, 3, 'down', [3, 6, 12, 1, 2, 1, 3], 'Elegir la música'),
-  npc('puerta', 'Mole', 106, 13, 'down', [4, 0, 9, 0, 6, 1, 2]),
+/** Los de la calle. Los que atienden adentro de un local están en locales.ts, que arma la lista completa. */
+export const CITY_NPCS: Npc[] = [
+  npc('puerta', 'Mole', 105, 12, 'down', [4, 0, 9, 0, 6, 1, 2]),
   npc('helado', 'Chiche', 38, 23, 'down', [1, 3, 0, 3, 5, 6, 4], 'Comprar un helado'),
   npc('kiosco', 'Pocha', 47, 23, 'down', [0, 2, 3, 11, 8, 1, 9], 'Comprar en el kiosco'),
-  npc('chori', 'El Tano', 54, 52, 'down', [1, 1, 0, 8, 1, 0, 4], 'Pedidos y comida'),
+  npc('chori', 'Toni', 54, 52, 'down', [1, 1, 0, 8, 1, 0, 4], 'Pedidos y comida'),
   npc('barra', 'Marea', 61, 52, 'down', [3, 7, 11, 5, 8, 3, 7], 'Pedir un licuado'),
   npc('pesca', 'Don Anchoa', 69, 69, 'right', [2, 4, 0, 8, 3, 2, 6], 'Vender la pesca'),
   npc('muni', 'Doña Trámite', 39, 11, 'down', [1, 5, 5, 4, 4, 1, 1], 'Pedir un puesto en la oficina'),
@@ -131,18 +128,17 @@ export const NPCS: Npc[] = [
   npc('barrio', 'Doña Elsa', 18, 41, 'right', [0, 4, 6, 5, 8, 3, 9]),
   npc('fabrica', 'Beto', -16, 32, 'down', [2, 2, 1, 8, 0, 2, 6]),
   npc('noria', 'Lola', 89, 57, 'down', [3, 3, 7, 3, 7, 0, 7]),
+  ...NEW_NPCS,
 ];
 
 const t = (kind: ThingKind, x: number, y: number, label: string): Thing => at({ kind, x, y, label });
 const stall = (id: string, x: number, y: number, label: string): Thing => ({ ...t('stall', x, y, label), stall: id });
 export const CITY_THINGS: Thing[] = [
-  t('ride', 15, 15, 'Volver a la oficina'), stall('cafe', 66, 3, 'Pedir un café'), stall('resto', 75, 3, 'Pedir la comida'),
-  stall('cine', 95, 10, 'Comprar pochoclos'), ...[[93, 10], [87, 13], [92, 13]].map(([x, y]) => t('film', x, y, 'Elegir la película')),
-  stall('disco', 102, 3, 'Pedir un trago'), t('music', 108.5, 4, 'Elegir la música'), t('music', 114, 3, 'Elegir la música'),
+  t('ride', 15, 15, 'Volver a la oficina'), t('trip', 14, 11, 'Viajar a la Ciudad Nueva'),
   stall('kiosco', 47, 24, 'Comprar en el kiosco'), stall('helado', 39, 24, 'Comprar un helado'), stall('chori', 54.5, 53, 'Pedidos y comida'), stall('playa', 61, 53, 'Pedir un licuado'),
-  t('score', 44, 70, 'Poner el marcador en cero'), t('fireworks', 43, 40, 'Tirar fuegos artificiales'), t('fish', 68.5, 71, 'Pescar'),
+  t('score', 44, 70, 'Poner el marcador en cero'), t('fireworks', 43, 40, 'Lanzar fuegos artificiales'), t('fish', 68.5, 71, 'Pescar'),
   // Centro comercial
-  stall('pan', 85, 34, 'Comprar facturas'), stall('flores', 90, 34, 'Comprar flores'), stall('juegos', 95, 34, 'Jugar una ficha'), t('shop', 100, 34, 'Comprar ropa'), t('atm', 102, 36, 'Ver mis monedas'),
+  stall('pan', 85, 34, 'Comprar pan dulce'), stall('flores', 90, 34, 'Comprar flores'), stall('juegos', 95, 34, 'Jugar una ficha'), t('shop', 100, 34, 'Comprar ropa'), t('atm', 102, 36, 'Ver mis monedas'),
 ];
 
 /** Lo que se pisa en la ciudad, antes de poner los muebles. */
@@ -153,9 +149,8 @@ export function walkCity(fill: (x: number, y: number, w: number, h: number, v: b
   fill(CITY + BEACH.x, BEACH.shore, CITY_W - BEACH.x, CITY_H - BEACH.shore, false);
   fill(CITY + PIER.x, PIER.y, PIER.w, PIER.h, true);
   fill(CITY + 33, 10, 22, 3, true); // La explanada de la municipalidad y los andenes
-  // Los locales del medio de la ciudad: sus paredes, y el jardín de atrás que ellas tapan
-  for (const { floor: f, door } of CITY_ROOMS) if (f.y > 13) { fill(f.x - 1, f.y - 3, f.w + 2, f.h + 4, false); fill(f.x, f.y, f.w, f.h, true); fill(door.x, door.y, 2, 1, true); }
+  for (const f of FRONTS) { fill(CITY + f.x, f.y - 3, f.w, 3, false); fill(CITY + f.x, f.y + f.h, f.w, 1, true); } // El jardín de atrás lo tapa el edificio; adelante, la entrada
   fill(CITY + LOCALS[0], 26, 20, 3, false);
   fill(CITY + TAXI.x, TAXI.y, TAXI.w, 1, false);
-  for (const n of NPCS) fill(n.x, n.y, 1, 1, false);
+  for (const n of CITY_NPCS) fill(n.x, n.y, 1, 1, false);
 }

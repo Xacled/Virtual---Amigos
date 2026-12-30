@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
-import { type AvatarLook, CITY, NPCS, type Npc, PITCH, SEATS, type Tile, findPath, onRoad } from '@la-ofi/core';
+import { type AvatarLook, CITY, NPCS, type Npc, PITCH, SEATS, type Tile, findPath, floorAt, onRoad } from '@la-ofi/core';
 import { PlayerActor } from './PlayerActor';
 import { Pet } from './Pet';
 import { ATLAS } from './art/furniture';
 import { aim } from './sprites';
-import { scoreCanvas } from './art/city';
+import { scoreCanvas } from './art/carteles';
+import { K } from './art/texturas';
 import type { RoomStore } from '../net/store';
 import { iso } from './iso';
 import { COME, LEAVE, ROUTES, type Route, STAND, along } from './routes';
@@ -52,7 +53,7 @@ export class CityLife {
 
   constructor(private scene: Phaser.Scene, private store: RoomStore, private walk: boolean[][], private onGoal: (score: [number, number]) => void, private onBoom: () => void) {
     const add = (k: string, c: HTMLCanvasElement) => { if (!scene.textures.exists(k)) scene.textures.addCanvas(k, c); };
-    for (const n of NPCS) this.npcs.set(n.id, { npc: n, actor: new PlayerActor(scene, { id: n.id, name: n.name, look: n.look, owner: '', x: n.x + 0.5, y: n.y + 0.8, facing: n.facing, moving: false, seat: null, emote: null, bubble: null, voice: null, job: null, treat: null }) });
+    for (const n of NPCS) if (floorAt(n.x).id === 3) this.npcs.set(n.id, { npc: n, actor: new PlayerActor(scene, { id: n.id, name: n.name, look: n.look, owner: '', x: n.x + 0.5, y: n.y + 0.8, facing: n.facing, moving: false, seat: null, emote: null, bubble: null, voice: null, job: null, treat: null }) });
     // Dos por recorrido, repartidos; los colectivos van por las avenidas. Ninguno es taxi (2): el único es el remis.
     [[0, 0.45, 0], [0, 0.6, 4], [0, 0.85, 3], [1, 0.4, 1], [1, 0.65, 3], [2, 0.35, 5], [2, 0.7, 7], [3, 0.3, 6], [3, 0.65, 0], [4, 0.45, 6], [4, 0.75, 1], [5, 0.3, 3], [5, 0.62, 5], [6, 0.48, 6], [7, 0.4, 0], [7, 0.72, 5]].forEach(([r, k, paint], id) => {
       const route = ROUTES[r], bus = paint === 4 || paint === 7, s = route.length * k;
@@ -79,13 +80,15 @@ export class CityLife {
   /** Un personaje devuelve el saludo. Lo ve solo quien lo saludó. */
   greet(id: string) { const n = this.npcs.get(id); if (!n) return; n.actor.data.emote = 'wave'; this.scene.time.delayedCall(2600, () => { if (n.actor.data.emote === 'wave') n.actor.data.emote = null; }); }
 
-  update(dt: number, visible: boolean, music: boolean, people: Walker[]) {
+  /** Todo lo que anda por la calle. */
+  get moving(): Phaser.GameObjects.Image[] { return [...[...this.npcs.values()].flatMap((n) => n.actor.parts), ...this.neighbors.flatMap((n) => n.actor.parts), ...this.cars.map((c) => c.img), this.taxi, ...this.cats.map((c) => c.img)]; }
+
+  update(dt: number, visible: boolean, people: Walker[]) {
     const now = performance.now();
     this.ballGame(dt, now);
     if (this.store.shows !== this.shows) { this.shows = this.store.shows; if (visible) this.fireworks(); }
     if (!visible) return;
     for (const n of this.npcs.values()) {
-      if (n.npc.id === 'npc-dj') n.actor.data.emote = music ? 'mix' : null;
       n.actor.render(dt, 'npc');
     }
     for (const n of this.neighbors) this.stroll(n, dt);
@@ -160,7 +163,7 @@ export class CityLife {
     const p = iso(this.at.x, this.at.y), z = depth(this.at.x - CITY, this.at.y);
     aim(this.ball, `pelota-${Math.floor(this.roll) % 3}`).setPosition(Math.round(p.x), Math.round(p.y)).setDepth(z); this.ballShadow.setPosition(Math.round(p.x), Math.round(p.y + 1)).setDepth(z - 0.5);
     const text = b.score.join('-');
-    if (text !== this.boardText) { this.boardText = text; const old = this.board.texture.key, key = `score-${text}`; if (!this.scene.textures.exists(key)) this.scene.textures.addCanvas(key, scoreCanvas(b.score)); this.board.setTexture(key).setVisible(true); if (old.startsWith('score-') && old !== key) this.scene.textures.remove(old); }
+    if (text !== this.boardText) { this.boardText = text; const old = this.board.texture.key, key = `cartel-gol-${text}`; if (!this.scene.textures.exists(key)) this.scene.textures.addCanvas(key, scoreCanvas(b.score))!.setFilter(Phaser.Textures.FilterMode.LINEAR); this.board.setTexture(key).setScale(1 / K).setVisible(true); if (old.startsWith('cartel-gol-') && old !== key) this.scene.textures.remove(old); }
     if (this.goals !== null && b.goals > this.goals) { this.burst(p.x, p.y - 20, 36, 60); this.onGoal(b.score); }
     this.goals = b.goals;
   }

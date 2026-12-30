@@ -16,14 +16,14 @@ const sold = (part: 'outfit' | 'extra') => CLOTHES.filter((c) => c.part === part
 /** Los nombres siguen el orden de los dibujos en game/art/character.ts. */
 const NAMES: Record<Key, string[]> = {
   skin: ['Durazno', 'Clara', 'Trigueña', 'Morena', 'Oscura', 'Rosada'],
-  style: ['Corto', 'Largo', 'Melena', 'Rodete', 'Rulos', 'Afro', 'Cola de caballo', 'En punta', 'Jopo', 'Pelado', 'Rapado al costado', 'Trenzas', 'Cresta', 'Flequillo'],
-  hair: ['Negro', 'Castaño', 'Colorado', 'Rubio', 'Canoso', 'Turquesa', 'Rosa', 'Violeta', 'Azul'],
-  outfit: ['Traje', 'Buzo', 'Camisa', 'Guardapolvo', 'Chaleco', 'Vestido', 'Remera', 'Campera', 'Jardinero', 'A rayas', 'Camiseta', 'Tapado', ...sold('outfit'), 'Camisa a cuadros', 'Campera de jean', 'Buzo con cierre', 'Pulóver', 'Campera universitaria'],
-  color: ['Amarillo', 'Coral', 'Celeste', 'Verde', 'Lila', 'Rosa', 'Gris', 'Crema', 'Turquesa', 'Oscuro', 'Blanco', 'Azul', 'Oliva', 'Bordó'],
-  pants: ['Jean', 'Gris', 'Marrón', 'Beige', 'Bordó', 'Verde', 'Blanco', 'Negro', 'Jean claro', 'Cargo beige', 'Cargo verde', 'Cargo marrón'],
-  shoes: ['Clásicas', 'Zapatillas negras', 'Zapatillas rojas', 'Botitas azules', 'Botitas verdes', 'Borcegos', 'Botas negras', 'Botas de lluvia', 'Zapatos', 'Sandalias', 'Pantuflas', 'Patines', 'Zapatillas azules', 'Botitas rojas', 'Botitas blancas', 'Botitas negras'],
-  extra: ['Nada', 'Anteojos', 'Anteojos de sol', 'Auriculares', 'Gorra', 'Gorro de lana', 'Barba', 'Flor', 'Bufanda', 'Mochila', 'Corona', ...sold('extra'), 'Gorra gris', 'Gorro violeta', 'Auriculares blancos', 'Gorra azul'],
-  more: ['Nada', 'Mochila', 'Bufanda', 'Capa', 'Morral', 'Guitarra', 'Medalla', 'Moño', 'Pollito', 'Mochila gris', 'Cartera blanca'],
+  style: ['Corto', 'Largo', 'Melena', 'Moño', 'Rizos', 'Afro', 'Cola de caballo', 'En punta', 'Tupé', 'Calvo', 'Rapado a los lados', 'Trenzas', 'Cresta', 'Flequillo'],
+  hair: ['Negro', 'Castaño', 'Pelirrojo', 'Rubio', 'Canoso', 'Turquesa', 'Rosa', 'Violeta', 'Azul'],
+  outfit: ['Traje', 'Sudadera', 'Camisa', 'Bata', 'Chaleco', 'Vestido', 'Camiseta', 'Chaqueta', 'Overol', 'A rayas', 'Uniforme de fútbol', 'Abrigo', ...sold('outfit'), 'Camisa a cuadros', 'Chaqueta de jean', 'Sudadera con cierre', 'Suéter', 'Chaqueta universitaria'],
+  color: ['Amarillo', 'Coral', 'Celeste', 'Verde', 'Lila', 'Rosa', 'Gris', 'Crema', 'Turquesa', 'Oscuro', 'Blanco', 'Azul', 'Oliva', 'Vino'],
+  pants: ['Jean', 'Gris', 'Marrón', 'Beige', 'Vino', 'Verde', 'Blanco', 'Negro', 'Jean claro', 'Cargo beige', 'Cargo verde', 'Cargo marrón'],
+  shoes: ['Clásicas', 'Zapatillas negras', 'Zapatillas rojas', 'Botines azules', 'Botines verdes', 'Botas militares', 'Botas negras', 'Botas de lluvia', 'Zapatos', 'Sandalias', 'Pantuflas', 'Patines', 'Zapatillas azules', 'Botines rojos', 'Botines blancos', 'Botines negros'],
+  extra: ['Nada', 'Lentes', 'Lentes de sol', 'Auriculares', 'Gorra', 'Gorro de lana', 'Barba', 'Flor', 'Bufanda', 'Mochila', 'Corona', ...sold('extra'), 'Gorra gris', 'Gorro violeta', 'Auriculares blancos', 'Gorra azul'],
+  more: ['Nada', 'Mochila', 'Bufanda', 'Capa', 'Morral', 'Guitarra', 'Medalla', 'Lazo', 'Pollito', 'Mochila gris', 'Bolso blanco'],
   gender: ['Masculino', 'Femenino', 'Personalizado'], build: ['Muy delgada', 'Delgada', 'Media', 'Robusta', 'Muy robusta'], height: [], mood: ['Tranquila', 'Contenta', 'Sonriente', 'Risueña', 'Pensativa', 'Sorprendida', 'Enojada', 'Triste'],
 };
 /** Bufanda y mochila ahora son extras: así se pueden llevar junto con un accesorio. */
@@ -77,7 +77,7 @@ export function Creator({ title, action, onDone, onClose, recover = false }: { t
     <div className={`swatches ${k === 'color' ? '' : 'large'}`} role="group" aria-label={label}>{options(k).map((i) => <button type="button" key={i} aria-pressed={look[k] === i} aria-label={NAMES[k][i]} title={NAMES[k][i]} style={{ '--a': SWATCHES[k][i][0], '--b': SWATCHES[k][i][1] } as React.CSSProperties} onClick={() => set({ [k]: i })}><i />{k !== 'color' && <span>{NAMES[k][i]}</span>}</button>)}</div>
   );
   const shop = (k: 'outfit' | 'extra') => CLOTHES.some((c) => c.part === k && !wardrobe.includes(c.id)) && <p className="hint">Hay más para comprar con monedas en La Moda, la tienda de la ciudad.</p>;
-  const covered = ['Vestido', 'Camiseta', 'Esmoquin', 'Kimono', 'Traje espacial'].includes(NAMES.outfit[look.outfit]);
+  const covered = ['Vestido', 'Uniforme de fútbol', 'Esmoquin', 'Kimono', 'Traje espacial'].includes(NAMES.outfit[look.outfit]);
   const body: Record<Tab, () => ReactNode> = {
     general: () => <>
       <label htmlFor="av-name">Tu nombre</label>
@@ -103,13 +103,13 @@ export function Creator({ title, action, onDone, onClose, recover = false }: { t
     <section className={`maker box ${big ? 'big' : ''}`} role="dialog" aria-label={title}>
       <header>
         <span className="badge"><Glyph name="hanger" size={36} /></span>
-        <div className="grow"><h2>{title}</h2><p>Personalizá tu avatar y comenzá tu historia en La Ofi</p></div>
+        <div className="grow"><h2>{title}</h2><p>Personaliza tu avatar y comienza tu historia en La Ofi</p></div>
         {onClose && <button type="button" className="close" aria-label="Cerrar" onClick={() => { play('click'); onClose(); }}>X</button>}
       </header>
       <div className="look">
         <div className="podium" {...spin}>
           <i className="ground" /><Doll id={id} yaw={yaw} live />
-          <button type="button" className="at tl" aria-label={big ? 'Ver más chico' : 'Ver en grande'} title={big ? 'Ver más chico' : 'Ver en grande'} aria-pressed={big} onClick={() => { play('click'); setBig(!big); }}><Glyph name="expand" /></button>
+          <button type="button" className="at tl" aria-label={big ? 'Ver más pequeño' : 'Ver en grande'} title={big ? 'Ver más pequeño' : 'Ver en grande'} aria-pressed={big} onClick={() => { play('click'); setBig(!big); }}><Glyph name="expand" /></button>
           <button type="button" className="at tr" aria-label="Al azar" title="Al azar" onClick={() => { play('click'); random(); }}><Glyph name="dice" /></button>
           <button type="button" className="at bl" aria-label="Girar a la izquierda" title="Girar" onClick={() => { play('click'); setStep(step - 1); }}><Glyph name="left" /></button>
           <button type="button" className="at br" aria-label="Girar a la derecha" title="Girar" onClick={() => { play('click'); setStep(step + 1); }}><Glyph name="right" /></button>

@@ -54,10 +54,10 @@ export async function createApp({ rooms, webDir, allowedOrigins = [], behindProx
   /** El personaje, sin estar en ninguna sala: con solo el código lo consulta; con nombre y aspecto, lo crea o lo cambia. */
   function me(raw: object | null, req: IncomingMessage, res: ServerResponse) {
     const ask = parseMessage({ ...raw, type: raw && 'name' in raw ? 'player.join' : 'player.recall' });
-    if (ask?.type !== 'player.join' && ask?.type !== 'player.recall') return json(res, 400, { error: 'Revisá el nombre' });
+    if (ask?.type !== 'player.join' && ask?.type !== 'player.recall') return json(res, 400, { error: 'Revisa el nombre' });
     const key = rooms.cardOf(ask.token), { people } = rooms;
     if (ask.type === 'player.join') {
-      if (!people.get(key) && !mayCreate(visitor(req), born, PEOPLE_PER_HOUR)) return json(res, 429, { error: 'Probá de nuevo en un rato' });
+      if (!people.get(key) && !mayCreate(visitor(req), born, PEOPLE_PER_HOUR)) return json(res, 429, { error: 'Prueba de nuevo en un rato' });
       const p = people.ensure(key, ask.name, ask.look, Date.now());
       Object.assign(p, { name: ask.name, look: wearable(ask.look, p.wardrobe), seen: Date.now() }); people.touch(key);
     }
@@ -74,8 +74,8 @@ export async function createApp({ rooms, webDir, allowedOrigins = [], behindProx
       let raw: { name?: unknown } | null; try { raw = JSON.parse(body); } catch { raw = null; }
       if (path === '/api/me') return me(raw, req, res);
       const name = cleanText(raw?.name, MAX.room);
-      if (!name) return json(res, 400, { error: 'Poné un nombre para la sala' });
-      if (!mayCreate(visitor(req), created, ROOMS_PER_HOUR)) return json(res, 429, { error: 'Creaste muchas salas seguidas. Probá en un rato' });
+      if (!name) return json(res, 400, { error: 'Escribe un nombre para la sala' });
+      if (!mayCreate(visitor(req), created, ROOMS_PER_HOUR)) return json(res, 429, { error: 'Creaste muchas salas seguidas. Prueba en un rato' });
       const room = await rooms.create(name);
       return room ? json(res, 201, { code: room.state.code }) : json(res, 503, { error: 'No entran más salas por ahora' });
     }

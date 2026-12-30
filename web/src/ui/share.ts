@@ -5,5 +5,5 @@ export const inviteLink = (code: string) => `${location.origin}/?sala=${code}`;
 export const isLocal = () => ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 export async function share(store: RoomStore) {
   const link = inviteLink(store.code!);
-  try { await navigator.clipboard.writeText(link); store.notice('Link copiado'); } catch { store.notice(`Copiá este link: ${link}`); }
+  try { await navigator.clipboard.writeText(link); store.notice('Enlace copiado'); } catch { store.notice(`Copia este enlace: ${link}`); }
 }

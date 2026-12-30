@@ -11,3 +11,7 @@ export * from './life';
 export * from './people';
 export * from './tempo';
 export * from './places';
+export * from './nueva';
+export * from './casas';
+export * from './locales';
+export * from './muebles';

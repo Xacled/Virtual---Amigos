@@ -85,7 +85,7 @@ const cat = (n: number): Model => ({ w: 18, d: 10, h: 18, frames: 7, draw: (k, f
 
 const truck: Model = { w: 64, d: 32, h: 42, draw: (k) => {
   for (const x of [8, 18, 52]) for (const y of [5, 26]) k.join(() => k.rod([x, y - 1.4, 4], [x, y + 1.4, 4], 4, TIRE).rod([x, y + 1.4, 4], [x, y + 1.8, 4], 2.2, '#c3c7d4'));
-  k.box(0, 5, 5, 63, 21, 2.4, '#33354e'); container(k, 0, 4, 7.4, '#3a8a84', 'FLETES', 43, 23);
+  k.box(0, 5, 5, 63, 21, 2.4, '#33354e'); container(k, 0, 4, 7.4, '#3a8a84', 'CARGA', 43, 23);
   k.soft(45, 4.6, 6, 18, 22, 22, '#d9504f', 1.8, { s: art(18, 22, null, (a) => a.p(4, 3, 10.4, 7.4, GLASS).line(6, 9, 9, 4, '#6f86ad', 1).r(3, 12.4, 12.4, 0.34, dk('#d9504f', 0.6)).r(4.4, 14, 2.4, 0.7, STEEL)), e: art(22, 22, null, (a) => a.p(2, 3, 18, 8, GLASS).line(5, 10, 10, 4, '#6f86ad', 1.2).p(6, 13.4, 10, 3.4, '#4b4d63').p(1.6, 14, 3, 2.2, '!#fff3c4').p(17.4, 14, 3, 2.2, '!#fff3c4').r(0.6, 18.4, 20.8, 2, STEEL)) }).box(46, 6, 28, 12, 18, 3.4, '#d9504f');
 } };
 const STEEL = '#aeb4c2';

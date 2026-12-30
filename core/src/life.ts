@@ -1,4 +1,6 @@
-import { CITY, HOUSES, NPCS } from './city';
+import { CITY, HOUSES } from './city';
+import { NPCS, venueAt } from './locales';
+import type { Tile } from './types';
 import type { AvatarLook, Order, Profile } from './types';
 
 /** La vida en la ciudad: cuánto se gana, qué se pesca, a dónde se reparte y qué se vende. Las reglas las aplica la sala. */
@@ -12,8 +14,8 @@ export interface Cloth { id: string; part: 'outfit' | 'extra'; index: number; na
 const cloth = (part: Cloth['part'], index: number, name: string, price: number): Cloth => ({ id: `${part}-${index}`, part, index: FREE[part] + index, name, price });
 /** Lo que vende La Moda. El orden sigue al de los dibujos en web/src/game/art/character.ts. */
 export const CLOTHES: Cloth[] = [
-  cloth('outfit', 0, 'Poncho', 120), cloth('outfit', 1, 'Campera de cuero', 260), cloth('outfit', 2, 'Esmoquin', 420), cloth('outfit', 3, 'Piloto amarillo', 160), cloth('outfit', 4, 'Kimono', 320), cloth('outfit', 5, 'Traje espacial', 900),
-  cloth('extra', 0, 'Sombrero de gaucho', 140), cloth('extra', 1, 'Gorro de cumpleaños', 80), cloth('extra', 2, 'Orejas de gato', 200), cloth('extra', 3, 'Aureola', 600), cloth('extra', 4, 'Parche de pirata', 110), cloth('extra', 5, 'Alas', 750), cloth('extra', 6, 'Gorro de chef', 130), cloth('extra', 7, 'Gorro de pescador', 90),
+  cloth('outfit', 0, 'Poncho', 120), cloth('outfit', 1, 'Chaqueta de cuero', 260), cloth('outfit', 2, 'Esmoquin', 420), cloth('outfit', 3, 'Impermeable amarillo', 160), cloth('outfit', 4, 'Kimono', 320), cloth('outfit', 5, 'Traje espacial', 900),
+  cloth('extra', 0, 'Sombrero marrón', 140), cloth('extra', 1, 'Gorro de cumpleaños', 80), cloth('extra', 2, 'Orejas de gato', 200), cloth('extra', 3, 'Aureola', 600), cloth('extra', 4, 'Parche de pirata', 110), cloth('extra', 5, 'Alas', 750), cloth('extra', 6, 'Gorro de chef', 130), cloth('extra', 7, 'Gorro de pescador', 90),
 ];
 /** Lo puede usar: es para todos, o lo compró. */
 export const allowed = (part: Cloth['part'], n: number, wardrobe: string[]) => { const c = CLOTHES.find((x) => x.part === part && x.index === n); return !c || wardrobe.includes(c.id); };
@@ -26,8 +28,8 @@ export function wearable(look: AvatarLook, wardrobe: string[]): AvatarLook {
 /** Lo que puede salir del agua. weight = qué tan seguido. */
 export interface Catch { id: string; icon: string; name: string; /** Con su artículo, para los avisos. */ a: string; price: number; weight: number }
 export const CATCHES: Catch[] = [
-  { id: 'bota', icon: '👢', name: 'Bota vieja', a: 'una bota vieja', price: 1, weight: 14 }, { id: 'mojarrita', icon: '🐟', name: 'Mojarrita', a: 'una mojarrita', price: 3, weight: 30 },
-  { id: 'pejerrey', icon: '🐠', name: 'Pejerrey', a: 'un pejerrey', price: 5, weight: 22 }, { id: 'cangrejo', icon: '🦀', name: 'Cangrejo', a: 'un cangrejo', price: 6, weight: 14 },
+  { id: 'bota', icon: '👢', name: 'Bota vieja', a: 'una bota vieja', price: 1, weight: 14 }, { id: 'mojarrita', icon: '🐟', name: 'Sardina', a: 'una sardina', price: 3, weight: 30 },
+  { id: 'pejerrey', icon: '🐠', name: 'Trucha', a: 'una trucha', price: 5, weight: 22 }, { id: 'cangrejo', icon: '🦀', name: 'Cangrejo', a: 'un cangrejo', price: 6, weight: 14 },
   { id: 'corvina', icon: '🐡', name: 'Corvina', a: 'una corvina', price: 10, weight: 12 }, { id: 'pulpo', icon: '🐙', name: 'Pulpo', a: 'un pulpo', price: 18, weight: 6 }, { id: 'dorado', icon: '🏆', name: 'Dorado gigante', a: 'un dorado gigante', price: 60, weight: 2 },
 ];
 export function pickCatch(k: number): Catch { let left = k * CATCHES.reduce((n, c) => n + c.weight, 0); return CATCHES.find((c) => (left -= c.weight) < 0) ?? CATCHES[0]; }
@@ -38,34 +40,39 @@ export const FISHING = { min: 4000, max: 11_000, window: 2400 } as const;
 export interface Treat { id: string; icon: string; name: string; /** Con su artículo, para los globos. */ a: string; price: number; /** Se come o se toma; si no, solo se lleva en la mano. */ eat: boolean }
 const eat = (id: string, icon: string, name: string, a: string, price: number): Treat => ({ id, icon, name, a, price, eat: true }), hold = (...x: Parameters<typeof eat>): Treat => ({ ...eat(...x), eat: false });
 export const TREATS: Treat[] = [
-  eat('cafe', '☕', 'Café', 'un café', 4), eat('mila', '🍟', 'Milanesa con papas', 'una milanesa con papas', 14), eat('bife', '🥩', 'Bife de chorizo', 'un bife de chorizo', 18), eat('noquis', '🍝', 'Ñoquis', 'unos ñoquis', 12), eat('muzza', '🍕', 'Porción de muzzarella', 'una porción de muzza', 9), eat('flan', '🍮', 'Flan mixto', 'un flan mixto', 8),
-  eat('pochoclos', '🍿', 'Pochoclos', 'unos pochoclos', 8), eat('gaseosa', '🥤', 'Gaseosa', 'una gaseosa', 5), eat('trago', '🍹', 'Trago con sombrillita', 'un trago', 10), eat('agua', '💧', 'Agua fresca', 'un agua', 3),
-  eat('caramelos', '🍬', 'Caramelos', 'unos caramelos', 3), eat('alfajor', '🍫', 'Alfajor triple', 'un alfajor', 5), eat('helado', '🍦', 'Helado de dulce de leche', 'un helado', 7), eat('granizado', '🍧', 'Helado de frutilla', 'un helado de frutilla', 7),
-  eat('chori', '🌭', 'Choripán', 'un choripán', 10), eat('licuado', '🍓', 'Licuado de frutilla', 'un licuado', 8), eat('coco', '🥥', 'Agua de coco', 'un coco', 9), eat('medialuna', '🥐', 'Medialuna', 'una medialuna', 4), eat('dona', '🍩', 'Dona glaseada', 'una dona', 6),
+  eat('cafe', '☕', 'Café', 'un café', 4), eat('mila', '🍟', 'Milanesa con papas', 'una milanesa con papas', 14), eat('bife', '🥩', 'Filete a la parrilla', 'un filete a la parrilla', 18), eat('noquis', '🍝', 'Ñoquis', 'unos ñoquis', 12), eat('muzza', '🍕', 'Porción de pizza', 'una porción de pizza', 9), eat('flan', '🍮', 'Flan con crema', 'un flan con crema', 8),
+  eat('pochoclos', '🍿', 'Palomitas', 'unas palomitas', 8), eat('gaseosa', '🥤', 'Refresco', 'un refresco', 5), eat('trago', '🍹', 'Cóctel con sombrilla', 'una bebida', 10), eat('agua', '💧', 'Agua fresca', 'un agua', 3),
+  eat('caramelos', '🍬', 'Caramelos', 'unos caramelos', 3), eat('alfajor', '🍫', 'Chocolate', 'un chocolate', 5), eat('helado', '🍦', 'Helado de caramelo', 'un helado', 7), eat('granizado', '🍧', 'Helado de fresa', 'un helado de fresa', 7),
+  eat('chori', '🌭', 'Hot dog', 'un hot dog', 10), eat('licuado', '🍓', 'Licuado de fresa', 'un licuado', 8), eat('coco', '🥥', 'Agua de coco', 'un coco', 9), eat('medialuna', '🥐', 'Croissant', 'un croissant', 4), eat('dona', '🍩', 'Dona glaseada', 'una dona', 6),
+  eat('manzana', '🍎', 'Manzana', 'una manzana', 3), eat('jugo', '🧃', 'Jugo de naranja', 'un jugo', 5), eat('sandwich', '🥪', 'Sándwich', 'un sándwich', 9), eat('ramen', '🍜', 'Ramen', 'un ramen', 13), eat('sushi', '🍣', 'Sushi', 'un plato de sushi', 15), eat('te', '🍵', 'Té verde', 'un té verde', 4),
+  eat('burger', '🍔', 'Hamburguesa', 'una hamburguesa', 12), eat('papas', '🍟', 'Papas fritas', 'unas papas fritas', 7), eat('paleta', '🍭', 'Paleta dulce', 'una paleta', 4),
+  hold('globo', '🎈', 'Globo', 'un globo', 6), hold('cometa', '🪁', 'Cometa', 'una cometa', 18), hold('peluche', '🧸', 'Peluche', 'un peluche', 30),
   hold('rosa', '🌹', 'Rosa', 'una rosa', 10), hold('cactus', '🌵', 'Cactus', 'un cactus', 15), hold('ramo', '💐', 'Ramo de flores', 'un ramo de flores', 25), hold('ficha', '🎮', 'Ficha', 'una ficha', 5),
 ];
 export const STALLS: Record<string, { name: string; items: string[] }> = {
-  cafe: { name: 'Cafetería del Bife', items: ['cafe', 'medialuna'] }, resto: { name: 'Bodegón El Buen Bife', items: ['mila', 'bife', 'muzza', 'noquis', 'flan', 'gaseosa'] }, cine: { name: 'Pochoclería', items: ['pochoclos', 'gaseosa'] }, disco: { name: 'Barra de la disco', items: ['trago', 'gaseosa', 'agua'] },
-  kiosco: { name: 'Kiosco de Pocha', items: ['caramelos', 'alfajor', 'gaseosa'] }, helado: { name: 'Helados Chiche', items: ['helado', 'granizado'] }, chori: { name: 'Choripanes del Tano', items: ['chori', 'gaseosa'] }, playa: { name: 'Bar de Marea', items: ['licuado', 'coco', 'agua'] },
-  pan: { name: 'Panadería', items: ['medialuna', 'dona'] }, flores: { name: 'Flores', items: ['rosa', 'cactus', 'ramo'] }, juegos: { name: 'Jueguitos', items: ['ficha'] },
+  cafe: { name: 'Cafetería El Buen Sabor', items: ['cafe', 'medialuna'] }, resto: { name: 'Restaurante El Buen Sabor', items: ['mila', 'bife', 'muzza', 'noquis', 'flan', 'gaseosa'] }, cine: { name: 'Palomitas', items: ['pochoclos', 'gaseosa'] }, disco: { name: 'Barra de la disco', items: ['trago', 'gaseosa', 'agua'] },
+  kiosco: { name: 'Kiosco de Pocha', items: ['caramelos', 'alfajor', 'gaseosa'] }, helado: { name: 'Helados Chiche', items: ['helado', 'granizado'] }, chori: { name: 'Hot dogs de Toni', items: ['chori', 'gaseosa'] }, playa: { name: 'Bar de Marea', items: ['licuado', 'coco', 'agua'] },
+  pan: { name: 'Panadería', items: ['medialuna', 'dona'] }, flores: { name: 'Flores', items: ['rosa', 'cactus', 'ramo'] }, juegos: { name: 'Juegos', items: ['ficha'] },
+  // Ciudad nueva
+  mercado: { name: 'Mercado de Iris', items: ['manzana', 'jugo', 'sandwich', 'agua'] }, ramen: { name: 'Ramen Kenji', items: ['ramen', 'sushi', 'te'] }, regalos: { name: 'Regalos Violeta', items: ['globo', 'cometa', 'peluche'] }, burger: { name: 'Burger Bruno', items: ['burger', 'papas', 'gaseosa'] }, paletas: { name: 'Helados Nina', items: ['paleta', 'helado', 'granizado'] },
 };
 /** Cuánto dura en la mano, en ms, y hasta dónde se puede invitar, en baldosas. */
 export const TREAT_MS = 45_000, INVITE = 6;
 
 /** A quién se le puede llevar un pedido. */
-export interface Drop { name: string; where: string; x: number; y: number }
+export interface Drop { name: string; where: string; x: number; y: number; /** Está adentro de un local: por dónde se entra. */ door?: Tile }
 const FAMILIES = ['los Pereyra', 'los Gómez', 'la familia Bit', 'los Acosta', 'los Ledesma', 'los Quiroga'];
-const TO: Record<string, string> = { 'npc-muni': 'Municipalidad', 'npc-terminal': 'Terminal de Colectivos', 'npc-cine': 'Cine Pixel', 'npc-puerta': 'Discoteca Bit', 'npc-libros': 'Biblioteca', 'npc-fabrica': 'Zona Industrial', 'npc-noria': 'Playa', 'npc-helado': 'Plaza Central', 'npc-kiosco': 'Plaza Central', 'npc-barrio': 'Barrio Los Ceibos', 'npc-mozo': 'El Buen Bife' };
+const TO: Record<string, string> = { 'npc-muni': 'Municipalidad', 'npc-terminal': 'Terminal de Autobuses', 'npc-cine': 'Cine Pixel', 'npc-puerta': 'Discoteca Bit', 'npc-libros': 'Biblioteca', 'npc-fabrica': 'Zona Industrial', 'npc-noria': 'Playa', 'npc-helado': 'Plaza Central', 'npc-kiosco': 'Plaza Central', 'npc-barrio': 'Barrio Los Pinos', 'npc-mozo': 'El Buen Sabor' };
 export const DROPS: Drop[] = [
-  ...HOUSES.map(([x, y], i) => ({ name: FAMILIES[i], where: 'Barrio Los Ceibos', x: CITY + x + 2, y: y + 3 })),
-  ...NPCS.filter((n) => TO[n.id]).map((n) => ({ name: n.name, where: TO[n.id], x: n.x, y: n.y })),
+  ...HOUSES.map((c, i) => ({ name: FAMILIES[i], where: 'Barrio Los Pinos', x: CITY + c.x + 2, y: c.y + c.h - 1 })),
+  ...NPCS.filter((n) => TO[n.id]).map((n) => ({ name: n.name, where: TO[n.id], x: n.x, y: n.y, ...(venueAt(n.x) && { door: venueAt(n.x)!.out }) })),
 ];
 export const TANO = NPCS.find((n) => n.id === 'npc-chori')!, ANCHOA = NPCS.find((n) => n.id === 'npc-pesca')!;
-const MEALS = ['Un choripán', 'Dos choripanes', 'Un chori completo', 'Un sánguche de bondiola', 'Una docena de empanadas'];
+const MEALS = ['Un hot dog', 'Dos hot dogs', 'Un hot dog completo', 'Un sándwich de cerdo', 'Una docena de empanadas'];
 /** Arma un pedido. a y b son azar entre 0 y 1; date, la hora real. */
 export function makeOrder(a: number, b: number, date: number, last?: number): Order {
   const options = DROPS.map((_, i) => i).filter((i) => i !== last), to = options[Math.floor(a * options.length)], d = DROPS[to];
-  const far = Math.abs(d.x - TANO.x) + Math.abs(d.y - TANO.y), pay = Math.round(8 + far * 0.22);
+  const at = d.door ?? d, far = Math.abs(at.x - TANO.x) + Math.abs(at.y - TANO.y) + (d.door ? 12 : 0), pay = Math.round(8 + far * 0.22);
   return { to, what: MEALS[Math.floor(b * MEALS.length)], pay, tip: Math.round(pay * 0.4), until: date + Math.round((far / 6.8) * 1.6 + 9) * 1000 };
 }
 

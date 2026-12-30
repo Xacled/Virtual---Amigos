@@ -80,13 +80,13 @@ export class RoomStore {
   }
   /** Crea tu personaje o lo cambia. Devuelve el motivo si no se pudo. */
   async saveMe(name: string, look: AvatarLook): Promise<string | null> {
-    try { const r = await askMe({ token: this.token, name, look }); if (!r.profile) return r.error ?? 'No se pudo guardar'; this.profile = r.profile; this.ping(); return null; } catch { return 'Sin conexión. Probá de nuevo'; }
+    try { const r = await askMe({ token: this.token, name, look }); if (!r.profile) return r.error ?? 'No se pudo guardar'; this.profile = r.profile; this.ping(); return null; } catch { return 'Sin conexión. Prueba de nuevo'; }
   }
   /** Cambia al personaje de ese código, si existe. */
   async recover(raw: string): Promise<boolean> {
     const c = typedKey(raw), fail = (why: string) => { this.recoverError = why; this.ping(); return false; };
     if (!c) return fail('Ese código no está completo');
-    let found: Profile | null; try { found = (await askMe({ token: c })).profile; } catch { return fail('Sin conexión. Probá de nuevo'); }
+    let found: Profile | null; try { found = (await askMe({ token: c })).profile; } catch { return fail('Sin conexión. Prueba de nuevo'); }
     if (!found) return fail('No hay ningún personaje con ese código');
     this.token = c; try { localStorage.setItem(KEY, c); } catch { /* sin almacenamiento */ }
     this.profile = found; this.recoverError = ''; this.ping(); return true;
@@ -94,6 +94,7 @@ export class RoomStore {
 
   /** La hora del servidor: los relojes de tus amigos pueden no coincidir. */
   now() { return Date.now() + this.skew; }
+  get myHome() { return this.state?.homes.find((h) => h.owner === this.owner) ?? null; }
   get myDesk() { return this.state?.desks.find((d) => d.owner === this.owner) ?? null; }
 
   /** Con enter, entra apenas abre. Sin eso, primero muestra quién está. */
@@ -192,8 +193,8 @@ async function askMe(body: object): Promise<{ profile: Profile | null; error?: s
 /** Pide una sala nueva y devuelve su código. */
 export async function createRoom(name: string): Promise<string> {
   let res: Response;
-  try { res = await fetch('/api/rooms', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }) }); } catch { throw new Error('No hay conexión con el juego. Fijate que esté prendido.'); }
+  try { res = await fetch('/api/rooms', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }) }); } catch { throw new Error('No hay conexión con el juego. Revisa que esté encendido.'); }
   const body = (await res.json().catch(() => ({}))) as { code?: string; error?: string };
-  if (!body.code) throw new Error(body.error ?? 'No se pudo crear la sala. Probá de nuevo.');
+  if (!body.code) throw new Error(body.error ?? 'No se pudo crear la sala. Prueba de nuevo.');
   return body.code;
 }

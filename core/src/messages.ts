@@ -1,10 +1,12 @@
 import { CLOTHES, TREATS } from './life';
+import { HOME_LIST, HOME_SEAT } from './casas';
+import { GROUNDS, onSale, type Turn, WALLS } from './muebles';
 import { DESKS, SEATS } from './office';
-import type { AvatarLook, ClientMessage, Dance, Emote, Facing, Reaction, TrackId, VoiceMode, VoiceSignal } from './types';
+import type { AvatarLook, ClientMessage, Dance, Emote, Facing, HomeId, Reaction, Spot, TrackId, VoiceMode, VoiceSignal } from './types';
 
 export const TRACKS: { id: TrackId; name: string }[] = [
   { id: 'cumbia', name: 'Cumbia pixelada' }, { id: 'regueton', name: 'Reguetón de oficina' },
-  { id: 'synth', name: 'Synth de medianoche' }, { id: 'lofi', name: 'Lo-fi para bajar un cambio' },
+  { id: 'synth', name: 'Synth de medianoche' }, { id: 'lofi', name: 'Lo-fi para relajarse' },
 ];
 /** Cantidad de opciones del creador de personajes. */
 export const AVATAR_OPTIONS = { skin: 6, hair: 9, style: 14, outfit: 23, color: 14, pants: 12, extra: 23, shoes: 16, more: 11, gender: 3, build: 5, height: 11, mood: 8 } as const;
@@ -49,6 +51,13 @@ function signal(raw: unknown): VoiceSignal | null {
     ? { n, kind, candidate, mid: typeof mid === 'string' ? mid.slice(0, 16) : null, line: Number.isInteger(line) ? (line as number) : null } : null;
 }
 
+const itemId = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0 && (v as number) < 1000;
+function spot(raw: unknown): Spot | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const { level, x, y, turn } = raw as Record<string, unknown>;
+  return (level === 1 || level === 2) && [x, y].every((n) => typeof n === 'number' && Number.isInteger(n * 2) && n >= 0 && (n as number) < 50) && [0, 1, 2, 3].includes(turn as number) ? { level, x: x as number, y: y as number, turn: turn as Turn } : null;
+}
+
 /** Valida un mensaje que llega de afuera. Devuelve null si no es válido. */
 export function parseMessage(raw: unknown): ClientMessage | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -69,7 +78,7 @@ export function parseMessage(raw: unknown): ClientMessage | null {
     case 'player.move':
       return Number.isFinite(m.x) && Number.isFinite(m.y) && FACINGS.includes(m.facing as Facing)
         ? { type: 'player.move', x: m.x as number, y: m.y as number, facing: m.facing as Facing, moving: m.moving === true, run: m.run === true } : null;
-    case 'player.sit': return Number.isInteger(m.seat) && SEATS[m.seat as number] ? { type: 'player.sit', seat: m.seat as number } : null;
+    case 'player.sit': return Number.isInteger(m.seat) && (SEATS[m.seat as number] || (m.seat as number) >= HOME_SEAT) ? { type: 'player.sit', seat: m.seat as number } : null;
     case 'player.emote': return m.emote === null || EMOTES.includes(m.emote as Emote) ? { type: 'player.emote', emote: m.emote as Emote | null } : null;
     case 'player.say': { const text = cleanText(m.text, MAX.say); return text ? { type: 'player.say', text } : null; }
     case 'player.five': return playerId(m.id) ? { type: 'player.five', id: m.id } : null;
@@ -77,6 +86,16 @@ export function parseMessage(raw: unknown): ClientMessage | null {
     case 'player.answer': return playerId(m.id) && typeof m.yes === 'boolean' ? { type: 'player.answer', id: m.id, yes: m.yes } : null;
     case 'player.roll': case 'player.kick': case 'player.score': case 'player.fireworks': return { type: m.type };
     case 'work.order': case 'work.deliver': case 'work.leave': case 'work.cast': case 'work.pull': case 'work.sell': return { type: m.type };
+    case 'work.unhome': return { type: 'work.unhome' };
+    case 'work.lock': return typeof m.locked === 'boolean' ? { type: 'work.lock', locked: m.locked } : null;
+    case 'work.put': {
+      const at = spot(m.at); if (!at) return null;
+      return itemId(m.id) ? { type: 'work.put', id: m.id, at } : typeof m.kind === 'string' && onSale(m.kind) ? { type: 'work.put', kind: m.kind, at } : null;
+    }
+    case 'work.store': case 'work.resell': return itemId(m.id) ? { type: m.type, id: m.id } : null;
+    case 'work.paint': return (m.level === 1 || m.level === 2) && (m.part === 'wall' || m.part === 'floor') && (m.style === null || (m.part === 'wall' ? WALLS : GROUNDS).some((f) => f.id === m.style)) ? { type: 'work.paint', level: m.level, part: m.part, style: m.style as string | null } : null;
+    case 'work.tidy': return m.how === 'empty' || m.how === 'stock' ? { type: 'work.tidy', how: m.how } : null;
+    case 'work.home': return HOME_LIST.some((h) => h.id === m.home) ? { type: 'work.home', home: m.home as HomeId } : null;
     case 'work.buy': return CLOTHES.some((c) => c.id === m.item) ? { type: 'work.buy', item: m.item as string } : null;
     case 'work.treat': return TREATS.some((x) => x.id === m.item) && (m.to === undefined || playerId(m.to)) ? { type: 'work.treat', item: m.item as string, ...(m.to !== undefined && { to: m.to as string }) } : null;
     case 'player.voice': return m.voice === null || m.voice === 'open' || m.voice === 'muted' ? { type: 'player.voice', voice: m.voice as VoiceMode | null } : null;

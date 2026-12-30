@@ -26,6 +26,7 @@ export class Rooms {
       if (!f.endsWith('.json') || !isCode(code)) continue;
       if (now - (await stat(this.file(code))).mtimeMs > KEEP_DAYS * DAY) await unlink(this.file(code)); else { this.known.add(code); await this.moveOut(code); }
     }
+    this.people.refund((code) => this.known.has(code));
     this.people.prune(now, KEEP_DAYS, KEEP_PEOPLE_DAYS); await this.savePeople();
   }
 

@@ -3,7 +3,7 @@ import { BAG, COINS, bagSize, newProfile } from './life';
 
 const DAY = 86_400_000, MAX_CARDS = 5000;
 /** Nunca ganó ni compró nada. */
-const idle = (p: Profile) => !p.wardrobe.length && !p.done.order && !p.done.fish && !bagSize(p);
+const idle = (p: Profile) => !p.wardrobe.length && !p.done.order && !p.done.fish && !bagSize(p) && !Object.keys(p.homes ?? {}).length;
 
 /** Los personajes: uno por persona, el mismo en todas las salas. La clave es la huella de su código personal y no se le muestra a nadie. */
 export class People {
@@ -41,10 +41,12 @@ export class People {
       const [last, other] = a.seen > b.seen ? [a, b] : [b, a], same = a.day === b.day, items = { ...last.items };
       for (const [id, n] of Object.entries(other.items)) { const left = BAG - Object.values(items).reduce((x, y) => x + y, 0); if (left > 0) items[id] = (items[id] ?? 0) + Math.min(n, left); }
       // Lo que se regala al empezar se cuenta una sola vez
-      Object.assign(b, { ...last, items, coins: last.coins + Math.max(0, other.coins - COINS.start - COINS.daily), wardrobe: [...new Set([...a.wardrobe, ...b.wardrobe])], done: { order: a.done.order + b.done.order, fish: a.done.fish + b.done.fish }, ...(same && { earned: { order: a.earned.order + b.earned.order, fish: a.earned.fish + b.earned.fish } }) });
+      Object.assign(b, { ...last, items, coins: last.coins + Math.max(0, other.coins - COINS.start - COINS.daily), wardrobe: [...new Set([...a.wardrobe, ...b.wardrobe])], homes: { ...other.homes, ...last.homes }, done: { order: a.done.order + b.done.order, fish: a.done.fish + b.done.fish }, ...(same && { earned: { order: a.earned.order + b.earned.order, fish: a.earned.fish + b.earned.fish } }) });
     }
     this.touch(to);
   }
+  /** Devuelve lo pagado por las casas de salas que ya no existen. */
+  refund(alive: (code: string) => boolean) { for (const [k, p] of this.cards) for (const [code, h] of Object.entries(p.homes ?? {})) if (!alive(code)) { p.coins += h.paid; delete p.homes![code]; this.touch(k); } }
   /** Se van los que nadie usa hace mucho: antes los que nunca hicieron nada. */
   prune(now: number, idleDays: number, days: number) { for (const [k, p] of this.cards) if (!this.online.has(k) && now - p.seen > (idle(p) ? idleDays : days) * DAY) this.drop(k); }
   private drop(key: string) { this.cards.delete(key); this.revs.delete(key); this.dirty = true; }

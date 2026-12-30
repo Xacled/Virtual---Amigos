@@ -15,7 +15,7 @@ const app = await createApp({
   allowedOrigins: ALLOWED_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean),
 });
 app.http.on('error', (e: NodeJS.ErrnoException) => {
-  console.error(e.code === 'EADDRINUSE' ? `El puerto ${PORT} ya está en uso. Cambialo con PORT en .env` : e.message); process.exit(1);
+  console.error(e.code === 'EADDRINUSE' ? `El puerto ${PORT} ya está en uso. Cámbialo con PORT en .env` : e.message); process.exit(1);
 });
 app.http.listen(Number(PORT), HOST, () => console.log(`LA OFI  http://${HOST === '127.0.0.1' ? 'localhost' : HOST}:${PORT}`));
 

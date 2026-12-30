@@ -1,4 +1,4 @@
-import { createContext, useContext, useSyncExternalStore } from 'react';
+import { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react';
 import type { RoomState } from '@la-ofi/core';
 import type { RoomStore } from '../net/store';
 import type { VoiceChat } from '../net/voice';
@@ -12,4 +12,9 @@ export const useStore = () => useContext(StoreContext);
 export function useFrom<T>(get: (s: RoomStore) => T): T { const s = useStore(); return useSyncExternalStore(s.subscribe, () => get(s)); }
 export const useRoom = (): RoomState => useFrom((s) => s.state)!;
 export const usePeople = () => useFrom((s) => s.people);
+export function useNarrow() {
+  const q = '(max-width: 760px)', [on, set] = useState(() => matchMedia(q).matches);
+  useEffect(() => { const m = matchMedia(q), f = () => set(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
+  return on;
+}
 export const useUi = () => useSyncExternalStore(ui.subscribe, () => ui.state);

@@ -36,10 +36,19 @@ La sala manda. El navegador solo adelanta el movimiento propio para que se sient
 | Agregar algo que se pueda usar con E | `THINGS` en `core/src/office.ts` y `onUse` en `web/src/ui/App.tsx` |
 | Cambiar la ciudad: calles, zonas, locales, muebles, personajes | `core/src/city.ts` |
 | Dibujar un mueble nuevo | `web/src/game/art/hd/indoor.ts`, u `hd/outdoor.ts` y `hd/coast.ts` si es de la ciudad; después `npm run atlas` |
-| Cambiar el suelo de la ciudad, las torres y los carteles | `web/src/game/art/city.ts` |
+| Cambiar el suelo de afuera (calles, veredas, pasto, arena, mar) | `web/src/game/art/suelo.ts`; se muestra por pedazos desde `web/src/game/Terrain.ts` |
+| Cambiar restaurante, cine, discoteca o biblioteca por dentro | `core/src/locales.ts` (cada uno es un mapa aparte: muebles, asientos, puerta y personajes); paredes y pisos en `web/src/game/art/locales.ts` |
+| Cambiar las fachadas de esos cuatro | `web/src/game/art/frentes.ts` |
+| Dibujar muebles de la discoteca | `web/src/game/art/hd/club.ts`; después `npm run atlas` |
+| Cambiar las torres y el suelo de la ciudad | `web/src/game/art/city.ts` |
+| Cambiar los carteles | `web/src/game/art/carteles.ts` |
 | Dibujar casas, negocios y otros edificios | `web/src/game/art/buildings.ts` |
 | Dibujar autos, colectivos y el perro | `web/src/game/art/hd/moving.ts`; después `npm run atlas` |
-| Cambiar por dónde van los autos y el remis | `web/src/game/routes.ts` |
+| Cambiar la ciudad nueva (de prueba, sin viajes: `npm run dev` y agregar `?nueva` a la dirección) | `core/src/nueva.ts` para el mapa y `web/src/game/art/kenney.ts` para los modelos 3D de `arte/kenney`; después `npm run kenney` |
+| Cambiar las casas por dentro: precios, plantas y con qué muebles vienen | `core/src/casas.ts`; los dibujos de paredes, pisos, ventanas y alfombras en `web/src/game/art/texturas.ts` |
+| Sumar un mueble, pared o piso al catálogo de las casas | `core/src/muebles.ts` (nombre, precio, medidas y hacia dónde se gira); el dibujo en `web/src/game/art/hd/home.ts` o `hd/wall.ts`, y después `npm run atlas` |
+| Cambiar cómo se decora una casa | `web/src/game/Decor.ts` en el mapa y `web/src/ui/build.tsx` en los botones; las reglas en `cantPut`, de `core/src/casas.ts` |
+| Cambiar por dónde van los autos y el taxi | `web/src/game/routes.ts` |
 | Cambiar autos, palomas, pelota y fuegos | `web/src/game/CityLife.ts` y `core/src/ball.ts` |
 | Cambiar precios, topes, peces, entregas, puestos o ropa en venta | `core/src/life.ts` |
 | Cambiar las reglas de los trabajos y las compras | `work` en `core/src/room.ts` |
@@ -62,14 +71,14 @@ El arte se dibuja con código. Los muebles y los autos se juntan en una sola ima
 ## Cosas que conviene saber
 
 - El mapa usa coordenadas de baldosas vistas desde arriba. `web/src/game/iso.ts` las pasa a la vista inclinada.
-- Los dos pisos y la ciudad comparten una sola grilla: el segundo piso está corrido 200 baldosas (`F2`) y la ciudad 400 (`CITY`). Los unen el ascensor y la puerta de calle, que en la ciudad da a la parada del remis (`CITY_GATE`).
+- Los dos pisos y la ciudad comparten una sola grilla: el segundo piso está corrido 200 baldosas (`F2`) y la ciudad 400 (`CITY`). Los unen el ascensor y la puerta de calle, que en la ciudad da a la parada del taxi (`CITY_GATE`).
 - Quien atiende un puesto (`kiosk`, `choripan`, `iceCream`, `beachBar`) va en la fila de atrás del mueble, así queda detrás del mostrador.
 - Los personajes viven en `core/src/people.ts`, uno por persona para todas las salas, y se guardan en `personajes.json`. No viajan en `RoomState`: cada uno le llega solo a su dueño, por `drainMail`, y su clave no se muestra nunca. La plata la calcula siempre el servidor.
 - Para vender ropa nueva hay que dibujarla en `character.ts`, subir `AVATAR_OPTIONS` y sumarla a `CLOTHES`, siempre al final: el número de cada prenda es lo que se guarda.
 - La pelota la mueve el servidor. Autos, palomas y mascotas los anima cada navegador por su cuenta, así que no todos los ven en el mismo lugar.
 - El video de YouTube va detrás del mapa, que le abre un hueco con forma de pantalla (`web/src/game/wallScreen.ts`).
 - En desarrollo, la consola del navegador tiene `__store`, `__scene` y `__ui` para mirar qué está pasando.
-- El juego está en español rioplatense. Los nombres del código están en inglés y los comentarios en español.
+- Los textos del juego van en español neutral: sin voseo ni modismos de un solo país. Los nombres del código están en inglés y los comentarios en español.
 
 ## Ideas pendientes
 

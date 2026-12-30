@@ -17,14 +17,17 @@ export class Iso {
   readonly px: Px;
   /** Dónde cae el origen dentro del lienzo. */
   readonly ox: number; readonly oy: number;
-  constructor(readonly w: number, readonly d: number, h: number, below = 1) {
-    this.px = new Px(w + d + 4, Math.ceil((w + d) / 2) + h + below + 3);
-    this.ox = d + 2; this.oy = h + 1;
+  /** k = definición: con 3 dibuja el triple de fino, pero las medidas que recibe siguen siendo las del mapa. `ox` y `oy` van en píxeles del lienzo. */
+  constructor(readonly w: number, readonly d: number, h: number, below = 1, readonly k = 1) {
+    this.px = k === 1 ? new Px(w + d + 4, Math.ceil((w + d) / 2) + h + below + 3) : new Px(Math.ceil(w + d + 2) * k, (Math.ceil((w + d) / 2) + Math.ceil(h) + below + 3) * k);
+    this.ox = k === 1 ? d + 2 : Math.ceil(d + 1) * k; this.oy = k === 1 ? h + 1 : Math.ceil(h + 1) * k;
   }
+  private n(v: number) { return this.k === 1 ? v : Math.round(v * this.k); }
   get canvas() { return this.px.canvas; }
   private sy(sum: number, z: number) { return this.oy + Math.floor(sum / 2) - z; }
   /** Cara de arriba. */
   top(x: number, y: number, z: number, w: number, d: number, c: string) {
+    w = this.n(x + w) - (x = this.n(x)); d = this.n(y + d) - (y = this.n(y)); z = this.n(z);
     for (let s = x - y - d; s < x + w - y; s++) {
       const a = this.sy(x + y + Math.abs(s - (x - y)), z), b = this.sy(x + w + y + d - Math.abs(s - (x + w - y - d)), z);
       if (b >= a) this.px.r(this.ox + s, a, 1, b - a + 1, c);
@@ -33,11 +36,13 @@ export class Iso {
   }
   /** Cara que mira al sur (abajo a la izquierda). Acepta un color o un dibujo de frente, que se inclina. */
   south(x: number, y: number, z: number, w: number, h: number, c: Paint) {
+    w = this.n(x + w) - (x = this.n(x)); y = this.n(y); h = this.n(z + h) - (z = this.n(z));
     for (let i = 0; i < w; i++) this.column(this.ox + x + i - y, this.sy(x + i + y, z) - h, h, c, i);
     return this;
   }
   /** Cara que mira al este (abajo a la derecha). */
   east(x: number, y: number, z: number, d: number, h: number, c: Paint) {
+    d = this.n(y + d) - (y = this.n(y)); x = this.n(x); h = this.n(z + h) - (z = this.n(z));
     for (let i = 0; i < d; i++) this.column(this.ox + x - y - d + i, this.sy(x + y + d - i - 1, z) - h, h, c, i);
     return this;
   }
@@ -53,7 +58,7 @@ export class Iso {
   }
   /** Objeto de frente, parado en un punto: sirve para lo redondo. */
   stand(src: HTMLCanvasElement, x: number, y: number, z = 0) {
-    this.px.img(src, Math.round(this.ox + x - y - src.width / 2), this.sy(x + y, z) - src.height + 1); return this;
+    this.px.img(src, Math.round(this.ox + this.n(x - y) - src.width / 2), this.sy(this.n(x + y), this.n(z)) - src.height + 1); return this;
   }
   outline() { this.px.outline(); return this; }
 }

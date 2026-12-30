@@ -12,7 +12,8 @@ const FLAT = [0.42, 0.6, 0.76, 0.9, 1, 1.1];
 const RAY: V3 = [1, 1, 1], LIGHT = norm([0.06, 0.5, 0.86]);
 /** Color en un punto de una cara, medido desde su esquina de arriba a la izquierda. Con «!» adelante, brilla: no recibe sombra. Vacío = agujero. */
 export type Face = (u: number, v: number) => string | null | undefined;
-export interface Faces { s?: Face; e?: Face; t?: Face }
+/** n = la espalda: se ve solo en los muebles girados. */
+export interface Faces { s?: Face; e?: Face; t?: Face; n?: Face }
 interface Soft { c: V3; r: V3; k: number }
 interface Item { p: Part; soft?: Soft; bevel: number }
 
@@ -38,7 +39,7 @@ export const art = (w: number, h: number, bg: string | null, draw: (a: Art) => v
 /** Vetas de madera en las tres caras; `plank` = ancho de cada tabla. */
 export const wood = (c: string, plank = 0): Faces => {
   const f = (seed: number): Face => (u, v) => { if (plank && v % plank < 0.34) return dk(c, 0.72); const row = Math.floor(v * 1.5), n = rnd(row, Math.floor(u / 6 + rnd(row, seed) * 5) + seed); return n < 0.13 ? dk(c, 0.88) : n > 0.93 ? dk(c, 1.07) : c; };
-  return { t: f(1), s: f(2), e: f(3) };
+  return { t: f(1), s: f(2), e: f(3), n: f(4) };
 };
 /** Ladrillitos, tela rayada, puntitos: para cualquier cara. */
 export const stripes = (a: string, b: string, n: number): Face => (u) => (Math.floor(u / n) % 2 ? b : a);
@@ -50,7 +51,7 @@ export class Kit {
   private put(p: Part, bevel = 0, soft?: Soft) { p.group = this.g; if (!this.held) this.g++; this.items.push({ p, bevel, soft }); return this; }
   /** Lo que se agrega adentro se lee como una sola pieza, sin líneas entre partes. */
   join(f: () => void) { this.held = true; f(); this.held = false; this.g++; return this; }
-  private paint(w: number, d: number, h: number, c: string, f?: Faces) { return !f ? c : (x: number, y: number, z: number) => { const a = Math.abs(x), b = Math.abs(y), e = Math.abs(z), U = ((x + 1) / 2) * w, V = ((y + 1) / 2) * d, Z = ((1 - z) / 2) * h; return (e >= a && e >= b ? f.t?.(U, V) : b >= a ? f.s?.(U, Z) : f.e?.(d - V, Z)) ?? c; }; }
+  private paint(w: number, d: number, h: number, c: string, f?: Faces) { return !f ? c : (x: number, y: number, z: number) => { const a = Math.abs(x), b = Math.abs(y), e = Math.abs(z), U = ((x + 1) / 2) * w, V = ((y + 1) / 2) * d, Z = ((1 - z) / 2) * h; return (e >= a && e >= b ? f.t?.(U, V) : b >= a ? (y > 0 ? f.s : f.n)?.(U, Z) : f.e?.(d - V, Z)) ?? c; }; }
   box(x: number, y: number, z: number, w: number, d: number, h: number, c: string, f?: Faces) { return this.put(box([x + w / 2, y + d / 2, z + h / 2], [w / 2, d / 2, h / 2], this.paint(w, d, h, c, f), 0), 1); }
   /** Caja de bordes redondos: almohadones, plásticos. k = radio. */
   soft(x: number, y: number, z: number, w: number, d: number, h: number, c: string, k = 1.5, f?: Faces) { const o: V3 = [x + w / 2, y + d / 2, z + h / 2], r: V3 = [w / 2, d / 2, h / 2]; return this.put(box(o, r, this.paint(w, d, h, c, f), 0), 0, { c: o, r, k: Math.min(k, ...r) }); }
@@ -62,7 +63,7 @@ export class Kit {
   legs(x: number, y: number, w: number, d: number, h: number, c: string, t = 2) { for (const [a, b] of [[x, y], [x + w - t, y], [x, y + d - t], [x + w - t, y + d - t]]) this.box(a, b, 0, t, t, h, c); return this; }
 }
 /** frames = cuadros de su animación; `draw` recibe cuál es. */
-export interface Model { w: number; d?: number; h: number; frames?: number; draw: (k: Kit, f: number) => void }
+export interface Model { w: number; d?: number; h: number; frames?: number; draw: (k: Kit, f: number) => void; /** Hacia dónde mira: ver `Turn` en core. */ turn?: 0 | 1 | 2 | 3; /** Cambia ancho por fondo, como en un espejo: para lo que va en varias capas. */ swap?: boolean }
 /** Dibujo terminado, en colores RGBA. ox, oy: esquina del fondo de la huella, en píxeles del mapa. */
 export interface Painted { W: number; H: number; px: Uint8ClampedArray; ox: number; oy: number; w: number; d: number }
 
@@ -76,9 +77,19 @@ function soft(s: Soft, o: V3): boolean {
   return false;
 }
 
+/** Pasa un punto (o una dirección, sin medidas) del mueble derecho al girado. */
+function spin({ turn = 0, swap }: Model, [x, y, z]: V3, w = 0, d = 0): V3 { return swap ? [y, x, z] : turn === 1 ? [d - y, x, z] : turn === 2 ? [w - x, d - y, z] : turn === 3 ? [y, w - x, z] : [x, y, z]; }
+/** Lo contrario, para saber qué parte del dibujo se está mirando. */
+const unspin = (m: Model, v: V3) => (m.turn === 1 || m.turn === 3 ? spin({ ...m, turn: m.turn === 1 ? 3 : 1 }, v) : spin(m, v));
+
 export function paintModel(m: Model, f = 0): Painted {
-  const kit = new Kit(); m.draw(kit, f);
-  const PAD = 3, dp = m.d ?? 16, w = m.w + dp + PAD * 2, h = Math.ceil((m.w + dp) / 2) + m.h + PAD * 2, ox = dp + PAD, oy = m.h + PAD, W = w * HD, H = h * HD;
+  const kit = new Kit(), W0 = m.w, D0 = m.d ?? 16, side = !!m.swap || (m.turn ?? 0) % 2 === 1; m.draw(kit, f);
+  if (m.swap || m.turn) for (const i of kit.items) {
+    i.p.c = spin(m, i.p.c, W0, D0); i.p.axes = i.p.axes.map((a) => spin(m, a)) as [V3, V3, V3];
+    if (i.soft) { const { c, r, k } = i.soft, paint = i.p.paint; i.soft = { c: spin(m, c, W0, D0), r: spin(m, r).map(Math.abs) as V3, k }; if (typeof paint !== 'string') i.p.paint = (x, y, z) => paint(...unspin(m, [x, y, z])); }
+  }
+  // Las cajas redondeadas se tocan en la grilla; las demás piezas ya giran con sus ejes.
+  const mw = side ? D0 : W0, dp = side ? W0 : D0, PAD = 3, w = mw + dp + PAD * 2, h = Math.ceil((mw + dp) / 2) + m.h + PAD * 2, ox = dp + PAD, oy = m.h + PAD, W = w * HD, H = h * HD;
   const all = kit.items.map((i) => ({ ...i, r: ready(i.p) })), big = all.filter((a) => a.r.reach > 1.6), depth = new Float32Array(W * H).fill(-1e9), id = new Int16Array(W * H).fill(-1), tones = new Uint8Array(W * H), color: string[] = new Array(W * H), nx = new Float32Array(W * H * 3), add = new Int8Array(W * H);
   const origin = (x: number, y: number): V3 => { const sx = (x + 0.5) / HD - ox, sy = (y + 0.5) / HD - oy; return [sy + sx / 2, sy - sx / 2, 0]; };
   const cast = (a: (typeof all)[number], o: V3) => (a.soft ? soft(a.soft, o) : strike(a.r, o, RAY));
@@ -107,5 +118,5 @@ export function paintModel(m: Model, f = 0): Painted {
       put(k, t < 0 ? inked(toRgb(color[k])) : darken(toRgb(color[k]), FLAT[t]));
     } else { const m2 = near.find((q) => id[q] >= 0); if (m2 !== undefined) put(k, contour(toRgb(color[m2]))); }
   }
-  return { W, H, px, ox, oy, w: m.w, d: dp };
+  return { W, H, px, ox, oy, w: mw, d: dp };
 }

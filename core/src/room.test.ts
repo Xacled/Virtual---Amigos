@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DANCES, danceAt, PLACES, cityAt, AVATAR_DEFAULTS, ANCHOA, ALL_ROOMS, AVATAR_OPTIONS, Ball, CATCHES, CITY, CLOTHES, COINS, DROPS, FISHING, FREE, TANO, makeOrder, pickCatch, CITY_GATE, ENTRANCE, NPCS, People, PITCH, TAPS, tempoOf, PROPS, CORRIDOR, DESKS, F2, FLOORS, MAX_PLAYERS, Room, SEATS, STALLS, THINGS, TREATS, TREAT_MS, buildWalkable, findPath, hearing, isCode, parseMessage, youtubeId } from './index';
+import { VENUES, DISCO_FLOOR, venueAt, CITY_W, floorAt, HOME_LEVELS, HOME_LIST, STOCK, PIECES, cantPut, layoutOf, nearest, roomFor, seatBy, homeAt, newProfile, throughPortal, DANCES, danceAt, PLACES, cityAt, AVATAR_DEFAULTS, ANCHOA, ALL_ROOMS, AVATAR_OPTIONS, Ball, CATCHES, CITY, CLOTHES, COINS, DROPS, FISHING, FREE, TANO, makeOrder, pickCatch, CITY_GATE, ENTRANCE, NPCS, People, PITCH, TAPS, tempoOf, PROPS, CORRIDOR, DESKS, F2, FLOORS, MAX_PLAYERS, Room, SEATS, STALLS, THINGS, TREATS, TREAT_MS, buildWalkable, findPath, hearing, isCode, parseMessage, youtubeId } from './index';
 
 const look = { skin: 0, hair: 0, style: 0, outfit: 0, color: 0 }, token = 'a'.repeat(20);
 const make = () => Room.fresh('ABC234', 'Prueba');
@@ -15,19 +15,19 @@ test('se puede llegar caminando a todas las sillas, salas y cosas', () => {
   for (const [i, s] of SEATS.entries()) assert.ok([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => walk[s.tile.y + b]?.[s.tile.x + a] && findPath(walk, door, { x: s.tile.x + a, y: s.tile.y + b })), `silla ${i}`);
   for (const t of THINGS) assert.ok([[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2]].some(([a, b]) => walk[Math.floor(t.y) + b]?.[Math.floor(t.x) + a]), t.label);
   assert.equal(new Set(SEATS.map((s) => `${s.tile.x},${s.tile.y}`)).size, SEATS.length);
-  assert.equal(FLOORS.length, 3);
+  assert.equal(FLOORS.length, 4 + HOME_LEVELS.length + VENUES.length); FLOORS.forEach((f, i) => { assert.equal(f.id, i + 1); assert.equal(f.x % F2, 0); for (const d of [-24, 0, 60]) assert.equal(floorAt(f.x + d), f); }); for (const l of HOME_LEVELS) assert.equal(floorAt(l.floor.x).x, l.x); assert.equal(floorAt(CITY + CITY_W).id, 3);
   for (const n of NPCS) assert.ok(!walk[n.y][n.x] && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => walk[n.y + b]?.[n.x + a] && findPath(walk, door, { x: n.x + a, y: n.y + b })), n.name);
   for (const t of THINGS) assert.ok([[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2]].some(([a, b]) => { const x = Math.floor(t.x) + a, y = Math.floor(t.y) + b; return walk[y]?.[x] && findPath(walk, door, { x, y }); }), `llegar a ${t.label}`);
   const seen = new Map<string, string>(); for (const f of PROPS) for (let y = f.y; y < f.y + f.h; y++) for (let x = f.x; x < f.x + f.w; x++) { assert.ok(!seen.has(`${x},${y}`), `${f.kind} pisa a ${seen.get(`${x},${y}`)} en ${x},${y}`); seen.set(`${x},${y}`, f.kind); }
   for (const s of SEATS) if (!s.on) assert.ok(!seen.has(`${s.tile.x},${s.tile.y}`), `silla sobre ${seen.get(`${s.tile.x},${s.tile.y}`)}`);
-  for (const r of ALL_ROOMS) for (const x of [0, 1]) assert.ok(walk[r.door.y][r.door.x + x] && walk[r.door.y - 1][r.door.x + x] && walk[r.door.y + 1][r.door.x + x], `puerta tapada: ${r.id}`);
+  for (const r of ALL_ROOMS) for (const x of [0, 1]) assert.ok(walk[r.door.y][r.door.x + x] && walk[r.door.y - 1][r.door.x + x] && (venueAt(r.door.x) || walk[r.door.y + 1][r.door.x + x]), `puerta tapada: ${r.id}`);
 });
 test('una persona, un muñeco; y nadie llena el chat', () => {
   const r = make(); enter(r, 'a'); r.join('a2', { type: 'player.join', name: 'a', look, token }, 'o-a', 0); enter(r, 'b');
   assert.deepEqual(r.twins('a2', 'o-a'), ['a']); assert.deepEqual(r.twins('b', 'o-b'), []);
   const say = (now: number) => r.handle('b', { type: 'player.say', text: 'hola' }, now, 0);
   for (let i = 0; i < 5; i++) assert.equal(say(100), null);
-  assert.match(say(200)!, /Esperá/); assert.equal(heard(r, 'b').length, 5); assert.equal(say(1700), null); assert.match(say(1800)!, /Esperá/);
+  assert.match(say(200)!, /Espera/); assert.equal(heard(r, 'b').length, 5); assert.equal(say(1700), null); assert.match(say(1800)!, /Espera/);
   assert.equal(r.handle('a', { type: 'player.say', text: 'yo sí' }, 200, 0), null);
 });
 test('no se atraviesan paredes ni se salta de lugar', () => {
@@ -109,7 +109,7 @@ test('los mensajes de afuera se validan', () => {
   assert.equal(youtubeId('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=3'), 'dQw4w9WgXcQ');
 });
 test('en la disco se invita a bailar, y si aceptan hacen lo mismo frente a frente', () => {
-  const r = make(), at = (x: number, y: number) => ({ x: CITY + x, y }); enter(r, 'a', at(103.5, 6.8)); enter(r, 'b', at(110.5, 8.8)); enter(r, 'c', at(106.5, 7.8)); enter(r, 'd', { x: 20.5, y: 16 });
+  const r = make(), at = (x: number, y: number) => ({ x: DISCO_FLOOR.x + x, y: DISCO_FLOOR.y + y }); enter(r, 'a', at(-0.5, 0.8)); enter(r, 'b', at(6.5, 2.8)); enter(r, 'c', at(2.5, 1.8)); enter(r, 'd', { x: 20.5, y: 16 });
   const go = (id: string, m: unknown, now = 0) => r.handle(id, parseMessage(m) as never, now, 0), mail = () => r.drainMail().filter((x) => x.m.type === 'invite' || x.m.type === 'duo'), who = (id: string) => r.list().find((p) => p.id === id)!; mail();
   assert.match(go('a', { type: 'player.invite', id: 'd' })!, /discoteca/); assert.match(go('b', { type: 'player.answer', id: 'a', yes: true })!, /venció/);
   assert.equal(go('a', { type: 'player.invite', id: 'b' }), null); assert.deepEqual(mail().map((x) => [x.to, x.m.type]), [['b', 'invite']]); assert.match(go('a', { type: 'player.invite', id: 'b' })!, /Ya invitaste/); assert.match(go('c', { type: 'player.invite', id: 'b' })!, /invitando/);
@@ -167,7 +167,7 @@ test('el cine va aparte de la música', () => {
   go({ type: 'cinema.play', id }, 60); go({ type: 'playlist.remove', id }); assert.ok(r.state.cinema); assert.equal(r.state.films.length, 1);
   assert.equal(new Room(r.save()).state.films.length, 1); go({ type: 'film.remove', id }); assert.equal(r.state.cinema, null); assert.deepEqual(r.state.films, []);
   assert.deepEqual(new Room({ code: 'ABC234', name: 'vieja', desks: [], playlist: [] }).state.films, []);
-  assert.equal(r.handle('a', { type: 'player.fireworks' }, 0, 0), null); assert.ok(r.drainShow()); assert.match(r.handle('a', { type: 'player.fireworks' }, 100, 0)!, /Esperá/);
+  assert.equal(r.handle('a', { type: 'player.fireworks' }, 0, 0), null); assert.ok(r.drainShow()); assert.match(r.handle('a', { type: 'player.fireworks' }, 100, 0)!, /Espera/);
 });
 test('cada cosa y cada personaje se puede usar desde algún lugar', () => {
   // La misma cuenta que hace el mapa para elegir qué ofrecer con la tecla E.
@@ -197,8 +197,8 @@ test('la ficha se crea una vez, paga un premio por día y nadie más la ve', () 
   r.drainMail(); r.join('a', { type: 'player.join', name: 'Ana', look, token }, 'o-a', 0, NOON + DAY); assert.ok(r.drainMail().every((m) => m.to === 'a'));
   assert.equal(r.profile('nadie'), null); assert.ok(!JSON.stringify([r.save(), r.list()]).includes('coins'));
 });
-test('un pedido se toma con el Tano, se entrega en su lugar y se cobra una vez', () => {
-  const r = make(); put(r, 'a', { x: 20.5, y: 16 }); assert.match(work(r, 'a', 'order')!, /Tano/);
+test('un pedido se toma con Toni, se entrega en su lugar y se cobra una vez', () => {
+  const r = make(); put(r, 'a', { x: 20.5, y: 16 }); assert.match(work(r, 'a', 'order')!, /Toni/);
   put(r, 'a', beside(TANO)); r.random = () => 0; assert.equal(work(r, 'a', 'order'), null); assert.equal(r.list()[0].job, 'order'); assert.match(work(r, 'a', 'order')!, /Primero/); assert.match(work(r, 'a', 'deliver')!, /es para/);
   const before = r.profile('o-a')!.coins, o = makeOrder(0, 0, NOON);
   put(r, 'a', beside(DROPS[o.to])); assert.equal(r.list()[0].job, 'order', 'el pedido sobrevive a un corte');
@@ -236,7 +236,7 @@ test('muchas personas de paso no borran la ficha de quien juega', () => {
   for (let i = 0; i < 260; i++) { put(r, `x${i}`, { x: 20.5, y: 16 }, NOON + i + 1); r.leave(`x${i}`); }
   assert.ok(r.profile('o-a'));
 });
-test('hay camino desde el Tano hasta cada entrega', () => {
+test('hay camino desde Toni hasta cada entrega', () => {
   const walk = buildWalkable(), t = beside(TANO); assert.equal(DROPS.length, 17);
   for (const d of DROPS) { const to = beside(d); assert.ok(findPath(walk, { x: Math.floor(t.x), y: Math.floor(t.y) }, { x: Math.floor(to.x), y: Math.floor(to.y) }), d.name); }
 });
@@ -304,4 +304,73 @@ test('los bailes: siguen hasta parar, no se baila sentado y al azar nunca repite
   const mix = Array.from({ length: 9 }, (_, i) => danceAt('mix', 'a', i * 8));
   for (let i = 1; i < 9; i++) assert.notEqual(mix[i], mix[i - 1]);
   assert.equal(new Set(mix).size, DANCES.length);
+});
+
+test('cada casa tiene por dentro las plantas que se ven por fuera, y se recorre entera', () => {
+  const walk = buildWalkable(), floors: Record<string, number> = { kCasaa: 2, kCasae: 2, kCasab: 2, kCasah: 1, kCasat: 2, kCasas: 2 };
+  assert.equal(HOME_LIST.length, 6);
+  // Tal como vienen, cada mueble cumple las mismas reglas que los que pone la gente.
+  for (const h of HOME_LIST) for (const i of STOCK[h.id]) assert.equal(cantPut(h.id, STOCK[h.id], i.kind, i.at!, i.id), null, `${h.name}: ${i.kind} ${JSON.stringify(i.at)}`);
+  for (const h of HOME_LIST) {
+    assert.equal(h.levels.length, floors[h.id], h.name); assert.ok(throughPortal(h.door, h.inside) && !throughPortal(h.door, { x: h.inside.x + 200, y: h.inside.y }));
+    assert.ok(findPath(walk, door, h.door), h.name);
+    for (const { floor: f } of h.levels) {
+      for (const p of layoutOf(h.id, STOCK[h.id]).props) if (Math.abs(p.x - f.x) < 50) assert.ok(p.x >= f.x && p.y >= f.y && p.x + p.w <= f.x + f.w && p.y + p.h <= f.y + f.h, `${h.name}: ${p.kind} se sale`);
+      for (let y = f.y; y < f.y + f.h; y++) for (let x = f.x; x < f.x + f.w; x++) if (walk[y][x]) assert.ok(findPath(walk, h.door, { x, y }), `${h.name}: no se llega a ${x - f.x},${y - f.y}`);
+    }
+  }
+});
+test('una casa se compra una vez, se cierra con llave y al venderla vuelve la plata', () => {
+  const people = new People(), r = Room.fresh('ABC234', 'Prueba', people), [h, other] = [HOME_LIST[0], HOME_LIST[1]], at = { x: h.door.x + 0.5, y: h.door.y + 0.5 };
+  enter(r, 'a', at); enter(r, 'b', at); const coins = (id: string) => r.profile(`o-${id}`)!.coins, act = (id: string, m: Parameters<Room['handle']>[1]) => r.handle(id, m, 0, 0);
+  const go = (id: string, t: { x: number; y: number }) => { act(id, { type: 'player.move', x: t.x + 0.5, y: t.y + 0.5, facing: 'up', moving: false }); const p = r.list().find((q) => q.id === id)!; return Math.hypot(p.x - t.x - 0.5, p.y - t.y - 0.5) < 0.1; };
+  assert.match(act('a', { type: 'work.home', home: h.id })!, /Te faltan/); assert.match(act('a', { type: 'work.home', home: other.id })!, /acércate/); assert.match(act('a', { type: 'work.lock', locked: true })!, /No tienes/);
+  for (const id of ['a', 'b']) people.get(`o-${id}`)!.coins = 2000;
+  assert.equal(act('a', { type: 'work.home', home: h.id }), null); assert.equal(coins('a'), 2000 - h.price); assert.match(act('b', { type: 'work.home', home: h.id })!, /es de a/); assert.match(act('a', { type: 'work.home', home: h.id })!, /ya es tuya/);
+  assert.ok(go('b', h.inside)); assert.ok(go('b', h.door)); assert.equal(act('a', { type: 'work.lock', locked: true }), null);
+  assert.ok(!go('b', h.inside)); assert.ok(go('a', h.inside)); assert.equal(r.save().homes!.length, 1);
+  // Quien se reconecta no aparece adentro de una casa ajena cerrada.
+  enter(r, 'c', { x: h.inside.x + 0.5, y: h.inside.y - 0.5 }); assert.equal(homeAt(r.list().find((p) => p.id === 'c')!.x), null);
+  const again = new Room(r.save(), people); assert.equal(again.state.homes[0].name, 'a');
+  assert.equal(act('a', { type: 'work.unhome' }), null); assert.equal(coins('a'), 2000); assert.ok(go('b', h.inside)); assert.match(act('a', { type: 'work.unhome' })!, /No tienes/);
+});
+test('si la sala desaparece, se devuelve lo que costó la casa', () => {
+  const p = { ...newProfile('a', look), homes: { ABC234: { home: 'kCasah' as const, paid: 500 }, XYZ234: { home: 'kCasaa' as const, paid: 600 } } }, people = new People({ k: p });
+  people.refund((c) => c === 'XYZ234'); assert.equal(people.get('k')!.coins, p.coins + 500); assert.deepEqual(Object.keys(people.get('k')!.homes!), ['XYZ234']);
+});
+test('en la casa propia se construye: mover, girar, guardar, comprar, vender y pintar', () => {
+  const people = new People(), r = Room.fresh('ABC234', 'Prueba', people), h = HOME_LIST.find((x) => x.id === 'kCasah')!, f = h.levels[0].floor, at = { x: h.door.x + 0.5, y: h.door.y + 0.5 };
+  enter(r, 'a', at); enter(r, 'b', at); for (const id of ['a', 'b']) people.get(`o-${id}`)!.coins = 1000;
+  const act = (id: string, m: unknown) => r.handle(id, parseMessage(m) as Parameters<Room['handle']>[1], 0, 0), coins = () => r.profile('o-a')!.coins, items = () => r.state.homes[0].items!, spot = (x: number, y: number, turn = 0) => ({ level: 1, x, y, turn }), who = (id: string) => r.list().find((q) => q.id === id)!;
+  const go = (id: string, x: number, y: number) => act(id, { type: 'player.move', x, y, facing: 'up', moving: false });
+  act('a', { type: 'work.home', home: h.id }); assert.match(act('a', { type: 'work.put', kind: 'plant', at: spot(5, 5) })!, /entra a tu casa/);
+  for (const id of ['a', 'b']) go(id, h.inside.x + 0.5, h.inside.y + 0.5);
+  assert.match(act('b', { type: 'work.put', kind: 'plant', at: spot(5, 5) })!, /No tienes/);
+  // Comprar
+  assert.equal(act('a', { type: 'work.put', kind: 'plant', at: spot(5, 5) }), null); assert.equal(coins(), 500 - PIECES.plant.price); const plant = items().find((i) => !i.free)!; assert.equal(plant.kind, 'plant');
+  assert.match(act('a', { type: 'work.put', kind: 'plant', at: spot(5, 5) })!, /ya hay algo/); assert.match(act('a', { type: 'work.put', kind: 'plant', at: spot(30, 5) })!, /No entra/); assert.match(act('a', { type: 'work.put', kind: 'plant', at: spot(h.levels[0].exit, f.h - 1) })!, /el paso/);
+  assert.match(act('a', { type: 'work.put', kind: 'cuadroMar', at: spot(3, 3) })!, /pared/); assert.match(act('a', { type: 'work.put', kind: 'cuadroMar', at: spot(5, 0) })!, /ventana/); assert.equal(act('a', { type: 'work.put', kind: 'cuadroMar', at: spot(0, 1, 3) }), null);
+  // Mover y girar, con alguien sentado: se para al lado
+  const sofa = items().find((i) => i.kind === 'sofaTeal')!, seat = [...layoutOf(h.id, items()).seats].find(([, s]) => s.on === 'sofaTeal')!;
+  const by = nearest(h.id, items(), seat[1].tile.x + 0.5, seat[1].tile.y + 0.8); for (const t of findPath(buildWalkable(r.state.homes), h.inside, by)!) go('b', t.x + 0.5, t.y + 0.8); assert.equal(act('b', { type: 'player.sit', seat: seat[0] }), null); assert.equal(who('b').seat, seat[0]);
+  assert.equal(act('a', { type: 'work.store', id: sofa.id }), null); assert.equal(who('b').seat, null); assert.ok(layoutOf(h.id, items()).open(who('b').x, who('b').y)); assert.equal(seatBy(seat[0], r.state.homes), undefined);
+  const to = roomFor(h.id, items(), 'sofaTeal', 1, { x: 5, y: 5 }, sofa.id, 3)!; assert.equal(act('a', { type: 'work.put', id: sofa.id, at: to }), null); assert.equal([...layoutOf(h.id, items()).seats.values()].find((s) => s.on === 'sofaTeal')!.facing, 'right');
+  // De a medio cuadro, y ni un poco menos
+  const half = roomFor(h.id, items(), 'stool', 1, { x: 5, y: 5 }, undefined, 0, 0.5)!; assert.equal(parseMessage({ type: 'work.put', kind: 'stool', at: { ...half, x: 1.25 } }), null);
+  { const bare: typeof STOCK.kCasaa = [{ id: 1, kind: 'stool', at: { level: 1, x: 3.5, y: 3, turn: 0 } }], l = layoutOf(h.id, bare), x = f.x, y = f.y + 3.5; assert.equal(cantPut(h.id, [], 'stool', bare[0].at!), null);
+    assert.ok(l.open(x + 3.2, y) && !l.open(x + 3.7, y) && !l.open(x + 4.2, y) && l.open(x + 4.7, y)); assert.ok(!l.clear(x + 3, f.y + 3) && !l.clear(x + 4, f.y + 3) && l.clear(x + 5, f.y + 3));
+    assert.equal(cantPut(h.id, bare, 'stool', { level: 1, x: 4.5, y: 3, turn: 0 }), null); assert.match(cantPut(h.id, bare, 'stool', { level: 1, x: 4, y: 3, turn: 0 })!, /ya hay algo/); }
+  // Vender: lo que vino con la casa no
+  assert.match(act('a', { type: 'work.resell', id: sofa.id })!, /vino con la casa/); const before = coins(); assert.equal(act('a', { type: 'work.resell', id: plant.id }), null); assert.equal(coins(), before + PIECES.plant.price);
+  // Pintar se paga una vez
+  const c = coins(); act('a', { type: 'work.paint', level: 1, part: 'wall', style: 'pared-rayas' }); act('a', { type: 'work.paint', level: 1, part: 'wall', style: null }); act('a', { type: 'work.paint', level: 1, part: 'wall', style: 'pared-rayas' }); assert.equal(coins(), c - 50); assert.deepEqual(r.state.homes[0].walls, ['pared-rayas', null]);
+  // Se guarda con la sala, y al vender vuelve todo lo gastado
+  assert.deepEqual(new Room(r.save(), people).state.homes[0].items, items());
+  act('a', { type: 'work.tidy', how: 'empty' }); assert.ok(items().every((i) => !i.at)); act('a', { type: 'work.tidy', how: 'stock' }); assert.equal(items().filter((i) => i.at).length, STOCK[h.id].length); assert.equal(items().length, STOCK[h.id].length + 1);
+  assert.equal(act('a', { type: 'work.unhome' }), null); assert.equal(coins(), 1000);
+  for (const m of [{ type: 'work.put', kind: 'toString', at: spot(1, 1) }, { type: 'work.put', kind: 'plant', at: { level: 3, x: 0, y: 0, turn: 0 } }, { type: 'work.put', kind: 'plant' }, { type: 'work.store', id: -1 }, { type: 'work.paint', level: 1, part: 'wall', style: 'piso-roble' }]) assert.equal(parseMessage(m), null);
+});
+test('nunca se puede tapar el paso entre la puerta y la escalera', () => {
+  for (const h of HOME_LIST) { let items: (typeof STOCK)['kCasaa'] = []; for (const { level, floor: f } of h.levels) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) { const at = { level, x, y, turn: 0 as const }; if (!cantPut(h.id, items, 'plant', at)) items = [...items, { id: items.length + 1, kind: 'plant', at }]; }
+    const { reach } = layoutOf(h.id, items); assert.ok(h.levels.every((l) => [...reach].some((k) => Math.abs((k % 100_000) - l.floor.x) < 50)), h.name); }
 });
