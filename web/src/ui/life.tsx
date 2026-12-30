@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
-import { ANCHOA, BAG, CATCHES, COINS, DROPS, HOME_LIST, TANO, bagSize, homeOf } from '@la-ofi/core';
+import { ANCHOA, BAG, CATCHES, COINS, DROPS, HOME_LIST, MAX, TANO, bagSize, homeOf } from '@la-ofi/core';
 import { avatarKey } from '../game/art/character';
 import type { PanelProps } from './panels';
 import { useFrom, useStore } from './hooks';
@@ -21,6 +21,15 @@ export function Catches() {
   return <div className="bag">{mine.map((c) => <div key={c.id} className="slot"><span className="big-icon" aria-hidden>{c.icon}</span><b>{c.name}</b><small>{p!.items[c.id]} × {c.price}</small></div>)}</div>;
 }
 
+/** Lo que cuentas de ti: lo leen tus amigos en tu perfil. */
+function Bio({ bio }: { bio: string }) {
+  const store = useStore(), [text, setText] = useState(bio), clean = text.replace(/\s+/g, ' ').trim();
+  return <form className="slot form" onSubmit={(e: FormEvent) => { e.preventDefault(); store.act({ type: 'player.bio', text: clean }); store.notice(clean ? 'Tu frase quedó guardada' : 'Borraste tu frase'); }}>
+    <label htmlFor="bio">Tu frase, para tu perfil</label>
+    <input id="bio" value={text} maxLength={MAX.bio} onChange={(e) => setText(e.target.value)} placeholder="Cuenta algo de ti" autoComplete="off" />
+    <Button tone="main" type="submit" disabled={clean === bio}>Guardar</Button></form>;
+}
+
 export function BagPanel({ go }: PanelProps) {
   const p = useProfile(), desk = useFrom((s) => s.myDesk), home = useFrom((s) => s.myHome);
   if (!p) return null;
@@ -28,6 +37,7 @@ export function BagPanel({ go }: PanelProps) {
     <div className="sheet"><div className="stage"><Portrait key={avatarKey(p.look)} id={avatarKey(p.look)} scale={3} /></div>
       <div className="grow"><h4>{p.name}</h4><p><Coins n={p.coins} /></p><p className="dim">{desk?.title ?? 'Sin puesto'}</p></div></div>
     <div className="line pair"><Button onClick={() => ui.open('avatar')}>Cambiar aspecto</Button><Button onClick={() => ui.open('desks')}>{desk ? 'Mi puesto' : 'Elegir puesto'}</Button></div>
+    <Bio bio={p.bio ?? ''} />
     <Button className="wide" onClick={() => go(home ? homeOf(home.home).door : HOME_LIST[5].door)}>{home ? 'Ir a mi casa' : 'Ver casas en venta'}</Button>
     <h3>Mochila <small>{bagSize(p)} de {BAG}</small></h3><Catches />
     <h3>Trabajos <small>ganado hoy</small></h3>

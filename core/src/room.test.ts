@@ -400,3 +400,19 @@ test('nunca se puede tapar el paso entre la puerta y la escalera', () => {
   for (const h of HOME_LIST) { let items: (typeof STOCK)['kCasaa'] = []; for (const { level, floor: f } of h.levels) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) { const at = { level, x, y, turn: 0 as const }; if (!cantPut(h.id, items, 'plant', at)) items = [...items, { id: items.length + 1, kind: 'plant', at }]; }
     const { reach } = layoutOf(h.id, items); assert.ok(h.levels.every((l) => [...reach].some((k) => Math.abs((k % 100_000) - l.floor.x) < 50)), h.name); }
 });
+
+test('perfil y regalos: cada uno cuenta lo suyo, y regalar tiene tope por día', () => {
+  const r = make(), act = (id: string, m: unknown, date = NOON) => r.handle(id, parseMessage(m) as Parameters<Room['handle']>[1], 0, date), coins = (o: string) => r.profile(`o-${o}`)!.coins;
+  for (const id of ['a', 'b', 'c']) put(r, id, { x: CITY + 44.5, y: 40.8 });
+  assert.equal(act('b', { type: 'player.bio', text: '  Me gusta   pescar ' }), null); r.drainMail(); act('a', { type: 'player.card', id: 'b' });
+  assert.deepEqual(r.drainMail(), [{ to: 'a', m: { type: 'card', id: 'b', card: { bio: 'Me gusta pescar', order: 0, fish: 0 } } }], 'ni monedas ni mochila');
+  const [a0, b0] = [coins('a'), coins('b')]; assert.equal(act('a', { type: 'work.gift', to: 'b', coins: 25 }), null); assert.deepEqual([coins('a'), coins('b')], [a0 - 25, b0 + 25]);
+  assert.ok(r.drainMail().some(({ to, m }) => to === 'b' && m.type === 'news' && m.coins === 25));
+  for (const bad of [{ coins: -25 }, { coins: 1000 }, { coins: 7 }, { item: 'helado' }, {}]) assert.equal(parseMessage({ type: 'work.gift', to: 'b', ...bad }), null);
+  assert.match(act('a', { type: 'work.gift', to: 'b', item: 'pulpo' })!, /no lo tienes/); assert.equal(act('a', { type: 'work.gift', to: 'a', coins: 5 }), null); assert.equal(coins('a'), a0 - 25);
+  for (let i = 0; i < 6; i++) act('b', { type: 'work.gift', to: 'c', coins: 25 }); assert.equal(coins('c'), b0 + 100, 'tope de lo que se regala'); assert.match(act('b', { type: 'work.gift', to: 'c', coins: 5 })!, /mañana/);
+  assert.match(act('a', { type: 'work.gift', to: 'c', coins: 5 })!, /ya recibió/); assert.equal(act('c', { type: 'work.gift', to: 'a', coins: 50 }), null); assert.equal(act('a', { type: 'work.gift', to: 'c', coins: 50 }, NOON + DAY), null, 'al otro día se puede de nuevo');
+  put(r, 'b', { x: CITY + 20.5, y: 17.5 }); assert.match(act('a', { type: 'work.gift', to: 'b', coins: 5 })!, /lejos/); assert.match(act('a', { type: 'work.gift', to: 'zz', coins: 5 })!, /se fue/);
+  const pier = beside(THINGS.find((t) => t.kind === 'fish')!); put(r, 'a', pier); put(r, 'b', pier); r.random = () => 0; work(r, 'a', 'cast'); r.drainPlayers(FISHING.min); work(r, 'a', 'pull', FISHING.min + 1);
+  assert.equal(act('a', { type: 'work.gift', to: 'b', item: 'bota' }), null); assert.deepEqual([r.profile('o-a')!.items, r.profile('o-b')!.items], [{}, { bota: 1 }]);
+});

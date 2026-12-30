@@ -18,3 +18,5 @@ export function useNarrow() {
   return on;
 }
 export const useUi = () => useSyncExternalStore(ui.subscribe, () => ui.state);
+/** Vuelve a mirar algo que cambia solo, como dónde está cada uno. */
+export function useEvery(ms: number) { const [, set] = useState(0); useEffect(() => { const t = setInterval(() => set((n) => n + 1), ms); return () => clearInterval(t); }, [ms]); }

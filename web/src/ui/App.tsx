@@ -19,8 +19,9 @@ import { AvatarPanel, ChatPanel, CinePanel, DeskPanel, DesksPanel, FriendsPanel,
 import { play } from './sound';
 import { type Target, hearsMusic, ui } from './state';
 import { toggleWheel } from './wheel';
+import { FriendPanel } from './friend';
 
-const PANELS = { friends: FriendsPanel, desks: DesksPanel, desk: DeskPanel, music: MusicPanel, chat: ChatPanel, voice: VoicePanel, cine: CinePanel, settings: SettingsPanel, bag: BagPanel, delivery: DeliveryPanel, fish: FishPanel, jobs: JobsPanel, shop: ShopPanel, stall: StallPanel, home: HomePanel };
+const PANELS = { friends: FriendsPanel, desks: DesksPanel, desk: DeskPanel, music: MusicPanel, chat: ChatPanel, voice: VoicePanel, cine: CinePanel, settings: SettingsPanel, bag: BagPanel, delivery: DeliveryPanel, fish: FishPanel, jobs: JobsPanel, shop: ShopPanel, stall: StallPanel, home: HomePanel, friend: FriendPanel };
 /** Quien atiende un puesto muestra lo que vende. */
 const SELLERS: Record<string, string> = { 'npc-helado': 'helado', 'npc-kiosco': 'kiosco', 'npc-barra': 'playa', 'npc-mozo': 'resto', ...Object.fromEntries(['mercado', 'ramen', 'regalos', 'burger', 'paletas'].map((id) => [`npc-${id}`, id])) };
 
@@ -149,7 +150,7 @@ function Game() {
     <div ref={host} className="world" role="application" aria-label="Mapa de la oficina" />
     {u.started && lounge ? <>
       <div className="hud skin">
-      <Hud scene={scene} onEmote={emote} onUse={() => scene.current?.use()} walkTo={go} />
+      <Hud scene={scene} onEmote={emote} onUse={() => scene.current?.use()} />
       {u.panel === 'map' ? <CityMap scene={scene} go={go} /> : !u.building && <OrderCard onLook={lookOrder} />}
       {PanelView && <PanelView key={`${u.panel}-${u.desk}-${u.stall}-${u.home}`} look={look} go={go} decorate={() => scene.current?.decor.start()} />}
       {u.building && u.panel === 'build' && <BuildPanel scene={scene} />}

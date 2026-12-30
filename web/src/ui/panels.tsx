@@ -12,12 +12,12 @@ import { isLocal, share } from './share';
 
 export interface PanelProps { /** Lleva la cámara hasta ahí. */ look: (at: { player: string } | { desk: string } | { spot: { x: number; y: number } }) => void; /** Manda a tu muñeco hasta ahí. */ go: (at: Tile) => void; /** Empieza a acomodar tu casa. */ decorate: () => void }
 
-export function FriendsPanel({ look }: PanelProps) {
+export function FriendsPanel() {
   const people = usePeople(), where = (id: string) => { const p = store.players.find((x) => x.id === id); return p ? placeName(p.x, p.y) : ''; }, store = useStore(), room = useRoom(), me = useFrom((s) => s.me);
   return <Window title={room.name}>
     <h3>En la sala <small>{people.length} de {MAX_PLAYERS}</small></h3>
     {people.map((p) => { const desk = room.desks.find((d) => d.owner === p.owner); return (
-      <button key={p.id} type="button" className="slot agent-row" onClick={() => { play('click'); look({ player: p.id }); }}>
+      <button key={p.id} type="button" className="slot agent-row" onClick={() => { play('click'); if (p.id === me) ui.open('bag'); else ui.openFriend(p.id); }}>
         <span className="face"><Face look={p.look} /></span><span className="grow"><b>{p.name}</b><small>{where(p.id)}{desk && `. ${desk.title}`}</small></span>{p.id === me && <Tag tone="gold">Tú</Tag>}
       </button>); })}
     <Button className="wide" onClick={() => { play('click'); ui.open('voice'); }}>Opciones de voz</Button>

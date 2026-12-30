@@ -3,7 +3,7 @@ import { playsMusic } from '@la-ofi/core';
 import type { AvatarLook, Facing, FloorId, HomeId, RoomId, Thing } from '@la-ofi/core';
 import type { Held } from '../game/Decor';
 
-export type Panel = 'map' | 'friends' | 'desks' | 'desk' | 'music' | 'chat' | 'voice' | 'cine' | 'settings' | 'avatar' | 'bag' | 'delivery' | 'fish' | 'jobs' | 'shop' | 'stall' | 'home' | 'build';
+export type Panel = 'map' | 'friends' | 'desks' | 'desk' | 'music' | 'chat' | 'voice' | 'cine' | 'settings' | 'avatar' | 'bag' | 'delivery' | 'fish' | 'jobs' | 'shop' | 'stall' | 'home' | 'build' | 'friend';
 /** Lo que tu muñeco tiene al alcance. */
 export type Target = { label: string } & (
   | { type: 'player'; id: string; /** Se lo puede invitar a bailar. */ dance?: boolean; /** Ya caminó hasta ahí. */ went?: boolean } | { type: 'duo'; facing: Facing } | { type: 'thing'; index: number; /** Un mueble de una casa. */ own?: Thing } | { type: 'seat'; index: number } | { type: 'npc'; id: string } | { type: 'ball' } | { type: 'pull'; /** Está picando. */ now: boolean } | { type: 'drop' } | { type: 'pet'; id: string } | { type: 'stand'; /** Escritorio libre donde está sentado. */ desk?: string }
@@ -23,6 +23,8 @@ export interface UiState {
   stall: string | null;
   /** Casa que muestra el panel 'home'. */
   home: HomeId | null;
+  /** Amigo que muestra el panel 'friend'. */
+  friend: string | null;
   /** Acomodando tu casa: qué parte del panel está abierta y qué mueble tienes elegido. */
   building: boolean; tab: BuildTab; held: Held | null;
   /** Piso que se está mirando. */
@@ -50,7 +52,7 @@ try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { /* sin al
 
 /** Estado propio de la interfaz: nunca viaja al servidor. */
 class UiStore {
-  state: UiState = { started: false, panel: null, wheel: false, desk: null, stall: null, home: null, building: false, tab: 'buy', held: null, floor: 3, place: { floor: 3, room: null, name: '' }, target: null, avatar: saved.avatar ?? { name: '', look: { skin: 0, hair: 1, style: 0, outfit: 1, color: 1 } }, rooms: saved.rooms ?? [], music: saved.music ?? true, sound: saved.sound ?? true, light: saved.light ?? 'cycle', fx: saved.fx ?? true, fps: FPS.find((f) => f === saved.fps) ?? 60, size: SIZES.includes(saved.size!) ? saved.size! : 1 };
+  state: UiState = { started: false, panel: null, wheel: false, desk: null, stall: null, home: null, friend: null, building: false, tab: 'buy', held: null, floor: 3, place: { floor: 3, room: null, name: '' }, target: null, avatar: saved.avatar ?? { name: '', look: { skin: 0, hair: 1, style: 0, outfit: 1, color: 1 } }, rooms: saved.rooms ?? [], music: saved.music ?? true, sound: saved.sound ?? true, light: saved.light ?? 'cycle', fx: saved.fx ?? true, fps: FPS.find((f) => f === saved.fps) ?? 60, size: SIZES.includes(saved.size!) ? saved.size! : 1 };
   private listeners = new Set<() => void>();
   subscribe = (f: () => void) => { this.listeners.add(f); return () => { this.listeners.delete(f); }; };
   set(p: Partial<UiState>) {
@@ -63,6 +65,7 @@ class UiStore {
   openDesk(desk: string) { this.set({ panel: 'desk', desk }); }
   openStall(stall: string) { this.set({ panel: 'stall', desk: null, stall }); }
   openHome(home: HomeId) { this.set({ panel: 'home', desk: null, home }); }
+  openFriend(friend: string) { this.set({ panel: 'friend', desk: null, friend }); }
   close() { this.open(null); }
 }
 export const ui = new UiStore();

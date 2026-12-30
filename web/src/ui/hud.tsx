@@ -1,9 +1,9 @@
 import { type FormEvent, type RefObject, useEffect, useRef, useState } from 'react';
-import { homeAt, type CityPlace, DESKS, DROPS, type Emote, MAX, PLACES, REACTIONS, type Tile, cityAt, inDisco, placeName } from '@la-ofi/core';
+import { homeAt, type CityPlace, DESKS, DROPS, type Emote, MAX, PLACES, REACTIONS, type Tile, cityAt } from '@la-ofi/core';
 import type { OfficeScene } from '../game/OfficeScene';
 import type { RoomStore } from '../net/store';
 import type { VoiceChat } from '../net/voice';
-import { useFrom, useNarrow, usePeople, useStore, useUi, useVoice } from './hooks';
+import { useEvery, useFrom, useNarrow, usePeople, useStore, useUi, useVoice } from './hooks';
 import { type IconName, Icon } from './icons';
 import { Button, Face } from './kit';
 import { Coins } from './life';
@@ -27,8 +27,6 @@ export function useFollow(step: () => void) {
   const last = useRef(step); last.current = step;
   useEffect(() => { let id = 0; const run = () => { last.current(); id = requestAnimationFrame(run); }; run(); return () => cancelAnimationFrame(id); }, []);
 }
-/** Vuelve a mirar algo que cambia solo, como dónde está cada uno. */
-function useEvery(ms: number) { const [, set] = useState(0); useEffect(() => { const t = setInterval(() => set((n) => n + 1), ms); return () => clearInterval(t); }, [ms]); }
 
 /** El cartel de la calle donde estás, con la hora. Abre el mapa. */
 function PlaceSign() {
@@ -38,28 +36,15 @@ function PlaceSign() {
   return <button type="button" className="place chapa" onClick={() => toggle('map')} title="Abrir el mapa (1)"><b>{place.name}</b><span>{sky}</span></button>;
 }
 
-/** Las caras de tus amigos: quién está, quién habla, y tocar una para ir o callarla. */
-function Friends({ walkTo }: { walkTo: (at: Tile) => void }) {
-  const store = useStore(), people = usePeople(), me = useFrom((s) => s.me), { voice, status, muted, talking, silenced } = useVoice(), narrow = useNarrow();
-  const [open, setOpen] = useState<string | null>(null), box = useRef<HTMLDivElement>(null); useEvery(700);
-  const others = people.filter((p) => p.id !== me), shown = others.slice(0, narrow ? 1 : 5), more = others.length - shown.length, friend = others.find((p) => p.id === open), mine = store.players.find((p) => p.id === me), at = store.players.find((p) => p.id === open);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: Event) => { if (!box.current?.contains(e.target as Node)) setOpen(null); }, esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(null); };
-    addEventListener('pointerdown', away, true); addEventListener('keydown', esc);
-    return () => { removeEventListener('pointerdown', away, true); removeEventListener('keydown', esc); };
-  }, [open]);
+/** Las caras de tus amigos: quién está, quién habla, y tocar una para ver su perfil. */
+function Friends() {
+  const people = usePeople(), me = useFrom((s) => s.me), { voice, status, muted, talking } = useVoice(), narrow = useNarrow();
+  const others = people.filter((p) => p.id !== me), shown = others.slice(0, narrow ? 1 : 5), more = others.length - shown.length;
   const mic = status !== 'on' ? 'Hablar por voz' : muted ? 'Encender el micrófono' : 'Apagar el micrófono', all = `Ver a todos, ${more} más`;
-  return <div className="friends" ref={box}>
+  return <div className="friends">
     <button type="button" className={`tile box mic ${status !== 'on' ? '' : muted ? 'off' : 'on'}`} aria-label={mic} title={`${mic} (M)`} onClick={() => toggleMic(voice)}><Icon name="voice" size={24} /></button>
-    {shown.map((p) => <button type="button" key={p.id} className={`tile box face ${talking.has(p.id) ? 'talks' : ''}`} aria-expanded={open === p.id} aria-label={talking.has(p.id) ? `${p.name}, hablando` : p.name} title={p.name} onClick={() => { play('click'); setOpen(open === p.id ? null : p.id); }}><Face look={p.look} /></button>)}
-    {more > 0 && <button type="button" className="tile box more" aria-label={all} title={all} onClick={() => { setOpen(null); toggle('friends'); }}>+{more}</button>}
-    {friend && at && <section className="card box" aria-label={friend.name}>
-      <div className="line"><span className="face"><Face look={friend.look} /></span><p className="grow"><b>{friend.name}</b><small>{placeName(at.x, at.y)}</small></p></div>
-      <Button tone="main" onClick={() => { setOpen(null); walkTo({ x: at.x, y: at.y }); }}>Ir con {friend.name}</Button>
-      {mine && inDisco(mine) && inDisco(at) && mine.duo !== friend.id && <Button onClick={() => { setOpen(null); play('click'); store.act({ type: 'player.invite', id: friend.id }); }}>Invitar a bailar</Button>}
-      {status === 'on' && friend.voice && <Button onClick={() => voice.silence(friend.id)}>{silenced.has(friend.id) ? 'Volver a escuchar' : 'Silenciar su voz'}</Button>}
-    </section>}
+    {shown.map((p) => <button type="button" key={p.id} className={`tile box face ${talking.has(p.id) ? 'talks' : ''}`} aria-label={`Ver el perfil de ${p.name}${talking.has(p.id) ? ', hablando' : ''}`} title={p.name} onClick={() => { play('open'); ui.openFriend(p.id); }}><Face look={p.look} /></button>)}
+    {more > 0 && <button type="button" className="tile box more" aria-label={all} title={all} onClick={() => toggle('friends')}>+{more}</button>}
   </div>;
 }
 
@@ -100,7 +85,7 @@ function Prompt({ scene, onUse }: { scene: Scene; onUse: () => void }) {
   });
   if (!target) return null;
   const desk = target.type === 'stand' ? target.desk : undefined, friend = target.type === 'player' && target.dance ? target.id : null;
-  return <div className="prompt" ref={el}><Button tone={target.type === 'pull' && !target.now ? 'plain' : 'main'} onClick={onUse}><kbd>E</kbd><span>{target.label}</span></Button>{desk && <Button onClick={() => ui.openDesk(desk)}>Elegir este puesto</Button>}{friend && <Button onClick={() => scene.current?.use({ type: 'player', id: friend, label: '' })}>Chocar los cinco</Button>}</div>;
+  return <div className="prompt" ref={el}><Button tone={target.type === 'pull' && !target.now ? 'plain' : 'main'} onClick={onUse}><kbd>E</kbd><span>{target.label}</span></Button>{desk && <Button onClick={() => ui.openDesk(desk)}>Elegir este puesto</Button>}{friend && <Button onClick={() => scene.current?.use({ type: 'player', id: friend, label: '' })}>Chocar los cinco</Button>}{target.type === 'player' && <Button onClick={() => ui.openFriend(target.id)}>Ver perfil</Button>}</div>;
 }
 /** Alguien te invita a bailar. Mientras esperás, la E es para decir que sí. */
 function Invitation() {
@@ -110,13 +95,13 @@ function Invitation() {
     <div className="line"><Button tone="main" onClick={() => store.answer(true)}><kbd>E</kbd> Bailar</Button><Button onClick={() => { play('click'); store.answer(false); }}>Ahora no</Button></div></section>;
 }
 
-export function Hud({ scene, onEmote, onUse, walkTo }: { scene: Scene; onEmote: (e: Emote) => void; onUse: () => void; walkTo: (at: Tile) => void }) {
+export function Hud({ scene, onEmote, onUse }: { scene: Scene; onEmote: (e: Emote) => void; onUse: () => void }) {
   const { panel, place, target, wheel } = useUi(), coins = useFrom((s) => s.profile?.coins ?? 0), invited = useFrom((s) => !!s.invite), { building } = useUi(), atHome = useAtHome();
   if (building) return <><PlaceSign /><BuildBar scene={scene} /></>;
   if (panel === 'map') return null;
   return <>
     <PlaceSign />
-    {!panel && <Friends walkTo={walkTo} />}
+    {!panel && <Friends />}
     <Talk onEmote={onEmote} />
     {wheel && <DanceWheel onEmote={onEmote} />}
     <Invitation />

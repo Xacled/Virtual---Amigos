@@ -1,4 +1,4 @@
-import { type AvatarLook, type BallState, CODE_CHARS, type ChatLine, type ClientMessage, type Facing, type FloorId, type Order, type Player, type Profile, type RoomState, type ServerMessage, type VoiceMode, type VoiceSignal, cleanCode, floorAt } from '@la-ofi/core';
+import { type Card, type AvatarLook, type BallState, CODE_CHARS, type ChatLine, type ClientMessage, type Facing, type FloorId, type Order, type Player, type Profile, type RoomState, type ServerMessage, type VoiceMode, type VoiceSignal, cleanCode, floorAt } from '@la-ofi/core';
 
 /** idle = todavía no elegiste sala. missing y full no se reintentan. */
 export type Connection = 'idle' | 'connecting' | 'online' | 'offline' | 'missing' | 'full' | 'moved';
@@ -50,6 +50,8 @@ export class RoomStore {
   /** Aceptaron bailar: hay que ir a ese lugar de la pista. */
   onDuo: ((at: { x: number; y: number; facing: Facing }) => void) | null = null;
   gain: { coins: number; n: number } | null = null;
+  /** El último perfil que se pidió. */
+  card: (Card & { id: string }) | null = null;
   /** Avisos de otro navegador para conectarse por voz. */
   onSignal: ((from: string, data: VoiceSignal) => void) | null = null;
   /** Voz que llega por el servidor. */
@@ -110,7 +112,7 @@ export class RoomStore {
   close() {
     clearTimeout(this.timer);
     const ws = this.ws; this.ws = null; ws?.close();
-    Object.assign(this, { state: null, chat: [], connection: 'idle', code: null, players: [], people: [], me: null, owner: null, wanted: null, spot: null, seat: null, rejection: null, retry: 500, order: null, recoverError: '', gain: null, invite: null });
+    Object.assign(this, { state: null, chat: [], connection: 'idle', code: null, players: [], people: [], me: null, owner: null, wanted: null, spot: null, seat: null, rejection: null, retry: 500, order: null, recoverError: '', gain: null, invite: null, card: null });
     history.replaceState(null, '', location.pathname); this.ping();
   }
   private dial() {
@@ -168,6 +170,7 @@ export class RoomStore {
       case 'players': this.setPlayers(m.players); break;
       case 'some': { const by = new Map(m.players.map((p) => [p.id, p])); this.setPlayers(this.players.map((p) => by.get(p.id) ?? p)); break; }
       case 'moves': { const by = new Map(m.moves.map((s) => [s[0], s])); this.setPlayers(this.players.map((p) => { const s = by.get(p.id); return s ? { ...p, x: s[1], y: s[2], facing: s[3], moving: s[4] > 0, run: s[4] > 1 } : p; })); break; }
+      case 'card': this.card = { id: m.id, ...m.card }; break;
       case 'ball': this.ball = m.ball; return;
       case 'fireworks': this.shows++; return;
       case 'invite': clearTimeout(this.inviteTimer); this.invite = { from: m.from, name: this.players.find((p) => p.id === m.from)?.name ?? 'Alguien' }; this.inviteTimer = window.setTimeout(() => { this.invite = null; this.ping(); }, m.ms); break;

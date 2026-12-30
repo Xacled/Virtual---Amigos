@@ -94,11 +94,17 @@ export interface Profile {
   day: string; earned: { order: number; fish: number };
   /** Pedidos entregados y pescas, en total. */
   done: { order: number; fish: number };
+  /** Lo que cuenta de sí: se ve en su perfil. */
+  bio?: string;
+  /** Monedas que regaló y que le regalaron ese día. */
+  gifts?: { day: string; gave: number; got: number };
   /** Su casa en cada sala, y lo que pagó: si la sala desaparece, se le devuelve. */
   homes?: Record<string, { home: HomeId; paid: number }>;
   /** Última vez que entró. */
   seen: number;
 }
+/** Lo que otros pueden ver de su ficha. Las monedas y la mochila, nunca. */
+export interface Card { bio: string; order: number; fish: number }
 /** Un pedido en camino: to es el lugar en DROPS; until, hasta cuándo hay propina. */
 export interface Order { to: number; what: string; pay: number; tip: number; until: number }
 export interface Player {
@@ -134,6 +140,9 @@ export type PlayerMessage =
   /** Invitar a bailar a alguien que también está en la discoteca, y contestarle. */
   | { type: 'player.invite'; id: string }
   | { type: 'player.answer'; id: string; yes: boolean }
+  /** Lo que cuenta de sí, y pedir el perfil de otro. */
+  | { type: 'player.bio'; text: string }
+  | { type: 'player.card'; id: string }
   | { type: 'player.roll' }
   | { type: 'player.kick' }
   | { type: 'player.score' }
@@ -154,7 +163,9 @@ export type WorkMessage =
   /** Todo al baúl, o todo como vino. */
   | { type: 'work.tidy'; how: 'empty' | 'stock' }
   /** Algo de un puesto; con to, para un amigo que esté cerca. */
-  | { type: 'work.treat'; item: string; to?: string };
+  | { type: 'work.treat'; item: string; to?: string }
+  /** Darle a un amigo que esté cerca algo de la mochila, o monedas. */
+  | { type: 'work.gift'; to: string; item: string } | { type: 'work.gift'; to: string; coins: number };
 export type RoomCommand =
   | { type: 'room.rename'; name: string }
   | { type: 'desk.claim'; desk: string; title: string }
@@ -199,6 +210,7 @@ export type ServerMessage =
   /** Le llega solo a quien está en ese momento: el que entra después no ve lo de antes. */
   | { type: 'chat'; line: ChatLine }
   | { type: 'news'; text: string; /** Lo que ganó, si ganó algo. */ coins?: number }
+  | { type: 'card'; id: string; card: Card }
   | { type: 'ball'; ball: BallState }
   | { type: 'fireworks' }
   /** Alguien te invita a bailar; vence en ms. */

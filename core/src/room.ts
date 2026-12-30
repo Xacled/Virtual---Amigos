@@ -207,6 +207,8 @@ export class Room {
         this.invites.delete(p.id);
         return inDisco(p) && inDisco(q) ? this.pair(q, p) : 'Para bailar juntos tienen que estar en la discoteca';
       }
+      case 'player.bio': { const me = this.people.get(p.card)!; if ((me.bio ?? '') !== m.text) { if (m.text) me.bio = m.text; else delete me.bio; this.people.touch(p.card); } return null; }
+      case 'player.card': { const q = this.players.get(m.id), c = q && this.people.get(q.card); if (c) this.mail.push({ to: p.id, m: { type: 'card', id: m.id, card: { bio: c.bio ?? '', ...c.done } } }); return null; }
       case 'player.roll': if (!this.mayTalk(p, now)) return TOO_FAST; this.say(p, `🎲 Saqué un ${1 + Math.floor(Math.random() * 6)}`, now, date); break;
       case 'player.kick': if (!this.ball.near(p.x, p.y, 1.8)) return null; this.ball.kick(p.x, p.y, 14); this.ballMoved = true; return null;
       case 'player.score': this.ball.clear(); this.ballMoved = true; return null;
@@ -279,6 +281,25 @@ export class Room {
         }
         if (q !== p) { this.tell(q, `${p.name} te invitó ${c.a}`); this.tell(p, `Le invitaste ${c.a} a ${q.name}`); }
         return null;
+      }
+      case 'work.gift': {
+        const q = this.players.get(m.to), you = q && this.people.get(q.card); if (!q || !you) return 'Esa persona ya se fue';
+        if (you === me) return null;
+        if (Math.hypot(q.x - p.x, q.y - p.y) > INVITE) return `${q.name} está lejos`;
+        if ('item' in m) {
+          const c = CATCHES.find((x) => x.id === m.item)!; if (!me.items[c.id]) return 'Eso ya no lo tienes';
+          if (bagSize(you) >= BAG) return `${q.name} tiene la mochila llena`;
+          if (!--me.items[c.id]) delete me.items[c.id]; you.items[c.id] = (you.items[c.id] ?? 0) + 1;
+          this.tell(q, `${c.icon} ${p.name} te regaló ${c.a}`); this.tell(p, `${c.icon} Le regalaste ${c.a} a ${q.name}`);
+        } else {
+          const day = dayOf(date), today = (c: Profile) => (c.gifts?.day === day ? c.gifts : (c.gifts = { day, gave: 0, got: 0 })), mine = today(me), yours = today(you), left = COINS.gift - mine.gave;
+          if (me.coins < m.coins) return `Te faltan ${m.coins - me.coins} ${m.coins - me.coins === 1 ? 'moneda' : 'monedas'}`;
+          if (m.coins > left) return left > 0 ? `Hoy puedes regalar ${left} monedas más` : `Ya regalaste ${COINS.gift} monedas hoy. Vuelve mañana`;
+          if (yours.got + m.coins > COINS.gift) return `${q.name} ya recibió muchas monedas hoy`;
+          me.coins -= m.coins; mine.gave += m.coins; you.coins += m.coins; yours.got += m.coins;
+          this.tell(q, `${p.name} te regaló ${m.coins} monedas`, m.coins); this.tell(p, `Le regalaste ${m.coins} monedas a ${q.name}`);
+        }
+        this.people.touch(p.card); this.people.touch(q.card); return null;
       }
       case 'work.home': {
         const h = homeOf(m.home), { homes, code } = this.state, taken = homes.find((x) => x.home === h.id);

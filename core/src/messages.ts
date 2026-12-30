@@ -1,4 +1,4 @@
-import { CLOTHES, TREATS } from './life';
+import { CATCHES, CLOTHES, GIFTS, TREATS } from './life';
 import { HOME_LIST, HOME_SEAT } from './casas';
 import { GROUNDS, onSale, type Turn, WALLS } from './muebles';
 import { DESKS, SEATS } from './office';
@@ -12,7 +12,7 @@ export const TRACKS: { id: TrackId; name: string }[] = [
 export const AVATAR_OPTIONS = { skin: 6, hair: 9, style: 14, outfit: 23, color: 14, pants: 12, extra: 23, shoes: 16, more: 11, gender: 3, build: 5, height: 11, mood: 8 } as const;
 /** Lo que vale cada opción que se sumó después para quien no la eligió: así, los personajes de antes quedan iguales. */
 export const AVATAR_DEFAULTS = { pants: 0, extra: 0, shoes: 0, more: 0, gender: 2, build: 2, height: 5, mood: 0 } as const satisfies Partial<AvatarLook>;
-export const MAX = { name: 16, title: 18, room: 24, say: 90 } as const;
+export const MAX = { name: 16, title: 18, room: 24, say: 90, bio: 80 } as const;
 /** Código de sala: sin letras ni números que se confundan al leerlos o dictarlos. */
 export const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', CODE_LENGTH = 6;
 export const cleanCode = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -84,6 +84,8 @@ export function parseMessage(raw: unknown): ClientMessage | null {
     case 'player.five': return playerId(m.id) ? { type: 'player.five', id: m.id } : null;
     case 'player.invite': return playerId(m.id) ? { type: 'player.invite', id: m.id } : null;
     case 'player.answer': return playerId(m.id) && typeof m.yes === 'boolean' ? { type: 'player.answer', id: m.id, yes: m.yes } : null;
+    case 'player.bio': return typeof m.text === 'string' ? { type: 'player.bio', text: cleanText(m.text, MAX.bio) } : null;
+    case 'player.card': return playerId(m.id) ? { type: 'player.card', id: m.id } : null;
     case 'player.roll': case 'player.kick': case 'player.score': case 'player.fireworks': return { type: m.type };
     case 'work.order': case 'work.deliver': case 'work.leave': case 'work.cast': case 'work.pull': case 'work.sell': return { type: m.type };
     case 'work.unhome': return { type: 'work.unhome' };
@@ -98,6 +100,7 @@ export function parseMessage(raw: unknown): ClientMessage | null {
     case 'work.home': return HOME_LIST.some((h) => h.id === m.home) ? { type: 'work.home', home: m.home as HomeId } : null;
     case 'work.buy': return CLOTHES.some((c) => c.id === m.item) ? { type: 'work.buy', item: m.item as string } : null;
     case 'work.treat': return TREATS.some((x) => x.id === m.item) && (m.to === undefined || playerId(m.to)) ? { type: 'work.treat', item: m.item as string, ...(m.to !== undefined && { to: m.to as string }) } : null;
+    case 'work.gift': return !playerId(m.to) ? null : CATCHES.some((c) => c.id === m.item) ? { type: 'work.gift', to: m.to, item: m.item as string } : GIFTS.includes(m.coins as number) ? { type: 'work.gift', to: m.to, coins: m.coins as number } : null;
     case 'player.voice': return m.voice === null || m.voice === 'open' || m.voice === 'muted' ? { type: 'player.voice', voice: m.voice as VoiceMode | null } : null;
     case 'voice.signal': { const data = signal(m.data); return data && playerId(m.to) ? { type: 'voice.signal', to: m.to, data } : null; }
     case 'room.rename': { const name = cleanText(m.name, MAX.room); return name ? { type: 'room.rename', name } : null; }

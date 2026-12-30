@@ -36,7 +36,7 @@ export const CINE: ShopLook = { color: '#7d2433', awning: '#b8323f' };
 
 const missing = (n: number) => (n === 1 ? 'Te falta 1 moneda' : `Te faltan ${n} monedas`);
 /** Un emoji pasado a píxeles, para que quede como el resto del dibujo. */
-function Emoji({ icon }: { icon: string }) {
+export function Emoji({ icon }: { icon: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => { const g = ref.current!.getContext('2d')!; g.clearRect(0, 0, 20, 20); g.font = '15px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(icon, 10, 11); }, [icon]);
   return <canvas ref={ref} width={20} height={20} className="px emoji" aria-hidden />;
