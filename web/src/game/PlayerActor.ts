@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { type AvatarLook, type Emote, type Facing, type Player, type Seat, TREATS, danceAt, isDance } from '@la-ofi/core';
+import { FACE, type AvatarLook, type Emote, type Facing, type Player, type Seat, TREATS, type Turn, danceAt, isDance, padOf } from '@la-ofi/core';
 import { MATTRESS, PILLOW } from './art/camas';
 import { BED_FOOT, BED_W, DENSITY, FOOT, FRAME_H, type Move, avatarKey, bedFrame, characterFrame, framesOf, tallness } from './art/character';
 import { type VoiceMark, bubbleCanvas, emojiCanvas, tagCanvas, textSize } from './art/overlays';
@@ -133,7 +133,7 @@ export class PlayerActor {
   }
   /** En la cama: tapado hasta los hombros. Si habla o hace un gesto, abre los ojos. */
   private sleep({ bed, on, spot, facing }: Seat, mark: VoiceMark, mine: boolean) {
-    const { x: bx, y: by, w, h } = bed!, lane = spot![0] + 0.5, k = PILLOW / T, at = facing === 'down' ? iso(bx + lane, by + k) : facing === 'up' ? iso(bx + lane, by + h - k) : facing === 'right' ? iso(bx + k, by + lane) : iso(bx + w - k, by + lane);
+    const turn = FACE.indexOf(facing) as Turn, [dx, dy] = padOf(on!, turn), bx = bed!.x - dx, by = bed!.y - dy, w = Math.ceil(bed!.w), h = Math.ceil(bed!.h), lane = spot![1] / 2 + (spot![0] - (spot![1] - 1) / 2) * 0.79, k = PILLOW / T, at = facing === 'down' ? iso(bx + lane, by + k) : facing === 'up' ? iso(bx + lane, by + h - k) : facing === 'right' ? iso(bx + k, by + lane) : iso(bx + w - k, by + lane);
     const x = (this.sx = Math.round(at.x)), y = (this.sy = Math.round(at.y - MATTRESS)), { bubble, emote, name } = this.data, awake = !!(bubble || emote), frame = Math.floor(this.t * 2.5) % 8;
     if (!this.lying) {
       if (!this.scene.textures.exists('label-zzz')) this.scene.textures.addCanvas('label-zzz', emojiCanvas('💤'));
@@ -141,12 +141,12 @@ export class PlayerActor {
       for (const o of [this.body, this.shadow, this.cast, this.mirror, this.gear]) o.setVisible(false);
     }
     const { strips, zzz } = this.lying, tint = PlayerActor.light(this.x, this.y)?.tint ?? 0xffffff, key = ensureFrame(this.scene, this.look, facing, `${on}-${awake ? 'awake' : 'sleep'}`, frame, strips[0].texture.key === 'shadow' ? undefined : strips[0].texture.key, () => bedFrame(this.look, facing, on!, awake, frame));
-    // Cada tira cae en las mismas columnas que las de la cama, y va justo encima de ella.
+    // Cada tira cae en las mismas columnas que las de la cama, y va justo encima de ella. Se pisan un poquito, para que no asome una raya entre dos.
     const left = x - BED_W / 2, first = Math.floor(left / T) * T, o = iso(bx, by), base = depthAt(bx, by), W = w * T, D = h * T;
     strips.forEach((s, i) => {
       const from = Math.max(left, first + i * T), to = Math.min(left + BED_W, first + (i + 1) * T); s.setVisible(to > from && !this.hidden); if (to <= from) return;
       const col = first + i * T + T / 2 - o.x, front = (W + D - Math.abs(Math.max(-D, Math.min(W, col)) - (W - D))) / 2;
-      s.setTexture(key).setPosition(x, y).setTint(tint).setCrop((from - left) * DENSITY, 0, (to - from) * DENSITY, FRAME_H * DENSITY).setDepth(base + front - 2.6 + spot![0] * 0.1);
+      s.setTexture(key).setPosition(x, y).setTint(tint).setCrop((from - left) * DENSITY, 0, (to - from) * DENSITY + 2, FRAME_H * DENSITY).setDepth(base + front - 2.6 + spot![0] * 0.1);
     });
     const px = 1 / this.scene.cameras.main.zoom, rise = (this.t * 0.45) % 1, top = y - 13;
     zzz.setVisible(!awake && !this.hidden).setScale(0.26 + rise * 0.12).setPosition(x + 7 + rise * 3, y - 11 - rise * 9).setAlpha(Math.min(1, (1 - rise) * 2.2, rise * 5)).setDepth(9500 + y);

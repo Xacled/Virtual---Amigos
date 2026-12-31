@@ -1,14 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PIECES, VENUES, buildWalkable, padOf, sizeOf, venueOpen } from '@la-ofi/core';
-import { CLUB } from './art/hd/club';
-import { HOGAR } from './art/hd/hogar';
-import { HOME } from './art/hd/home';
-import { INDOOR } from './art/hd/indoor';
 import { Kit } from './art/hd/kit';
-import { OUTDOOR } from './art/hd/outdoor';
+import { MODELS } from './art/hd/todos';
 
-const MODELS = { ...OUTDOOR, ...INDOOR, ...HOME, ...HOGAR, ...CLUB };
 /** De dónde a dónde llega un dibujo sobre el piso, en cuadros. */
 function reach(name: string) {
   const lo = [Infinity, Infinity], hi = [-Infinity, -Infinity], m = MODELS[name];

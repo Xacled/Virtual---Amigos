@@ -7,11 +7,11 @@ import { type Kit, type Model, art, dk, wood } from './kit';
 const OAK = '#c98a55', WALNUT = '#8a5238', DARK = '#5e3a30', STEEL = '#aeb4c2', WHITE = '#eceef4', STONE = '#9a8f98';
 
 /** Cama de dos plazas con la cabecera contra la pared del fondo. */
-const bed = (c: string, stripe: string): Model => ({ w: 32, d: 48, h: 22, draw: (k) => {
-  k.legs(1.6, 1, 28.8, 45, 3, DARK, 2.4).box(1, 0.6, 2.4, 30, 46, 3.6, WALNUT, wood(WALNUT)).soft(0.4, 0.2, 2.4, 31.2, 2.4, 17, OAK, 0.8, wood(OAK, 5.6));
-  k.soft(1.8, 2.6, 5.6, 28.4, 43, 4.4, '#f4efe6', 1.4);
-  for (const x of [3, 17]) k.soft(x, 3.6, 9.4, 12, 8, 3.4, C.white, 1.6);
-  k.soft(1.2, 15, 5.2, 29.6, 31.4, 6.2, c, 1.5, { t: (_u, v) => (v < 4 ? '#f4efe6' : v > 21 && v < 26 ? stripe : null), s: (_u, v) => (v > 4.8 ? dk(c, 0.8) : null), e: (u, v) => (v > 4.8 ? dk(c, 0.8) : u > 5.4 && u < 10.4 ? stripe : null) });
+const bed = (c: string, stripe: string): Model => ({ w: 32, d: 32, h: 20, draw: (k) => {
+  k.legs(2.6, 1, 26.8, 29.6, 2.6, DARK, 2.2).box(2.2, 0.6, 2.2, 27.6, 30.6, 2.8, WALNUT, wood(WALNUT)).soft(1.8, 0.2, 2, 28.4, 2.2, 13.4, OAK, 0.8, wood(OAK, 5));
+  k.soft(2.8, 2.4, 4.6, 26.4, 28.4, 3.6, '#f4efe6', 1.2);
+  for (const x of [3.7, 16.3]) k.soft(x, 3, 7.6, 12, 6.6, 2.8, C.white, 1.3);
+  k.soft(2.4, 11.8, 4.4, 27.2, 19.6, 4.8, c, 1.3, { t: (_u, v) => (v < 3 ? '#f4efe6' : v > 13.4 && v < 16.6 ? stripe : null), s: (_u, v) => (v > 3.8 ? dk(c, 0.8) : null), e: (u, v) => (v > 3.8 ? dk(c, 0.8) : u > 3 && u < 6.2 ? stripe : null) });
 } });
 const door = (k: Kit, x: number, w: number, h: number, c: string, knob: number) => k.box(x, 12.6, 2, w, 0.8, h, c, { s: art(w, h, c, (a) => a.p(1.2, 1.4, w - 2.4, h - 2.8, dk(c, 1.08)).o(knob, h / 2, 0.8, 0.8, C.gold)) });
 const cupboard = art(32, 11, '#d9e2dc', (a) => { for (const x of [1, 11.4, 21.8]) a.p(x, 1, 9.2, 9, '#eef3ee').r(x + 3.4, 2.2, 2.4, 0.6, '#8a90a8'); });

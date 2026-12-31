@@ -96,6 +96,8 @@ export interface Pose {
   z?: number; sway?: number; lean?: number; side?: number;
   /** Metas [costado, adelante, arriba] desde el hombro y desde la cadera. Primero el lado izquierdo del dibujo. */
   hands?: [V3, V3]; feet?: [V3, V3];
+  /** Sentado de espaldas: las canillas cuelgan del otro lado del asiento, que las tapa. */
+  tucked?: boolean;
   sit?: boolean; /** Sentado en el piso, con las piernas estiradas. */ low?: boolean; blink?: boolean; mouth?: 'open' | 'smile' | 'o'; cup?: boolean; laptop?: boolean;
   /** Cara de este gesto; sin esto, la que eligió la persona. */
   face?: Mood;
@@ -162,6 +164,7 @@ export const characterFrame = (id: string, facing: Facing, move: Move, frame: nu
 export function characterView(id: string, yaw: number, move: Move, frame: number, glance = 0): HTMLCanvasElement {
   const low = move.endsWith('Low'), [n, at] = MOVES[baseOf(move)] as [number, (p: number) => Pose], c = document.createElement('canvas'); c.width = FRAME_W * DENSITY; c.height = FRAME_H * DENSITY;
   let pose: Pose = low ? { ...at(frame / n), low } : at(frame / n);
+  if (pose.sit && !low && Math.abs(yaw) > 1.6) pose = { ...pose, tucked: true };
   // El brazo que hace el gesto es el que queda del lado abierto, así la mano no tapa la cara.
   if (yaw < 0 && yaw > -1.5 && ONE_HAND.has(move) && pose.hands) { const [l, r] = pose.hands, flip = ([x, y, z]: V3): V3 => [-x, y, z]; pose = { ...pose, tilt: -(pose.tilt ?? 0), hands: [flip(r), flip(l)] }; }
   const { parts, stamps } = build(LOOKS[id], { ...pose, look: (pose.look ?? 0) + (pose.spin ? 0 : glance) });
@@ -272,8 +275,9 @@ function build(k: Look, pose: Pose): { parts: Part[]; stamps: Stamp[] } {
   /** Por dónde pasan las piernas, medido desde la cadera: las faldas se abren para no dejarlas asomar. */
   const path: V3[] = [];
   for (const s of [0, 1] as const) {
-    const x = s ? 1 : -1, g = s ? G.legR : G.legL, a: V3 = add(hip, [x * 2 * hips, 0, 0]), goal: V3 = pose.sit ? [x * 2.2 * hips, (pose.low ? 8.7 : 5.4) * tall, ANKLE] : add([x * 2.1 * hips, 0, ANKLE], feet[s]), { mid, end } = joint(a, goal, 4.92 * tall, pose.sit ? [0, 0.75, 0.66] : [0, 1, 0]);
-    parts.push(cloth(limb(a, mid, (thin ? 1.95 : 2.1) * leg, look, g, 0.95), bare), ball(mid, [(thin ? 1.85 : 1.98) * leg, (thin ? 1.85 : 1.98) * leg, (thin ? 1.85 : 1.98) * leg], k.cut === 'ripped' && !bare ? (u, v, h) => (v > 0.1 && Math.abs(u) < 0.62 && Math.abs(h) < 0.6 ? (Math.floor((h + 1) * 4) % 3 ? skin : C.ice) : pants) : look, g), cloth(limb(mid, end, (thin ? 1.7 : 2) * leg, k.shoe === 'mary' && (bare || knee) ? (_x, _y, h) => (knee && h < -0.4 ? (h > -0.56 ? k.pantsDark : typeof look === 'string' ? look : look(_x, _y, h)) : h < -0.86 ? skin : stockings(h)) : o === 'jersey' ? (_x, _y, h) => (h > -0.1 ? (h > 0.05 && h < 0.3 ? k.main : C.white) : skin) : knee ? (_x, _y, h) => (h < -0.4 ? (h > -0.56 ? k.pantsDark : typeof look === 'string' ? look : look(_x, _y, h)) : skin) : k.cut === 'track' && !bareLegs ? (u) => (u * x > 0.8 ? C.white : pants) : look, g, k.cut === 'flare' && !bare ? 1.42 : thin ? 0.8 : 1.02), bare, true));
+    const x = s ? 1 : -1, g = s ? G.legR : G.legL, a: V3 = add(hip, [x * 2 * hips, 0, 0]), goal: V3 = pose.sit ? [x * 2.2 * hips, (pose.low ? 8.7 : 6.4) * tall, ANKLE] : add([x * 2.1 * hips, 0, ANKLE], feet[s]), { mid, end } = joint(a, goal, 4.92 * tall, pose.sit ? [0, 0.75, 0.66] : [0, 1, 0]);
+    const from = parts.length; parts.push(cloth(limb(a, mid, (thin ? 1.95 : 2.1) * leg, look, g, 0.95), bare), ball(mid, [(thin ? 1.85 : 1.98) * leg, (thin ? 1.85 : 1.98) * leg, (thin ? 1.85 : 1.98) * leg], k.cut === 'ripped' && !bare ? (u, v, h) => (v > 0.1 && Math.abs(u) < 0.62 && Math.abs(h) < 0.6 ? (Math.floor((h + 1) * 4) % 3 ? skin : C.ice) : pants) : look, g), cloth(limb(mid, end, (thin ? 1.7 : 2) * leg, k.shoe === 'mary' && (bare || knee) ? (_x, _y, h) => (knee && h < -0.4 ? (h > -0.56 ? k.pantsDark : typeof look === 'string' ? look : look(_x, _y, h)) : h < -0.86 ? skin : stockings(h)) : o === 'jersey' ? (_x, _y, h) => (h > -0.1 ? (h > 0.05 && h < 0.3 ? k.main : C.white) : skin) : knee ? (_x, _y, h) => (h < -0.4 ? (h > -0.56 ? k.pantsDark : typeof look === 'string' ? look : look(_x, _y, h)) : skin) : k.cut === 'track' && !bareLegs ? (u) => (u * x > 0.8 ? C.white : pants) : look, g, k.cut === 'flare' && !bare ? 1.42 : thin ? 0.8 : 1.02), bare, true));
+    if (pose.tucked) { parts.length = from + 2; continue; }
     for (let i = 0; i <= 4; i++) for (const [p, q] of [[a, mid], [mid, end]]) path.push([p[0] + ((q[0] - p[0]) * i) / 4 - hip[0], p[1] + ((q[1] - p[1]) * i) / 4 - hip[1], p[2] + ((q[2] - p[2]) * i) / 4 - hip[2]]);
     if (!bareLegs && (k.cut === 'cargo' || k.cut === 'camo')) parts.push(box(add(mid, [x * 1.75 * leg, 0, pose.sit ? 0.2 : 1.1]), [0.65, 1.35, 1.5], (_x, _y, h) => (h > 0.45 ? k.pantsDark : mix(k.pants, k.pantsDark, 0.45)), g));
     if (!bareLegs && k.cut === 'cuff') parts.push(limb(add(end, [0, 0, 1.5]), add(end, [0, 0, 0.2]), 2.2 * leg, C.ice, g));
@@ -291,7 +295,7 @@ function build(k: Look, pose: Pose): { parts: Part[]; stamps: Stamp[] } {
   if (slip) upper.push(...slipOf(k, lap));
   const own = upper.length; dress(k, upper, top, lap);
   // Sentado, la falda se dobla: cubre los muslos y, si es larga, cae desde las rodillas.
-  if (lap) for (let i = first, n = bareLegs ? upper.length : own; i < n; i++) { const p = upper[i], z1 = p.c[2] + p.axes[2][2], z0 = p.c[2] - p.axes[2][2]; if (p.kind !== 'tube' || p.group !== G.body) continue; if (o === 'ballet' && bareLegs) upper[i] = { ...p, c: add(p.c, [0, 0.8, 2.8]) }; else if (z1 > 0.5 && z0 < -3) { const [over, ...rest] = seated(p, -z0, !!pose.low, leg).map((q) => widen(q, 1, tall / deep)); upper[i] = over; upper.push(...rest); } }
+  if (lap) for (let i = first, n = bareLegs ? upper.length : own; i < n; i++) { const p = upper[i], z1 = p.c[2] + p.axes[2][2], z0 = p.c[2] - p.axes[2][2]; if (p.kind !== 'tube' || p.group !== G.body) continue; if (o === 'ballet' && bareLegs) upper[i] = { ...p, c: add(p.c, [0, 0.8, 2.8]) }; else if (z1 > 0.5 && z0 < -3) { const [over, ...rest] = seated(p, -z0, !!pose.low, leg).map((q) => widen(q, 1, tall / deep)); upper[i] = over; if (!pose.tucked) upper.push(...rest); } }
   // La ropa se ensancha con el cuerpo; el cuello y lo que se lleva puesto, no.
   if (chestX !== 1 || deep !== 1) upper.forEach((p, i) => { if (p.group !== G.head) upper[i] = widen(p, chestX, deep); });
   carry(k, upper, top, chestX, deep);
@@ -312,7 +316,7 @@ function build(k: Look, pose: Pose): { parts: Part[]; stamps: Stamp[] } {
   const skull: Part[] = [], H = HEAD - SHOULDER;
   skull.push(ball([0, 0, 0.2], [5.2, 4.8, 5], skin, G.head, { soft: 0 }), ball([0, 0.55, -2.2], [4.35, 4.05, 3], skin, G.head, { soft: 2.4 }), ball([0, 1.5, -3.4], [2.7, 2.6, 1.9], skin, G.head, { soft: 3.6 }));
   if (!['long', 'bob', 'afro', 'curly', 'wavy', 'dreads', 'curtain', 'shag', 'hime', 'longcurly', 'sidelong', 'flipbob'].includes(k.style)) for (const x of [-1, 1]) skull.push(ball([x * 5.3, -0.7, -1], [1, 1.5, 1.8], skin, G.head + 60, { fold: (_x, y, h) => (Math.hypot(y - 0.1, h) < 0.45 ? -2 : 0) }));
-  const locks: Part[] = [], brim = BRIM[k.extra]; hairOf(k, locks); skull.push(...(brim ? locks.map((p) => under(p, brim)) : locks)); wear(k, skull); faceOf(k, pose, stamps);
+  const locks: Part[] = [], brim = BRIM[k.extra]; hairOf(k, locks); if (pose.sit) lift(locks); skull.push(...(brim ? locks.map((p) => under(p, brim)) : locks)); wear(k, skull); faceOf(k, pose, stamps);
   const headScale = 1.16;
   const neck: V3 = [0, 0, -3.5], up = (q: V3): V3 => [q[0], q[1], q[2] + top + H];
   // Los sellos de la cara acompañan los mismos giros que la cabeza.
@@ -672,6 +676,8 @@ function faceOf(k: Look, pose: Pose, out: Stamp[]) {
 const mix = (a: string, b: string, k: number) => { const f = (c: string, s: number) => (parseInt(c.slice(1), 16) >> s) & 255; return `#${[16, 8, 0].map((s) => Math.round(f(a, s) * (1 - k) + f(b, s) * k).toString(16).padStart(2, '0')).join('')}`; };
 
 /** El pelo es un casco con el hueco de la cara, mechones sueltos en el borde y los volúmenes de cada peinado. */
+/** Sentado, el pelo largo cae por delante de los hombros y no llega al asiento: si no, de espaldas tapa todo el cuerpo. */
+function lift(locks: Part[]) { for (const p of locks) if (p.c[2] < -1.4) { p.c = [p.c[0] * 0.92, p.c[1], -1.4 + (p.c[2] + 1.4) * 0.5]; p.axes = p.axes.map(([x, y, z]) => [x, y, z * 0.66]) as Part['axes']; } }
 function hairOf(k: Look, out: Part[]) {
   const [h, hi] = k.hair, s = k.style, g = G.hair;
   if (k.outfit === 'space' || k.outfit === 'dino') return;

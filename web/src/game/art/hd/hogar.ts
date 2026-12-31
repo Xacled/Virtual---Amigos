@@ -13,11 +13,11 @@ const seats = (name: string, w: number, c: Cloth, cushions: string[] = []): M =>
   [`${name}Up`]: { w, h: 20, draw: (k) => couch(k, w, c, true) }, [`${name}UpBack`]: { w, h: 20, draw: (k) => couchBack(k, w, c) },
 });
 /** Cama de una plaza. `print` pinta la colcha. */
-const single = (c: string, print: (a: Art) => void): Model => ({ w: 16, d: 48, h: 22, draw: (k) => {
-  const quilt = art(14.4, 31, c, print);
-  k.legs(1.4, 1, 13.2, 45, 3, DARK, 2).box(0.8, 0.6, 2.4, 14.4, 46, 3.6, PINE, wood(PINE)).soft(0.2, 0.2, 2.4, 15.6, 2.4, 15, PINE, 0.8, wood(PINE, 5)).soft(0.4, 44.8, 2.4, 15.2, 2, 8, PINE, 0.7, wood(PINE, 5));
-  k.soft(1.4, 2.6, 5.6, 13.2, 41.6, 4, '#f4efe6', 1.2).soft(2.4, 3.6, 9, 11.2, 7.6, 3.2, C.white, 1.5);
-  k.soft(0.8, 13.6, 5.2, 14.4, 31, 5.8, c, 1.4, { t: (u, v) => (v < 3.4 ? '#f4efe6' : quilt(u, v)), s: (_u, v) => (v > 4.6 ? dk(c, 0.8) : null), e: (_u, v) => (v > 4.6 ? dk(c, 0.8) : null) });
+const single = (c: string, print: (a: Art) => void): Model => ({ w: 16, d: 32, h: 20, draw: (k) => {
+  const quilt = art(13.2, 18, c, print);
+  k.legs(1.8, 1, 12.4, 29.6, 2.6, DARK, 1.8).box(1.4, 0.6, 2.2, 13.2, 30.4, 2.8, PINE, wood(PINE)).soft(0.9, 0.2, 2, 14.2, 2.2, 12.4, PINE, 0.8, wood(PINE, 4.4)).soft(1.1, 29.6, 2, 13.8, 1.8, 6.6, PINE, 0.7, wood(PINE, 4.4));
+  k.soft(1.8, 2.4, 4.6, 12.4, 27.4, 3.6, '#f4efe6', 1.2).soft(2.6, 3, 7.6, 10.8, 6.6, 2.8, C.white, 1.3);
+  k.soft(1.4, 11.8, 4.4, 13.2, 18, 4.8, c, 1.3, { t: (u, v) => (v < 3 ? '#f4efe6' : quilt(u, v)), s: (_u, v) => (v > 3.8 ? dk(c, 0.8) : null), e: (_u, v) => (v > 3.8 ? dk(c, 0.8) : null) });
 } });
 const picture = (w: number, h: number, frame: string, z: number, draw: (a: Art, w: number, h: number) => void): Model => ({ w: Math.ceil(w / 16) * 16, h: 46, draw: (k) => {
   const x = (Math.ceil(w / 16) * 16 - w) / 2, pic = art(w - 3, h - 3, '#fff', (a) => draw(a, w - 3, h - 3));
@@ -63,8 +63,8 @@ export const HOGAR: M = {
   } },
 
   /* Dormitorio */
-  camaEstrellas: single(BEDDING.camaEstrellas.c, (a) => { for (let i = 0; i < 15; i++) { const x = 1.4 + ((i * 5.3) % 11.6), y = 5 + i * 1.7; a.r(x, y + 0.5, 1.5, 0.5, '#ffe08a').r(x + 0.5, y, 0.5, 1.5, '#ffe08a'); } a.o(9.6, 15, 2.5, 2.5, '#fff3c4').o(10.8, 14.2, 2.1, 2.1, '#3f4f94'); }),
-  camaFlores: single(BEDDING.camaFlores.c, (a) => { for (let i = 0; i < 9; i++) { const x = 2.6 + ((i * 4.7) % 9.6), y = 6 + i * 2.7; for (const [u, v] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) a.o(x + u, y + v, 0.8, 0.8, '#fff4f0'); a.o(x, y, 0.7, 0.7, C.gold); } }),
+  camaEstrellas: single(BEDDING.camaEstrellas.c, (a) => { for (let i = 0; i < 9; i++) { const x = 1.2 + ((i * 5.3) % 10.4), y = 4 + i * 1.5; a.r(x, y + 0.5, 1.5, 0.5, '#ffe08a').r(x + 0.5, y, 0.5, 1.5, '#ffe08a'); } a.o(8.8, 10.4, 2.2, 2.2, '#fff3c4').o(9.8, 9.7, 1.8, 1.8, '#3f4f94'); }),
+  camaFlores: single(BEDDING.camaFlores.c, (a) => { for (let i = 0; i < 6; i++) { const x = 2.4 + ((i * 4.7) % 8.8), y = 5 + i * 2.2; for (const [u, v] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) a.o(x + u, y + v, 0.8, 0.8, '#fff4f0'); a.o(x, y, 0.7, 0.7, C.gold); } }),
   tocador: { w: 32, h: 42, draw: (k) => {
     k.legs(2, 2.6, 28, 10, 5, '#d8c2c8', 1.8).box(1.4, 2, 4.6, 29.2, 11, 8, '#f3e6ea', { s: art(29.2, 8, '#f3e6ea', (a) => { for (const x of [1, 10.2, 19.4]) drawers(a, x, 1, 8.6, 6.8, '#fff6f8'); }) }).soft(0.8, 1.4, 12.6, 30.4, 12.4, 1.4, '#e9d3da', 0.5);
     k.box(8, 2, 14, 16, 1.6, 21, C.gold, { s: art(16, 21, C.gold, (a) => a.r(1.4, 1.4, 13.2, 18.2, '#a9dcea').line(3, 12, 9, 3, '#eefaff', 0.9).line(3, 15, 6.4, 9.8, '#eefaff', 0.5).r(1.4, 14.6, 13.2, 5, '#8fc4da')) }).soft(12, 1.8, 34.4, 8, 2, 2.4, C.gold, 0.9);

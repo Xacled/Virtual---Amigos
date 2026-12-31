@@ -155,7 +155,7 @@ export function layoutOf(home: HomeId, items: Placed[]): Layout {
     if (!p.solid) continue; fill(p);
     if (d.sit) for (let i = 0; i < d.w; i++) out.seats.set(HOME_SEAT + n * 10_000 + item.id * 10 + i, { tile: at.turn % 2 ? { x: p.x, y: p.y + i } : { x: p.x + i, y: p.y }, facing: FACE[at.turn], ...(kind.startsWith('silla') ? { chair: 'wood' as const } : { on: at.turn === 1 || at.turn === 2 ? `${kind}Up` : kind, spot: [i, d.w] as [number, number] }) });
     // En la cama, el lugar de cada uno es el medio de su lado, mire para donde mire.
-    if (d.bed) for (let i = 0; i < d.w; i++) out.seats.set(HOME_SEAT + n * 10_000 + item.id * 10 + i, { tile: at.turn % 2 ? { x: p.x + 1, y: p.y + i } : { x: p.x + i, y: p.y + 1 }, facing: FACE[at.turn], on: kind, spot: [i, d.w], bed: { x: p.x, y: p.y, w: p.w, h: p.h } });
+    if (d.bed) for (let i = 0; i < d.w; i++) out.seats.set(HOME_SEAT + n * 10_000 + item.id * 10 + i, { tile: at.turn % 2 ? { x: p.x + 0.5, y: p.y + i } : { x: p.x + i, y: p.y + 0.5 }, facing: FACE[at.turn], on: kind, spot: [i, Math.ceil(d.w)], bed: { x: p.x, y: p.y, w: p.w, h: p.h } });
     if (d.use) out.things.push({ kind: d.use.kind, x: p.x + (p.w - 1) / 2, y: p.y + (p.h - 1) / 2, label: d.use.label, ...(d.use.kind === 'home' && { home }) });
   }
   // Se recorre desde la puerta, subiendo por la escalera.

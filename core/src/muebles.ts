@@ -39,9 +39,9 @@ export const PIECES: Record<string, Piece> = {
   ratona: p('mesas', 'Mesa baja', 35, 2, 1, TWO), mesa: p('mesas', 'Mesa con mantel', 40, 2, 1, TWO), reading: p('mesas', 'Mesa de lectura', 70, 4, 1, TWO),
   mesaRedonda: p('mesas', 'Mesa redonda', 30, 1, 1, ONE), mesaGrande: p('mesas', 'Mesa familiar', 110, 3, 2, TWO), escritorio: p('mesas', 'Escritorio', 95, 2), escritorioGamer: p('mesas', 'Escritorio gamer', 220, 2),
   consola: p('mesas', 'Mesita de entrada', 30, 1, 1, ALL, { use: { kind: 'home', label: 'Opciones de tu casa' } }), trophy: p('mesas', 'Mueble con trofeo', 60, 2), bar: p('mesas', 'Barra de bar', 260, 5, 1, ALL, { use: { kind: 'bar', label: 'Tomar una bebida' } }),
-  camaA: p('dormitorio', 'Cama azul', 120, 2, 3, ALL, bed), camaB: p('dormitorio', 'Cama roja', 120, 2, 3, ALL, bed), camaC: p('dormitorio', 'Cama verde', 120, 2, 3, ALL, bed),
+  camaA: p('dormitorio', 'Cama azul', 120, 2, 2, ALL, bed), camaB: p('dormitorio', 'Cama roja', 120, 2, 2, ALL, bed), camaC: p('dormitorio', 'Cama verde', 120, 2, 2, ALL, bed),
   velador: p('dormitorio', 'Mesita de noche', 30), ropero: p('dormitorio', 'Armario', 110, 2), comoda: p('dormitorio', 'Cómoda', 90, 2),
-  camaEstrellas: p('dormitorio', 'Cama de estrellas', 80, 1, 3, ALL, bed), camaFlores: p('dormitorio', 'Cama de flores', 80, 1, 3, ALL, bed), tocador: p('dormitorio', 'Tocador', 100, 2), perchero: p('dormitorio', 'Perchero', 30, 1, 1, ONE),
+  camaEstrellas: p('dormitorio', 'Cama de estrellas', 80, 1, 2, ALL, bed), camaFlores: p('dormitorio', 'Cama de flores', 80, 1, 2, ALL, bed), tocador: p('dormitorio', 'Tocador', 100, 2), perchero: p('dormitorio', 'Perchero', 30, 1, 1, ONE),
   heladera: p('cocina', 'Refrigerador', 110, 1, 1, ALL, { use: { kind: 'water', label: 'Tomar algo fresco' } }), mesada: p('cocina', 'Lavaplatos y cafetera', 100, 2, 1, ALL, { use: { kind: 'coffee', label: 'Tomar un café' } }), horno: p('cocina', 'Horno', 90), isla: p('cocina', 'Isla de cocina', 120, 2), alacena: p('cocina', 'Alacena', 95, 2), lavadora: p('cocina', 'Lavadora', 85), microondas: p('cocina', 'Mueble con microondas', 65),
   water: p('cocina', 'Dispensador de agua', 40, 1, 1, ALL, { use: { kind: 'water', label: 'Tomar agua' } }), popcorn: p('cocina', 'Máquina de palomitas', 90, 1, 1, ALL, { use: { kind: 'snack', label: 'Comer palomitas' } }),
   banera: p('bano', 'Bañera', 130, 2), inodoro: p('bano', 'Inodoro', 45), lavabo: p('bano', 'Lavabo con espejo', 60),
@@ -57,18 +57,20 @@ export const PIECES: Record<string, Piece> = {
   ...rugs,
 };
 /**
- * Lo que mide de verdad cada dibujo: ancho, fondo y dónde empieza. Los que no están ocupan sus cuadros enteros: mesas, camas y
+ * Lo que mide de verdad cada dibujo: ancho, fondo y dónde empieza. Los que no están ocupan sus cuadros enteros: mesas y
  * asientos, que además necesitan lugar para las piernas. `medidas.test.ts` compara esta tabla con los modelos.
  */
 const FOOT: Record<string, [w: number, h: number, x: number, y: number]> = {
   ratona: [2, 0.75, 0, 0.125], escritorio: [2, 0.75, 0, 0.09375], escritorioGamer: [2, 0.75, 0, 0.09375], consola: [1, 0.75, 0, 0.125], trophy: [2, 0.75, 0, 0.09375],
-  velador: [0.75, 0.75, 0.125, 0.09375], ropero: [2, 0.75, 0, 0.0625], comoda: [2, 0.75, 0, 0.0625], tocador: [2, 0.75, 0, 0.09375], perchero: [0.75, 0.75, 0.15625, 0.15625],
+  velador: [0.75, 0.75, 0.125, 0.09375], ropero: [1.75, 0.75, 0.125, 0.03125], comoda: [1.75, 0.75, 0.125, 0.03125], tocador: [1.75, 0.75, 0.125, 0.0625], perchero: [0.75, 0.75, 0.15625, 0.15625],
   heladera: [1, 0.75, 0, 0.09375], horno: [1, 0.75, 0, 0.09375], isla: [2, 0.75, 0, 0.125], alacena: [2, 0.75, 0, 0.09375], lavadora: [1, 0.75, 0, 0.09375], microondas: [1, 0.75, 0, 0.09375],
-  water: [0.75, 0.5, 0.125, 0.25], popcorn: [1, 0.75, 0, 0.1875], banera: [2, 0.75, 0, 0.125], inodoro: [0.75, 0.75, 0.125, 0.125], lavabo: [1, 0.75, 0, 0.0625],
+  water: [0.75, 0.5, 0.125, 0.25], popcorn: [1, 0.75, 0, 0.1875], banera: [2, 0.75, 0, 0.125], inodoro: [0.5, 0.75, 0.25, 0.03125], lavabo: [1, 0.75, 0, 0.0625],
   lamparaLava: [0.75, 0.75, 0.125, 0.125], lamparaPapel: [0.75, 0.75, 0.125, 0.125], lamp: [0.75, 0.75, 0.125, 0.125], plant: [0.75, 0.75, 0.1875, 0.15625], planter: [1, 0.75, 0, 0.125],
-  globe: [0.75, 0.75, 0.125, 0.125], boxes: [1, 0.75, 0, 0.125], telescope: [1, 0.75, 0, 0.125], piano: [2, 0.75, 0, 0.0625], guitarra: [0.75, 0.75, 0.125, 0.15625], cactus: [0.75, 0.5, 0.15625, 0.25],
+  globe: [0.75, 0.75, 0.125, 0.125], boxes: [1, 0.75, 0, 0.125], telescope: [1, 0.75, 0, 0.125], piano: [1.75, 0.75, 0.125, 0], guitarra: [0.5, 0.5, 0.25, 0.125], cactus: [0.75, 0.5, 0.15625, 0.25],
   palmera: [0.75, 0.75, 0.15625, 0.09375], oso: [0.75, 0.75, 0.125, 0.1875], globos: [0.75, 0.75, 0.125, 0.125], pecera: [0.75, 0.75, 0.125, 0.125], cabinet: [1, 0.75, 0, 0.09375],
-  bookshelf: [2, 0.75, 0, 0.03125], aquarium: [2, 0.75, 0, 0.09375], tele: [2, 0.75, 0, 0.09375], jukebox: [1, 0.75, 0, 0.09375], arcade: [1, 0.75, 0, 0.15625], speaker: [1, 0.75, 0, 0.09375],
+  bookshelf: [2, 0.75, 0, 0.03125], aquarium: [1.75, 0.75, 0.125, 0.0625], tele: [1.75, 0.75, 0.125, 0.0625], jukebox: [1, 0.75, 0, 0.09375], arcade: [1, 0.75, 0, 0.15625], speaker: [1, 0.75, 0, 0.09375],
+  rascador: [0.75, 0.75, 0.125, 0.125],
+  camaA: [1.75, 2, 0.125, 0], camaB: [1.75, 2, 0.125, 0], camaC: [1.75, 2, 0.125, 0],
   mesaLuz: [2, 0.75, 0, 0.125], tuboLuz: [0.5, 0.5, 0.25, 0.25], champanera: [1, 0.75, 0, 0.09375],
 };
 for (const [kind, [w, h, x, y]] of Object.entries(FOOT)) Object.assign(PIECES[kind], { w, h, pad: [x, y] });

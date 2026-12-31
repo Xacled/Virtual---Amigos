@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { HOME_LIST, STOCK, bathOf, cantPut, layoutOf, refit, structure } from './casas';
-import type { Turn } from './muebles';
+import { type Turn, sizeOf } from './muebles';
 import type { Placed } from './types';
 
 test('en todas las casas entra un baño completo detrás de su pared, y se puede caminar hasta cada cosa', () => {
@@ -36,7 +36,7 @@ test('en cada cama hay un lugar por cuadro de ancho, en su lado, y siempre se ll
     const at = { level: 1 as const, x: 5, y: 3, turn }; assert.equal(cantPut(h.id, [], kind, at), null, `${kind} ${turn}`);
     const { seats, open } = layoutOf(h.id, [{ id: 1, kind, at }]), all = [...seats.values()]; assert.equal(all.length, w); assert.equal(new Set(all.map((s) => `${s.tile.x},${s.tile.y}`)).size, w);
     for (const { tile, bed, facing } of all) {
-      assert.equal(facing, (['down', 'left', 'up', 'right'] as const)[turn]); assert.deepEqual(bed, { x: f.x + 5, y: f.y + 3, w: turn % 2 ? 3 : w, h: turn % 2 ? w : 3 });
+      assert.equal(facing, (['down', 'left', 'up', 'right'] as const)[turn]); assert.deepEqual(bed, { x: f.x + 5, y: f.y + 3, ...sizeOf(kind, turn) });
       assert.ok(tile.x >= bed!.x && tile.x < bed!.x + bed!.w && tile.y >= bed!.y && tile.y < bed!.y + bed!.h); assert.ok(!open(tile.x + 0.5, tile.y + 0.5), 'no se camina por encima');
     }
   }

@@ -5,22 +5,15 @@
 import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { type Item, type Pic, readPng, saveSheet, trim } from './hoja';
-import { INDOOR } from '../src/game/art/hd/indoor';
-import { HOME } from '../src/game/art/hd/home';
-import { OUTDOOR } from '../src/game/art/hd/outdoor';
-import { CLUB } from '../src/game/art/hd/club';
-import { COAST } from '../src/game/art/hd/coast';
-import { HOGAR } from '../src/game/art/hd/hogar';
-import { WALLED } from '../src/game/art/hd/wall';
+import { MODELS as ALL } from '../src/game/art/hd/todos';
 import { PIECES } from '@la-ofi/core';
-import { MOVING } from '../src/game/art/hd/moving';
 import { HD, paintModel } from '../src/game/art/hd/kit';
 import { type V3, contour } from '../src/game/art/solid';
 
 const here = (p: string) => new URL(p, import.meta.url);
 
 // Cada ayudante dibuja uno de cada tantos modelos; el orden se arma al final.
-const BASE = { ...INDOOR, ...HOME, ...HOGAR, ...WALLED, ...CLUB, ...OUTDOOR, ...COAST, ...MOVING };
+const BASE = ALL;
 /** Los muebles de las casas se dibujan también girados: «nombre~giro». Los asientos van en capas, así que se espejan. */
 const TURNED = Object.entries(PIECES).filter(([, p]) => !p.sit && p.on !== 'rug').flatMap(([kind, p]) => p.turns.filter((t) => t).map((turn) => [`${kind}~${turn}`, { ...BASE[kind], turn }] as const));
 const FAMILIES = ['sofaRosa', 'sofaGris', 'sillonMiel', 'sillonMenta'];

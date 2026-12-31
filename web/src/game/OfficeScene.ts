@@ -1,3 +1,4 @@
+import { shrink } from './art/hd/escala';
 import Phaser from 'phaser';
 import { type AvatarLook, GUESTS, type HomeClaim, type HomeId, type Thing, HOME_LIST, HOUSES, homeAt, homeOf, ALL_ROOMS, CITY, CITY_BUS, DISCO_FLOOR, CITY_GATE, type CityRoomId, FRONTS, THEATRE, venueAt, venueOf, venueOpen, DANCE_FLOOR, DESKS, DROPS, type DeskClaim, type Emote, ENTRANCE, FLOORS, type Facing, type FloorId, LIFT, NEW_BACK, NEW_GATE, PROPS, type Portal, type Prop, REACTIONS, type RoomId, SCREENS, SEATS, type Seat, type Screen, THINGS, type Tile, buildWalkable, seatBy, findPath, floorAt, inDisco, isDance, npcLabel, portalFrom, placeName, roomAt, PLACES } from '@la-ofi/core';
 import { CityLife } from './CityLife';
@@ -219,7 +220,7 @@ export class OfficeScene extends Phaser.Scene {
     const map = new Lighting(f, isHome(f.id) ? this.decor.solids(f.id) : PROPS), key = `light-${f.id}`, { ground } = siteOf(f.id);
     this.shades.set(f.id, { map, tex: this.textures.createCanvas(key, map.canvas.width, map.canvas.height)!, ground: this.textures.createCanvas(`${key}-ground`, map.canvas.width, map.canvas.height)!, img: this.add.image(ground.x + shift(f.id), ground.y, `${key}-ground`).setOrigin(0).setScale(CELL).setDepth(-4.6) });
     const bulb: Record<string, [number, number, number]> = { farol: [46, 1.5, 0.5], lamp: [27, 1.3, 0.4], arcade: [22, 1, 0.3], jukebox: [24, 1.1, 0.35], core: [24, 1.4, 0.35], tuboLuz: [20, 1.3, 0.4], cuboRosa: [6, 0.8, 0.3], cuboCeleste: [6, 0.8, 0.3], mesaLuz: [7, 0.9, 0.25] }, tone: Record<string, number> = { tuboLuz: 0xc48aff, cuboRosa: 0xff8fc8, cuboCeleste: 0x7fd8ff, mesaLuz: 0x7fd8ff, arcade: 0xb58aff, core: 0x7dffa0 };
-    for (const p of PROPS) if (floorAt(p.x) === f && bulb[p.kind]) { const [z, size, power] = bulb[p.kind], o = iso(p.x + p.w / 2, p.y + p.h / 2, z); this.halos.push({ floor: f.id, power, img: this.add.image(Math.round(o.x), Math.round(o.y), 'halo').setTint(tone[p.kind] ?? 0xffc46b).setScale(size).setBlendMode(Phaser.BlendModes.ADD).setDepth(8060).setAlpha(0) }); }
+    for (const p of PROPS) if (floorAt(p.x) === f && bulb[p.kind]) { const [z, size, power] = bulb[p.kind], o = iso(p.x + p.w / 2, p.y + p.h / 2, z * shrink(p.kind)); this.halos.push({ floor: f.id, power, img: this.add.image(Math.round(o.x), Math.round(o.y), 'halo').setTint(tone[p.kind] ?? 0xffc46b).setScale(size).setBlendMode(Phaser.BlendModes.ADD).setDepth(8060).setAlpha(0) }); }
     this.add.image(ground.x + shift(f.id), ground.y, key).setOrigin(0).setScale(CELL).setDepth(8000).setBlendMode(Phaser.BlendModes.MULTIPLY);
     return map;
   }

@@ -1,3 +1,4 @@
+import { shrink } from './art/hd/escala';
 import Phaser from 'phaser';
 import { type FloorId, HOME_LEVELS, HOME_LINKS, type HomeClaim, type HomeId, type HomeLevel, PIECES, RUG_COLORS, type RugColor, type Spot, type Turn, canReach, cantPut, homeAt, itemsOf, layoutOf, levelAt, nearest, roomFor, padOf, structure, sizeOf, walkHomes } from '@la-ofi/core';
 import type { OfficeScene, SceneBridge, Strips } from './OfficeScene';
@@ -56,7 +57,7 @@ export class Decor {
     for (const b of v.bits.values()) this.wipe(b); for (const h of v.halos) h.img.destroy(); v.bits.clear(); v.halos = [];
     for (const p of this.layout(l.home).props) {
       if (levelAt(p.x) !== l) continue; const turn = p.item.at!.turn; v.bits.set(p.item.id, this.piece(p.kind, turn, p.x, p.y));
-      const g = GLOW[p.kind]; if (g) { const o = iso(p.x + p.w / 2, p.y + p.h / 2, g[0]); v.halos.push({ power: g[2], img: this.s.add.image(Math.round(o.x), Math.round(o.y), 'halo').setTint(g[3] ?? 0xffc46b).setScale(g[1]).setBlendMode(Phaser.BlendModes.ADD).setDepth(8060).setAlpha(0) }); }
+      const g = GLOW[p.kind]; if (g) { const o = iso(p.x + p.w / 2, p.y + p.h / 2, g[0] * shrink(p.kind)); v.halos.push({ power: g[2], img: this.s.add.image(Math.round(o.x), Math.round(o.y), 'halo').setTint(g[3] ?? 0xffc46b).setScale(g[1]).setBlendMode(Phaser.BlendModes.ADD).setDepth(8060).setAlpha(0) }); }
     }
     this.s.fresh();
   }

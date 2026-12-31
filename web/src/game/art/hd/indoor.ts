@@ -54,7 +54,7 @@ export const couchFront = (k: Kit, w: number, c: Cloth) => { arm(k, w, c); };
 export const couchBack = (k: Kit, w: number, [c, d]: Cloth) => { arm(k, w, [c, d], true); k.soft(1, 11, 1.4, w - 2, 4.4, 12.4, c, 2, { s: (u, v) => (v > 9.8 && v < 10.2 ? d : u > 3 && u < w - 5 && Math.abs(((u - 3) % 13) - 6.5) < 0.2 && v > 1.6 && v < 9.8 ? d : null) }); for (const x of [2.5, w - 3.5]) k.cyl(x, 13.6, 0, 2, 0.9, DARK); };
 export const RED: Cloth = ['#cf4a50', '#8f2c44'], TEAL: Cloth = ['#37917a', '#1f5a55'], BLUE: Cloth = ['#4778b8', '#2a4a80'];
 const beanbag = (c: string): Model => ({ w: 16, h: 16, draw: (k) => k.join(() => { k.ball(8, 8, 3.6, 7.2, 7, 4, c, (x, y) => (Math.abs(((Math.atan2(x - y, x + y) + 9) % 1.05) - 0.5) < 0.045 ? dk(c, 0.72) : undefined)).ball(7, 6.8, 7, 5.2, 5, 4.6, c, (x, y, z) => (z < 0.75 && Math.abs(((Math.atan2(x - y, x + y) + 9) % 1.05) - 0.5) < 0.05 ? dk(c, 0.72) : undefined)).ball(6.8, 6.6, 11.4, 1.3, 1.3, 1, dk(c, 0.72)); }) });
-const swivel = (k: Kit) => { for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + 0.5, x = 8 + Math.cos(a) * 4.2, y = 8 + Math.sin(a) * 4.2; k.rod([8, 8, 1.8], [x, y, 1], 0.7, '#4b4d63').ball(x, y, 0.8, 0.9, 0.9, 0.8, '#2b2b3e'); } k.cyl(8, 8, 1, 4, 0.9, STEEL).soft(3.4, 3.4, 4.4, 9.2, 9.2, 2.4, '#59607e', 1.2, { t: (u, v) => (Math.abs(u - 4.6) < 3.5 && Math.abs(v - 4.6) < 3.5 ? null : '#454b66') }); };
+const swivel = (k: Kit) => { for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + 0.5, x = 8 + Math.cos(a) * 4.2, y = 8 + Math.sin(a) * 4.2; k.rod([8, 8, 1.8], [x, y, 1], 0.7, '#4b4d63').ball(x, y, 0.8, 0.9, 0.9, 0.8, '#2b2b3e'); } k.cyl(8, 8, 1, 2.8, 0.9, STEEL).soft(3.4, 3.6, 3.2, 9.2, 8.2, 2.2, '#59607e', 1.2, { t: (u, v) => (Math.abs(u - 4.6) < 3.5 && Math.abs(v - 4.1) < 3.1 ? null : '#454b66') }); };
 const mesh: Face = (u, v) => (v > 1.2 && v < 7.4 && u > 1.2 && u < 7.4 ? ((Math.floor(u * 1.5) + Math.floor(v * 1.5)) % 2 ? '#4a506c' : '#5b6282') : null);
 
 /* ───────── Hojas ───────── */
@@ -189,8 +189,8 @@ export const INDOOR: M = {
   deskDown: { w: 48, h: 32, draw: (k) => desk(k, OAK, false, 'off') }, deskCeo: { w: 48, h: 32, draw: (k) => desk(k, '#8a4a34', false, 'off') },
   // Las sillas van en dos partes: el respaldo queda delante o detrás de quien se sienta.
   seat: { w: 16, h: 26, draw: swivel },
-  backNorth: { w: 16, h: 26, draw: (k) => k.box(7, 2.6, 5, 2, 1.4, 5, '#4b4d63').soft(3.4, 1.8, 8, 9.2, 1.8, 9.2, '#454b66', 0.9, { s: mesh }) },
-  backSouth: { w: 16, h: 26, draw: (k) => k.box(7, 12.6, 5, 2, 1.4, 5, '#4b4d63').soft(3.4, 12.2, 8, 9.2, 1.8, 9.2, '#454b66', 0.9, { s: mesh }) },
+  backNorth: { w: 16, h: 26, draw: (k) => k.box(7, 2.6, 4, 2, 1.4, 5, '#4b4d63').soft(3.4, 1.8, 7, 9.2, 1.8, 9.2, '#454b66', 0.9, { s: mesh }) },
+  backSouth: { w: 16, h: 26, draw: (k) => k.box(7, 12.2, 4, 2, 1.4, 5, '#4b4d63').soft(3.4, 11.8, 7, 9.2, 1.8, 9.2, '#454b66', 0.9, { s: mesh }) },
   seatCeo: { w: 16, h: 36, draw: (k) => { for (const [x, y] of [[3, 4], [13, 4], [3, 13], [13, 13]]) k.cyl(x, y, 0, 4, 1, C.amber); k.soft(1.4, 3, 3.6, 13.2, 11.6, 4.6, '#cf4a50', 1.4); for (const x of [0.4, 13]) k.soft(x, 3, 9.6, 2.6, 9, 2, '#b03a48', 0.9).box(x + 0.6, 10, 5, 1.4, 1.4, 5, C.amber); } },
   backCeo: { w: 16, h: 36, draw: (k) => k.soft(1, 0.6, 4, 14, 3.4, 27, '#b03a48', 1.5, { s: art(14, 27, null, (a) => { a.r(1.6, 1.6, 10.8, 21, '#cf4a50'); for (let j = 0; j < 5; j++) for (let i = 0; i < 3 - (j % 2); i++) a.o(4 + i * 3 + (j % 2) * 1.5, 4 + j * 4, 0.5, 0.5, C.gold); }) }) },
 };

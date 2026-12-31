@@ -27,7 +27,7 @@ export class Pet {
       if (dx - dy) this.flip = dx - dy < 0;
     } else if ((this.rest -= dt) < 0) this.route = findPath(this.walk, { x: Math.floor(this.x), y: Math.floor(this.y) }, Phaser.Utils.Array.GetRandom(this.spots))?.slice(1) ?? [];
     if (!this.route.length && this.rest < 0) this.rest = 2;
-    const at = feet(this.x, this.y - 0.3), x = (this.sx = Math.round(at.x)), y = Math.round(at.y); this.topY = y - 16;
+    const at = feet(this.x, this.y - 0.3), x = (this.sx = Math.round(at.x)), y = Math.round(at.y); this.topY = y - 13;
     const f = to ? Math.floor(this.t * 7) % (cat ? 4 : 2) : cat && this.nap ? 6 : (cat ? 4 : 2) + (Math.floor(this.t * (cat ? 1.4 : 2.5)) % 2);
     aim(this.img, `${this.look}-${f}`, this.flip).setPosition(x, y + 2).setDepth(at.depth); this.shadow.setPosition(x, y).setDepth(at.depth - 0.5);
   }
