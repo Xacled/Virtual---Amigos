@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { DANCES, DESKS, DROPS, type Emote, REACTIONS, THINGS, floorAt } from '@la-ofi/core';
+import { DESKS, DROPS, type Emote, REACTIONS, THINGS, floorAt } from '@la-ofi/core';
 import type { RoomStore } from '../net/store';
 import type { VoiceChat } from '../net/voice';
 import type { OfficeScene } from '../game/OfficeScene';
@@ -118,7 +118,7 @@ function Game() {
       if (key === 'c') { if (!e.repeat) scene.current?.decor.start(); return; }
       // Con la rueda abierta, los números eligen baile y la B de nuevo es al azar.
       if (ui.state.wheel) {
-        const pick = key === 'b' ? 'mix' : DANCES[+e.key - 1]?.id;
+        const pick = key === 'b' ? 'mix' : ui.state.dances[+e.key - 1];
         if (pick) { e.preventDefault(); if (!e.repeat) { ui.set({ wheel: false }); play('click'); emote(pick); } return; }
         if (/^([wasd]|arrow.+)$/.test(key)) ui.set({ wheel: false });
       }

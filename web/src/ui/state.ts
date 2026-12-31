@@ -1,6 +1,6 @@
 import { FPS, type Fps } from '../game/pace';
-import { playsMusic } from '@la-ofi/core';
-import type { AvatarLook, Facing, FloorId, HomeId, RoomId, Thing } from '@la-ofi/core';
+import { DANCES, playsMusic } from '@la-ofi/core';
+import type { AvatarLook, Dance, Facing, FloorId, HomeId, RoomId, Thing } from '@la-ofi/core';
 import type { Held } from '../game/Decor';
 
 export type Panel = 'map' | 'friends' | 'desks' | 'desk' | 'music' | 'chat' | 'voice' | 'cine' | 'settings' | 'avatar' | 'bag' | 'delivery' | 'fish' | 'jobs' | 'shop' | 'stall' | 'home' | 'build' | 'friend';
@@ -35,6 +35,8 @@ export interface UiState {
   avatar: { name: string; look: AvatarLook };
   /** Salas donde estuviste, la última primero. */
   rooms: { code: string; name: string }[];
+  /** Los bailes que elegiste para la rueda, en orden: el primero arriba, y siguen como el reloj. */
+  dances: Dance[];
   music: boolean;
   sound: boolean;
   light: LightMode;
@@ -50,15 +52,20 @@ const KEY = 'la-ofi-ui';
 let saved: Partial<UiState> = {};
 try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { /* sin almacenamiento */ }
 
+/** Cuántos bailes entran en la rueda, y con cuántos se puede armar. */
+export const WHEEL = { min: 3, max: 9 };
+const FIRST: Dance[] = ['dance', 'disco', 'robot', 'cumbia', 'pogo', 'twist', 'trompo', 'ola', 'bachata'];
+function wheel(old?: Dance[]) { const ok = Array.isArray(old) ? [...new Set(old)].filter((d) => DANCES.some((x) => x.id === d)).slice(0, WHEEL.max) : []; return ok.length < WHEEL.min ? FIRST : ok; }
+
 /** Estado propio de la interfaz: nunca viaja al servidor. */
 class UiStore {
-  state: UiState = { started: false, panel: null, wheel: false, desk: null, stall: null, home: null, friend: null, building: false, tab: 'buy', held: null, floor: 3, place: { floor: 3, room: null, name: '' }, target: null, avatar: saved.avatar ?? { name: '', look: { skin: 0, hair: 1, style: 0, outfit: 1, color: 1 } }, rooms: saved.rooms ?? [], music: saved.music ?? true, sound: saved.sound ?? true, light: saved.light ?? 'cycle', fx: saved.fx ?? true, fps: FPS.find((f) => f === saved.fps) ?? 60, size: SIZES.includes(saved.size!) ? saved.size! : 1 };
+  state: UiState = { started: false, panel: null, wheel: false, desk: null, stall: null, home: null, friend: null, building: false, tab: 'buy', held: null, floor: 3, place: { floor: 3, room: null, name: '' }, target: null, avatar: saved.avatar ?? { name: '', look: { skin: 0, hair: 1, style: 0, outfit: 1, color: 1 } }, rooms: saved.rooms ?? [], dances: wheel(saved.dances), music: saved.music ?? true, sound: saved.sound ?? true, light: saved.light ?? 'cycle', fx: saved.fx ?? true, fps: FPS.find((f) => f === saved.fps) ?? 60, size: SIZES.includes(saved.size!) ? saved.size! : 1 };
   private listeners = new Set<() => void>();
   subscribe = (f: () => void) => { this.listeners.add(f); return () => { this.listeners.delete(f); }; };
   set(p: Partial<UiState>) {
     this.state = { ...this.state, ...p };
-    const { avatar, rooms, music, sound, light, fx, fps, size } = this.state;
-    try { localStorage.setItem(KEY, JSON.stringify({ avatar, rooms, music, sound, light, fx, fps, size })); } catch { /* idem */ }
+    const { avatar, rooms, dances, music, sound, light, fx, fps, size } = this.state;
+    try { localStorage.setItem(KEY, JSON.stringify({ avatar, rooms, dances, music, sound, light, fx, fps, size })); } catch { /* idem */ }
     for (const f of this.listeners) f();
   }
   open(panel: Panel | null) { this.set({ panel, desk: null, wheel: false }); }

@@ -13,17 +13,16 @@ export const toggleWheel = (seated: boolean, notice: (text: string) => void) => 
 };
 
 /** Una porción de la rueda, entre dos radios. Las medidas son porcentajes del dibujo entero. */
-const HALF = 180 / DANCES.length;
-const slice = (i: number) => {
-  const mid = (i / DANCES.length) * 360, dot = (deg: number, r: number) => { const a = (deg * Math.PI) / 180; return `${(50 + Math.sin(a) * r).toFixed(2)}% ${(50 - Math.cos(a) * r).toFixed(2)}%`; }, arc = (r: number, gap: number) => Array.from({ length: 9 }, (_, k) => dot(mid - gap + (k / 8) * gap * 2, r));
-  return `polygon(${[...arc(48.6, HALF - 0.8), ...arc(16.8, HALF - 2.3).reverse()].join(', ')})`;
+const slice = (i: number, of: number) => {
+  const half = 180 / of, mid = (i / of) * 360, dot = (deg: number, r: number) => { const a = (deg * Math.PI) / 180; return `${(50 + Math.sin(a) * r).toFixed(2)}% ${(50 - Math.cos(a) * r).toFixed(2)}%`; }, arc = (r: number, gap: number) => Array.from({ length: 9 }, (_, k) => dot(mid - gap + (k / 8) * gap * 2, r));
+  return `polygon(${[...arc(48.6, half - 0.8), ...arc(16.8, half - 2.3).reverse()].join(', ')})`;
 };
-const SLICES = DANCES.map((_, i) => slice(i)), spot = (i: number) => { const a = (i / DANCES.length) * Math.PI * 2; return { left: `${50 + Math.sin(a) * 35.5}%`, top: `${50 - Math.cos(a) * 34}%` }; };
+const spot = (i: number, of: number) => { const a = (i / of) * Math.PI * 2; return { left: `${50 + Math.sin(a) * 35.5}%`, top: `${50 - Math.cos(a) * 34}%` }; };
 
 /** Arriba, el nombre va del lado de afuera: es donde la porción es más ancha. */
-const high = (i: number) => Math.cos((i / DANCES.length) * Math.PI * 2) > 0.3;
+const high = (i: number, of: number) => Math.cos((i / of) * Math.PI * 2) > 0.3;
 
-/** Tu muñeco haciendo el baile: quieto, y se mueve cuando lo señalás. */
+/** Tu muñeco haciendo el baile: quieto, y se mueve cuando se lo señala. */
 function Dancer({ look, move, live }: { look: AvatarLook; move: Dance; live: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null), id = avatarKey(look);
   useEffect(() => {
@@ -37,7 +36,7 @@ function Dancer({ look, move, live }: { look: AvatarLook; move: Dance; live: boo
 }
 
 export function DanceWheel({ onEmote }: { onEmote: (e: Emote) => void }) {
-  const store = useStore(), { avatar } = useUi(), now = useFrom((s) => s.players.find((p) => p.id === s.me)?.emote ?? null), [over, setOver] = useState<Dance | null>(null), box = useRef<HTMLDivElement>(null);
+  const store = useStore(), { avatar, dances } = useUi(), n = dances.length, now = useFrom((s) => s.players.find((p) => p.id === s.me)?.emote ?? null), [over, setOver] = useState<Dance | null>(null), box = useRef<HTMLDivElement>(null);
   const look = store.players.find((p) => p.id === store.me)?.look ?? avatar.look;
   useEffect(() => {
     const away = (e: Event) => { if (!box.current?.contains(e.target as Node)) ui.set({ wheel: false }); };
@@ -45,8 +44,8 @@ export function DanceWheel({ onEmote }: { onEmote: (e: Emote) => void }) {
   }, []);
   const pick = (e: Dance | 'mix') => { play('click'); ui.set({ wheel: false }); onEmote(e); };
   return <div className="wheel" ref={box} role="group" aria-label="Bailes">
-    {DANCES.map((d, i) => <button type="button" key={d.id} style={{ clipPath: SLICES[i] }} aria-pressed={now === d.id} aria-label={now === d.id ? `Dejar de bailar ${d.name}` : d.name} title={`${d.name} (${i + 1})`} onPointerEnter={() => setOver(d.id)} onPointerLeave={() => setOver(null)} onFocus={() => setOver(d.id)} onBlur={() => setOver(null)} onClick={() => pick(d.id)}>
-      <span className={high(i) ? 'dancer high' : 'dancer'} style={spot(i)}><Dancer look={look} move={d.id} live={over === d.id} /><b>{now === d.id ? 'Parar' : d.name}</b></span>
+    {dances.map((id) => DANCES.find((d) => d.id === id)!).map((d, i) => <button type="button" key={d.id} style={{ clipPath: slice(i, n) }} aria-pressed={now === d.id} aria-label={now === d.id ? `Dejar de bailar ${d.name}` : d.name} title={`${d.name} (${i + 1})`} onPointerEnter={() => setOver(d.id)} onPointerLeave={() => setOver(null)} onFocus={() => setOver(d.id)} onBlur={() => setOver(null)} onClick={() => pick(d.id)}>
+      <span className={`dancer ${high(i, n) ? 'high' : ''} ${d.name.length > 7 ? 'long' : ''}`} style={spot(i, n)}><Dancer look={look} move={d.id} live={over === d.id} /><b>{now === d.id ? 'Parar' : d.name}</b></span>
     </button>)}
     <button type="button" className="any" aria-pressed={now === 'mix'} title="Un baile distinto cada vez (B)" onClick={() => pick('mix')}><b>{now === 'mix' ? 'Parar' : 'Al azar'}</b><kbd>B</kbd></button>
   </div>;
