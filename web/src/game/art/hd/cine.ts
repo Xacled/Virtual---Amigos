@@ -15,12 +15,18 @@ const cup = (k: Kit, x: number, y: number, z: number, c: string) => k.join(() =>
 const reel = (r: number): Face => (u, v) => { const x = u - r, y = v - r, q = Math.hypot(x, y); if (q > r) return ''; if (q < r * 0.16) return INK; for (let i = 0; i < 5; i++) if (Math.hypot(x - Math.cos((i / 5) * TAU) * r * 0.54, y - Math.sin((i / 5) * TAU) * r * 0.54) < r * 0.24) return INK; return q > r * 0.88 ? '#dfe3ee' : '#aeb4c8'; };
 const disc = (k: Kit, x: number, y: number, z: number, r: number) => { const f = reel(r); k.box(x - r, y, z - r, r * 2, 1.4, r * 2, '#aeb4c8', { s: f, n: f, e: () => '', t: () => '' }); };
 
+/** Butacas del cine, vistas de atrás: cada una con su asiento, y entre una y otra el apoyabrazos con posavasos. */
+const N = 4;
+const rest = (k: Kit, x: number) => k.soft(x, 1.6, 1, 2.6, 10.8, 9.2, INK, 0.8).soft(x - 0.2, 1.4, 9.8, 3, 10, 1.5, '#4a3550', 0.7).cyl(x + 1.3, 3.4, 11.2, 0.3, 1, GOLD, 1, (_a, _z, top, q) => (top && q < 0.7 ? '#1b1a2c' : null));
+const seats = (k: Kit) => { for (let i = 0; i < N; i++) { const x = i * 16; k.box(x + 6.6, 5, 0, 2.8, 6, 3.4, INK).soft(x + 2.6, 1.2, 3, 10.8, 10.4, 4.6, WINE, 1.5, { t: (u, v) => (v < 0.9 || u < 0.8 || u > 10 ? dk(WINE, 0.8) : null) }); } for (let i = 0; i <= N; i++) rest(k, Math.min(N * 16 - 3, Math.max(0.4, i * 16 - 1.3))); };
+const backs = (k: Kit) => { for (let i = 0; i < N; i++) { const x = i * 16; k.soft(x + 1.7, 10.6, 3, 12.6, 4, 13.6, WINE, 1.7, { s: (u, v) => (v < 1.1 ? dk(WINE, 1.25) : Math.abs(u - 6.3) < 1.7 && v > 2.6 && v < 4.8 ? (v < 3 || v > 4.4 || Math.abs(u - 6.3) > 1.3 ? BRASS : GOLD) : v > 11.6 ? DEEP : Math.abs(u - 6.3) > 4.6 ? dk(WINE, 0.84) : null) }); } rest(k, N * 16 - 3); };
 
 const stand = (k: Kit) => { for (const x of [2.2, 12.2]) k.box(x, 2.4, 0, 1.6, 7, 1.2, INK); };
 /** Pie de cordón: base pesada, caño y bocha. */
 const post = (k: Kit, x: number) => k.cyl(x, 8, 0, 1.2, 2.9, BRASS, 0.86).cyl(x, 8, 1.2, 14.4, 0.75, GOLD).cyl(x, 8, 13.4, 1.2, 1.2, BRASS).ball(x, 8, 16.6, 1.4, 1.4, 1.4, GOLD);
 
 export const CINE: M = {
+  cineUp: { w: 64, h: 20, draw: seats }, cineUpBack: { w: 64, h: 20, draw: backs },
   // La boletería: quien atiende queda detrás, entre las columnas y por debajo de la marquesina.
   taquilla: { w: 48, h: 60, frames: 2, draw: (k, f) => {
     k.box(1, 2, 0, 46, 12, 1.6, INK).box(0.8, 1.6, 1.6, 46.4, 12.8, 11, WINE, { s: art(46.4, 11, WINE, (a) => { for (const x of [1.4, 32.4]) a.p(x + 0.4, 1.6, 11.8, 7.6, dk(WINE, 0.86)).r(x + 1.6, 2.8, 9.4, 5.2, dk(WINE, 1.1)); a.p(15.2, 1.4, 16, 8, INK).text('CINE', 23.2, 3.2, '!#ffd76a', 2 / 3); a.r(0, 0, 46.4, 0.7, GOLD).r(0, 10.2, 46.4, 0.8, GOLD); }), e: (_u, v) => (v < 0.7 || v > 10.2 ? GOLD : null) }).soft(0, 0.8, 12.6, 48, 14.4, 1.7, '#7a4030', 0.6, wood('#7a4030'));

@@ -15,7 +15,7 @@ const AT: Record<string, Settle> = {
   beanbagA: { u: 0, v: 2, z: 3 }, beanbagB: { u: 0, v: 2, z: 3 }, stool: { u: 0, v: 1, z: 5 },
 };
 /** Donde los de las puntas van más adentro: los que tienen apoyabrazos, y las bancas, para que nadie quede con medio cuerpo afuera. */
-const ARMS = new Set(['banco', 'bancoUp', 'picnicA', 'picnicB', 'grada', 'sofaRosa', 'sofaGris', 'sofaRosaUp', 'sofaGrisUp', 'sofaPista', 'sofaNoche', 'sofaPistaUp', 'sofaNocheUp', 'sofaRed', 'sofaTeal', 'bench', 'sofaRedUp', 'sofaTealUp', 'benchUp', 'cineUp']);
+const ARMS = new Set(['banco', 'bancoUp', 'picnicA', 'picnicB', 'grada', 'sofaRosa', 'sofaGris', 'sofaRosaUp', 'sofaGrisUp', 'sofaPista', 'sofaNoche', 'sofaPistaUp', 'sofaNocheUp', 'sofaRed', 'sofaTeal', 'bench', 'sofaRedUp', 'sofaTealUp', 'benchUp']);
 export function settle({ on, spot, facing }: Seat): Settle {
   if (!on) return facing === 'up' || facing === 'left' ? CHAIR_UP : CHAIR;
   const at = AT[on]; if (!at) return NONE;

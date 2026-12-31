@@ -1,5 +1,5 @@
 import { C } from '../palette';
-import { type M, RED, book, bottle, couch, couchBack, crown, glass, leaves, mug, plate, table } from './indoor';
+import { type M, book, bottle, crown, glass, leaves, mug, plate, table } from './indoor';
 import { type Face, type Kit, type Model, art, dk, rnd, speck, stripes, wood } from './kit';
 
 const TAU = Math.PI * 2, OAK = '#c98a55', WALNUT = '#8a5238', STEEL = '#aeb4c2', IRON = '#3f4259', LEAF = '#3f9a5c', STONE = '#c9cbd6';
@@ -123,7 +123,6 @@ export const OUTDOOR: M = {
   books: { w: 16, h: 24, draw: (k) => ['#e8685a', '#4b9fdc', '#f1e6d2', '#3f9a5c', C.gold, C.lilac, '#c9444c'].forEach((c, i) => book(k, 3 + (i % 3) * 0.9, 3.4 + (i % 2) * 1.2, i * 2.4, c, 10, 8, 2.3)) },
   poster: { w: 16, h: 32, draw: (k) => k.box(2, 7.4, 0, 1.6, 2, 6, IRON).box(12.4, 7.4, 0, 1.6, 2, 6, IRON).soft(0.6, 6.8, 4, 14.8, 2.6, 25, C.gold, 0.5, { s: art(14.8, 25, null, (a) => { a.r(1.2, 1.2, 12.4, 22.4, '#2a3a70').o(7.4, 8, 4.4, 4.4, '#e8685a').o(7.4, 8, 3.2, 3.2, '#ff9a6a').r(1.2, 12, 12.4, 6, '#46366c'); for (let i = 0; i < 6; i++) a.r(1.4 + i * 2, 10.4 + rnd(i) * 2, 1.7, 8, '#33254a'); a.text('NOCHE', 7.4, 19.6, C.cream, 1 / 3); }) }) },
   popcorn: { w: 16, h: 36, draw: (k) => { k.soft(1.4, 2.4, 3, 13.2, 11.6, 12, '#d9504f', 0.8, { s: art(13.2, 12, null, (a) => a.p(1.6, 2, 10, 7.6, C.gold).text('POP', 6.6, 4.4, '#8f2c44', 1 / 3)) }); wheel(k, 4, 14.4, 2.8); wheel(k, 12, 14.4, 2.8); k.box(2, 3, 15, 12, 10.4, 13, '#c4e6f2', { s: art(12, 13, '#d8f0f8', (a) => { for (let i = 0; i < 70; i++) a.o(0.8 + rnd(i) * 10.6, 12.6 - rnd(i, 3) * 5.6, 0.8, 0.7, rnd(i, 9) > 0.6 ? '#ffe28a' : '#fff4d0'); a.p(3.6, 1.4, 4.8, 3.6, STEEL).r(0, 0, 0.5, 13, C.gold).r(11.5, 0, 0.5, 13, C.gold); }), e: art(10.4, 13, '#d8f0f8', (a) => { for (let i = 0; i < 50; i++) a.o(0.8 + rnd(i, 5) * 9, 12.6 - rnd(i, 7) * 5.4, 0.8, 0.7, rnd(i, 9) > 0.6 ? '#ffe28a' : '#fff4d0'); }) }); roof(k, 0.8, 2, 29, 14.4, 12.4, '#d9504f', '#fff4e0'); } },
-  cineUp: { w: 64, h: 20, draw: (k) => couch(k, 64, RED, true) }, cineUpBack: { w: 64, h: 20, draw: (k) => couchBack(k, 64, RED) },
   neonPalm: { w: 16, h: 40, frames: 2, draw: (k, f) => {
     const stem = f ? '!#ff7fc0' : '!#b77bff', leaf = f ? '!#8fe36a' : '!#4fb8ff', tube = (a: [number, number, number], b: [number, number, number], c: string) => k.join(() => k.rod(a, b, 1.25, c).rod([a[0] + 1.2, a[1] + 1.2, a[2] + 1.2], [b[0] + 1.2, b[1] + 1.2, b[2] + 1.2], 0.36, f ? '!#ffe3f2' : '!#e6f3ff'));
     k.cyl(8, 8, 0, 3, 4.6, '#4b4d6b', 0.85).cyl(8, 8, 3, 0.8, 3.4, C.gold); tube([8, 8, 3.6], [8.6, 7.4, 28], stem);
