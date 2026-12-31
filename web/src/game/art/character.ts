@@ -5,13 +5,13 @@ import { type Paint, type Part, type Stamp, type V3, ball, box, column, limb, re
 
 type Hair = 'short' | 'long' | 'bob' | 'bun' | 'curly' | 'afro' | 'ponytail' | 'spiky' | 'swept' | 'bald' | 'undercut' | 'braids' | 'mohawk' | 'fringe';
 type Extra = 'none' | 'glasses' | 'sunglasses' | 'headphones' | 'cap' | 'beanie' | 'beard' | 'flower' | 'scarf' | 'backpack' | 'crown' | 'gaucho' | 'party' | 'cat' | 'halo' | 'patch' | 'wings' | 'chef' | 'fisher' | 'wizard' | 'tophat' | 'bunny' | 'charro' | 'santahat' | 'tricorn' | 'horns' | 'viking' | 'flowers' | 'frog' | 'bandana' | 'headband' | 'ribbon' | 'beret' | 'straw' | 'mustache' | 'bigbow' | 'earrings' | 'sunhat' | 'butterfly' | 'tiara';
-type Outfit = 'suit' | 'hoodie' | 'shirt' | 'lab' | 'vest' | 'dress' | 'tee' | 'jacket' | 'overalls' | 'striped' | 'jersey' | 'coat' | 'poncho' | 'leather' | 'tux' | 'raincoat' | 'kimono' | 'space' | 'plaid' | 'denim' | 'zip' | 'sweater' | 'varsity' | 'pajama' | 'apron' | 'sailor' | 'karate' | 'santa' | 'pirate' | 'ninja' | 'mariachi' | 'gala' | 'hero' | 'dino' | 'tank' | 'turtle' | 'hawaii' | 'polo' | 'skirt' | 'sundress' | 'crop' | 'ruffle' | 'cardigan' | 'polka' | 'pinafore' | 'princess' | 'night' | 'ballet' | 'cheer' | 'fairy' | 'witch' | 'flamenco';
+type Outfit = 'suit' | 'hoodie' | 'shirt' | 'lab' | 'vest' | 'dress' | 'tee' | 'jacket' | 'overalls' | 'striped' | 'jersey' | 'coat' | 'poncho' | 'leather' | 'tux' | 'raincoat' | 'kimono' | 'space' | 'plaid' | 'denim' | 'zip' | 'sweater' | 'varsity' | 'pajama' | 'apron' | 'sailor' | 'karate' | 'santa' | 'pirate' | 'ninja' | 'mariachi' | 'gala' | 'hero' | 'dino' | 'tank' | 'turtle' | 'hawaii' | 'polo' | 'skirt' | 'sundress' | 'crop' | 'ruffle' | 'cardigan' | 'polka' | 'pinafore' | 'princess' | 'night' | 'ballet' | 'cheer' | 'fairy' | 'witch' | 'flamenco' | 'ribbed';
 /** Caras, en el orden del creador. */
 export const MOODS = ['calm', 'happy', 'smile', 'laugh', 'think', 'wow', 'angry', 'sad'] as const;
 type Mood = (typeof MOODS)[number];
 type Trio = [string, string, string];
 /** Pantalón común, con bolsillos a los costados, con el ruedo doblado, corto o deportivo con franja; falda o leggings. */
-type Cut = 'plain' | 'cargo' | 'cuff' | 'short' | 'track' | 'skirt' | 'slim';
+type Cut = 'plain' | 'cargo' | 'cuff' | 'short' | 'track' | 'skirt' | 'tiers' | 'slim';
 type Shoe = 'sneaker' | 'high' | 'boot' | 'formal' | 'sandal' | 'slipper' | 'skate' | 'heel' | 'flat' | 'tall';
 /** Lo que se lleva además del accesorio: espalda, cuello u hombro. */
 type More = 'none' | 'backpack' | 'scarf' | 'cape' | 'satchel' | 'guitar' | 'medal' | 'bow' | 'bird' | 'pearls' | 'kitten';
@@ -34,15 +34,15 @@ const H = {
 /* Opciones del creador de avatares. El orden importa: es lo que viaja por la red. */
 const SKINS = Object.values(S), HAIRS = Object.values(H);
 const STYLES: Hair[] = ['short', 'long', 'bob', 'bun', 'curly', 'afro', 'ponytail', 'spiky', 'swept', 'bald', 'undercut', 'braids', 'mohawk', 'fringe'];
-const OUTFITS: Outfit[] = ['suit', 'hoodie', 'shirt', 'lab', 'vest', 'dress', 'tee', 'jacket', 'overalls', 'striped', 'jersey', 'coat', 'poncho', 'leather', 'tux', 'raincoat', 'kimono', 'space', 'plaid', 'denim', 'zip', 'sweater', 'varsity', 'pajama', 'apron', 'sailor', 'karate', 'santa', 'pirate', 'ninja', 'mariachi', 'gala', 'hero', 'dino', 'tank', 'turtle', 'hawaii', 'polo', 'skirt', 'sundress', 'crop', 'ruffle', 'cardigan', 'polka', 'pinafore', 'cheer', 'witch', 'ballet', 'flamenco', 'night', 'princess', 'fairy'];
+const OUTFITS: Outfit[] = ['suit', 'hoodie', 'shirt', 'lab', 'vest', 'dress', 'tee', 'jacket', 'overalls', 'striped', 'jersey', 'coat', 'poncho', 'leather', 'tux', 'raincoat', 'kimono', 'space', 'plaid', 'denim', 'zip', 'sweater', 'varsity', 'pajama', 'apron', 'sailor', 'karate', 'santa', 'pirate', 'ninja', 'mariachi', 'gala', 'hero', 'dino', 'tank', 'turtle', 'hawaii', 'polo', 'skirt', 'sundress', 'crop', 'ruffle', 'cardigan', 'polka', 'pinafore', 'cheer', 'witch', 'ballet', 'flamenco', 'night', 'princess', 'fairy', 'ribbed'];
 /** Los que visten el cuerpo entero de un solo color: el pantalón va igual. */
 const WHOLE = new Set<Outfit>(['pajama', 'hero', 'dino']);
 /** Con las piernas al aire, y con los brazos al aire. */
-const BARE_LEGS = new Set<Outfit>(['dress', 'jersey', 'gala', 'skirt', 'sundress', 'polka', 'pinafore', 'princess', 'night', 'ballet', 'cheer', 'fairy', 'witch', 'flamenco']), BARE_ARMS = new Set<Outfit>(['dress', 'gala', 'tank', 'sundress', 'night', 'ballet', 'fairy']), SHORT = new Set<Outfit>(['tee', 'jersey', 'dress', 'gala', 'tank', 'hawaii', 'polo', 'skirt', 'sundress', 'crop', 'ruffle', 'polka', 'princess', 'night', 'ballet', 'cheer', 'fairy', 'flamenco']);
+const BARE_LEGS = new Set<Outfit>(['dress', 'jersey', 'gala', 'skirt', 'sundress', 'polka', 'pinafore', 'princess', 'night', 'ballet', 'cheer', 'fairy', 'witch', 'flamenco']), BARE_ARMS = new Set<Outfit>(['dress', 'gala', 'tank', 'sundress', 'night', 'ballet', 'fairy', 'ribbed']), SHORT = new Set<Outfit>(['tee', 'jersey', 'dress', 'gala', 'tank', 'hawaii', 'polo', 'skirt', 'sundress', 'crop', 'ruffle', 'polka', 'princess', 'night', 'ballet', 'cheer', 'fairy', 'flamenco', 'ribbed']);
 /** Ropa de un color propio: el elegido queda para el detalle. */
 const FIXED: Partial<Record<Outfit, Partial<Look>>> = { leather: { main: '#4a3f58', shade: '#332a40' }, denim: { main: '#5b8ccf', shade: '#3b64a3' }, tux: { main: '#37344a', shade: '#262335', pants: '#37344a', pantsDark: '#262335', shoes: C.coal }, raincoat: { main: C.gold, shade: C.amber, shoes: C.gold }, kimono: { main: C.white, shade: C.silver, pants: C.white, pantsDark: C.silver }, space: { main: C.white, shade: C.silver, pants: C.white, pantsDark: C.silver, shoes: C.grey },
-  sailor: { main: C.white, shade: C.silver, pants: '#34508a', pantsDark: '#243863' }, karate: { main: C.white, shade: C.silver, pants: C.white, pantsDark: C.silver }, santa: { main: '#d23b46', shade: '#97283f', pants: '#d23b46', pantsDark: '#97283f', shoes: C.coal }, ninja: { main: '#3a3852', shade: '#262439', pants: '#3a3852', pantsDark: '#262439', shoes: C.coal }, mariachi: { main: '#35304a', shade: '#231f33', pants: '#35304a', pantsDark: '#231f33', shoes: C.coal }, witch: { main: '#4f4480', shade: '#372e60' } };
-const PANTS: [string, string, Cut?][] = [['#34467a', '#222f5c'], ['#4a4a62', '#343447'], ['#8a5a44', '#66402f'], ['#d6c19a', '#b39a72'], ['#8c3448', '#66233a'], ['#4d7a58', '#35583f'], ['#e4dfd6', '#bdb8b4'], ['#2b2836', '#1b1924'], ['#86b2e4', '#5b86bd', 'cuff'], ['#b98d5c', '#8f6840', 'cargo'], ['#6d7f4c', '#4d5c34', 'cargo'], ['#7c5540', '#5a3b2d', 'cargo'], ['#5b8ccf', '#3b64a3', 'short'], ['#3a384c', '#262535', 'short'], ['#e0a03c', '#ad7426', 'short'], ['#34508a', '#243863', 'track'], ['#3a384c', '#262535', 'track'], ['#d9789c', '#a94f76'], ['#e58bab', '#b8567f', 'skirt'], ['#3a384c', '#262535', 'skirt'], ['#5b8ccf', '#3b64a3', 'skirt'], ['#b0404f', '#7a2838', 'skirt'], ['#34323f', '#23212c', 'slim'], ['#9a7cc8', '#70549c', 'slim']];
+  sailor: { main: C.white, shade: C.silver, pants: '#34508a', pantsDark: '#243863' }, karate: { main: C.white, shade: C.silver, pants: C.white, pantsDark: C.silver }, santa: { main: '#d23b46', shade: '#97283f', pants: '#d23b46', pantsDark: '#97283f', shoes: C.coal }, ninja: { main: '#3a3852', shade: '#262439', pants: '#3a3852', pantsDark: '#262439', shoes: C.coal }, mariachi: { main: '#35304a', shade: '#231f33', pants: '#35304a', pantsDark: '#231f33', shoes: C.coal }, witch: { main: '#4f4480', shade: '#372e60' }, ribbed: { main: '#f8c0ba', shade: '#c8827f' } };
+const PANTS: [string, string, Cut?][] = [['#34467a', '#222f5c'], ['#4a4a62', '#343447'], ['#8a5a44', '#66402f'], ['#d6c19a', '#b39a72'], ['#8c3448', '#66233a'], ['#4d7a58', '#35583f'], ['#e4dfd6', '#bdb8b4'], ['#2b2836', '#1b1924'], ['#86b2e4', '#5b86bd', 'cuff'], ['#b98d5c', '#8f6840', 'cargo'], ['#6d7f4c', '#4d5c34', 'cargo'], ['#7c5540', '#5a3b2d', 'cargo'], ['#5b8ccf', '#3b64a3', 'short'], ['#3a384c', '#262535', 'short'], ['#e0a03c', '#ad7426', 'short'], ['#34508a', '#243863', 'track'], ['#3a384c', '#262535', 'track'], ['#d9789c', '#a94f76'], ['#e58bab', '#b8567f', 'skirt'], ['#3a384c', '#262535', 'skirt'], ['#5b8ccf', '#3b64a3', 'skirt'], ['#b0404f', '#7a2838', 'skirt'], ['#34323f', '#23212c', 'slim'], ['#9a7cc8', '#70549c', 'slim'], ['#fdf8f3', '#d8cac7', 'tiers']];
 const EXTRAS: Extra[] = ['none', 'glasses', 'sunglasses', 'headphones', 'cap', 'beanie', 'beard', 'flower', 'scarf', 'backpack', 'crown', 'gaucho', 'party', 'cat', 'halo', 'patch', 'wings', 'chef', 'fisher', 'cap', 'beanie', 'headphones', 'cap', 'wizard', 'tophat', 'bunny', 'charro', 'santahat', 'tricorn', 'horns', 'viking', 'flowers', 'frog', 'bandana', 'headband', 'ribbon', 'beret', 'straw', 'mustache', 'bigbow', 'earrings', 'sunhat', 'butterfly', 'tiara'];
 /** Gorros que tapan la parte de arriba de la cabeza: el peinado no puede asomar por ahí. */
 const LOW = new Set<Extra>(['beanie', 'cap', 'chef', 'gaucho', 'fisher', 'wizard', 'tophat', 'charro', 'santahat', 'tricorn', 'viking', 'frog', 'bandana', 'beret', 'straw', 'sunhat']);
@@ -180,7 +180,7 @@ export function itemView(id: string, what: Item): HTMLCanvasElement {
     hairOf({ ...k, skin: ['#8f7db5', '#6f5d96'], extra: 'none', outfit: 'tee' }, parts); yaw = 0.35;
   } else {
     // Del cuerpo ya vestido se saca lo que no es ropa.
-    const all = build({ ...k, ...(what === 'outfit' && k.cut === 'skirt' && { cut: 'plain' as const }), ...(k.outfit === 'crop' && { pants: skin }), extra: 'none', more: 'none', style: 'short' }, { hands: [[-2.4, 0.6, -7.2], [2.4, 0.6, -7.2]] }).parts, top = what === 'outfit';
+    const all = build({ ...k, ...(what === 'outfit' && (k.cut === 'skirt' || k.cut === 'tiers') && { cut: 'plain' as const }), ...(k.outfit === 'crop' && { pants: skin }), extra: 'none', more: 'none', style: 'short' }, { hands: [[-2.4, 0.6, -7.2], [2.4, 0.6, -7.2]] }).parts, top = what === 'outfit';
     lift = top ? 0 : 6; if (!top) yaw = 0.3;
     for (const p of all) {
       const leg = p.group === G.legL || p.group === G.legR;
@@ -189,7 +189,7 @@ export function itemView(id: string, what: Item): HTMLCanvasElement {
       const own = p.paint; parts.push(typeof own === 'string' ? p : { ...p, paint: (x, y, z) => { const c = own(x, y, z); return c !== skin ? c : p.group === G.body && k.outfit !== 'crop' ? inside : null; } });
     }
     if (top) parts.push(k.outfit === 'space' ? ball([0, -0.1, HEAD + 0.2], [6.3, 6, 6.2], inside, 98) : ball([0, 0.2, SHOULDER + 0.2], [2.3, 1.9, 0.9], inside, 98));
-    if (!top && k.cut === 'skirt') { const s = slipOf(k); parts = [{ ...s, c: add(s.c, [0, 0, HIP]) }, column(0, 0, HIP + 1.1, HIP + 1.3, 3.6, 2.9, inside, 98)]; }
+    if (!top && (k.cut === 'skirt' || k.cut === 'tiers')) { parts = [...slipOf(k).map((s) => ({ ...s, c: add(s.c, [0, 0, HIP]) })), column(0, 0, HIP + 1.1, HIP + 1.3, 3.6, 2.9, inside, 98)]; }
   else if (!top) parts.push(column(0, 0, HIP - 1.4, HIP + 1.2, 3.9, 2.6, (x, y, z) => (z > 0.45 ? (y > 0 && Math.abs(x) < 0.12 ? C.gold : k.pantsDark) : y > 0 && Math.abs(x) < 0.05 ? k.pantsDark : k.pants), G.legL), column(0, 0, HIP + 1.1, HIP + 1.3, 3.4, 2.1, inside, 98));
   }
   const ready = parts.map((p) => ({ ...p, c: add(p.c, [0, 0, lift]) })), at3 = trimmed(ready, yaw, DENSITY), size = Math.max(at3.width, at3.height);
@@ -225,7 +225,7 @@ function build(k: Look, pose: Pose): { parts: Part[]; stamps: Stamp[] } {
   const parts: Part[] = [], o = k.outfit, [skin, dim] = k.skin, { wide, deep, tall } = k, girl = k.gender === 1, boy = k.gender === 0, tallHip = ANKLE + (HIP - ANKLE) * tall, z = (pose.sit ? (pose.low ? 2.8 : 6) - tallHip : 0) + (pose.z ?? 0), hip: V3 = [pose.sway ?? 0, 0, tallHip + z];
   /** Caderas, piernas y brazos acompañan al ancho del tronco, pero menos. */
   const hips = wide * (girl ? 1.07 : 1), leg = 1 + (wide - 1) * 0.75, arm = (1 + (wide - 1) * 0.6) * (girl ? 0.93 : boy ? 1.05 : 1), chestX = wide * (girl ? 0.92 : boy ? 1.05 : 1);
-  const bareLegs = BARE_LEGS.has(o), knee = !bareLegs && k.cut === 'short', slip = !bareLegs && k.cut === 'skirt', bare = bareLegs || slip, thin = bare || k.cut === 'slim', pants = bare ? skin : k.pants, feet = pose.feet ?? STAND;
+  const bareLegs = BARE_LEGS.has(o), knee = !bareLegs && k.cut === 'short', slip = !bareLegs && (k.cut === 'skirt' || k.cut === 'tiers'), bare = bareLegs || slip, thin = bare || k.cut === 'slim', pants = bare ? skin : k.pants, feet = pose.feet ?? STAND;
 
   // ── Piernas
   for (const s of [0, 1] as const) {
@@ -244,7 +244,7 @@ function build(k: Look, pose: Pose): { parts: Part[]; stamps: Stamp[] } {
   const baggy = o === 'hoodie' || o === 'zip' || o === 'raincoat' || o === 'striped' || o === 'pajama' || o === 'santa' || o === 'dino' ? 0.35 : 0;
   upper.push({ ...column(0, 0, -0.6, top - 0.6, 4 + baggy, 3 + baggy, chest, G.body, { taper: girl ? 1.1 : boy ? 1.1 : wide > 1 ? 1.04 - (wide - 1) * 0.45 : 1.04 }), fold: creases }, ball([0, 0, top - 1], [4.15 + baggy, 3.1 + baggy, 1.9], (x, y, h) => chest(x, y, 0.84 + h * 0.16), G.body), column(0, 0, top - 0.4, top + 1.6, 1.6, 1.6, dim, G.head));
   const lap = !!pose.sit && bare && o !== 'jersey', first = upper.length;
-  if (slip) upper.push(slipOf(k));
+  if (slip) upper.push(...slipOf(k, lap));
   const own = upper.length; dress(k, upper, top, lap);
   // Sentado, la falda se dobla: cubre los muslos y, si es larga, cae desde las rodillas.
   if (lap) for (let i = first, n = bareLegs ? upper.length : own; i < n; i++) { const p = upper[i], z1 = p.c[2] + p.axes[2][2], z0 = p.c[2] - p.axes[2][2]; if (p.kind !== 'tube' || p.group !== G.body) continue; if (o === 'ballet' && bareLegs) upper[i] = { ...p, c: add(p.c, [0, 0.8, 2.8]) }; else if (z1 > 0.5 && z0 < -3) { const [over, ...rest] = seated(p, -z0, !!pose.low, leg).map((q) => widen(q, 1, tall / deep)); upper[i] = over; upper.push(...rest); } }
@@ -330,6 +330,8 @@ function clothes(k: Look): (x: number, y: number, z: number) => string {
       case 'hawaii': { if (f && w(x, 0.05)) return Math.floor((z + 1) * 5) % 2 ? C.white : d; const u = Math.atan2(x, y) * 1.9 + 20, v = z * 2.6 + 9, r = Math.floor(v), c = u + (r % 2) * 0.5, q = Math.hypot((c % 1) - 0.5, (v % 1) - 0.5); return q < 0.13 ? C.gold : q < 0.36 ? ((Math.floor(c) + r) % 2 ? C.white : a) : m; }
       case 'polo': return f && z > 0.3 && w(x, 0.09) ? (w(x, 0.04) && z > 0.46 && z < 0.6 ? C.ink : a) : f && x > 0.42 && x < 0.62 && z > 0.18 && z < 0.36 ? a : z > -0.35 && z < -0.12 ? a : m;
       case 'sundress': return z > 0.56 ? (Math.abs(Math.abs(x) - 0.46) < 0.09 ? m : k.skin[0]) : belt ? a : dots(x, y, z, 2.2, 2.4, 0.24) ? C.white : m;
+      // Tejido acanalado: canales finos, cuello redondo y la tela arrugada en la cintura.
+      case 'ribbed': { const neck = (f ? 0.5 : 0.7) + x * x * 1.5, arm = 0.94 - Math.max(0, z - 0.3) * 0.5; if (z > neck || (z > 0.3 && !w(x, arm))) return k.skin[0]; return z > neck - 0.13 || (z > 0.3 && !w(x, arm - 0.1)) ? d : f && [-0.1, -0.36, -0.6].some((h, i) => Math.abs(z - h - x * (i % 2 ? -0.14 : 0.14)) < 0.035 && (i % 2 ? x < 0.35 : x > -0.35)) ? mix(m, d, 0.75) : ((x + 1) * 6) % 1 < 0.36 ? mix(m, d, 0.28) : m; }
       case 'crop': return belt ? pants : z < -0.14 ? k.skin[0] : f && z > 0.72 && w(x, 0.36) ? k.skin[0] : f && Math.abs(x) + Math.abs(z - 0.3) < 0.2 ? a : m;
       case 'ruffle': return f && w(x, 0.06) ? (Math.floor((z + 1) * 5) % 2 ? C.white : d) : m;
       case 'cardigan': return f && w(x, 0.3) ? (z > 0.78 && w(x, 0.24) ? k.skin[0] : C.white) : f && w(x, 0.4) ? d : f && x < 0 && w(x, 0.5) && Math.floor((z + 1) * 4) % 2 ? a : f && z > -0.5 && z < -0.4 && !w(x, 0.5) ? d : m;
@@ -368,7 +370,16 @@ function shoeOf(k: Look, at: V3, g: number, leg: number, skin: string): Part[] {
 /** Cuadros: dos rayas que se cruzan. */
 const plaid = (k: Look, x: number, z: number) => { const a = Math.abs(((x * 2 + 9) % 1) - 0.5) < 0.17, b = Math.abs(((z * 2 + 9) % 1) - 0.5) < 0.17; return a && b ? mix(k.shade, '#1a1423', 0.45) : a || b ? k.shade : Math.abs(((z * 2 + 9) % 1)) < 0.09 ? k.accent : k.main; };
 /** Falda suelta, para combinar con cualquier prenda. */
-const slipOf = (k: Look) => column(0, 0, -4.2, 1, 6, 5, (x, y, z) => (z > 0.82 ? k.pantsDark : z < -0.84 ? k.pantsDark : (Math.atan2(y, x) * 4 + 30) % 1 < 0.2 ? k.pantsDark : k.pants), G.body, { taper: 0.64 });
+const slipOf = (k: Look, lap = false): Part[] => (k.cut === 'tiers' ? ruffles(k, lap) : [column(0, 0, -4.2, 1, 6, 5, (x, y, z) => (z > 0.82 ? k.pantsDark : z < -0.84 ? k.pantsDark : (Math.atan2(y, x) * 4 + 30) % 1 < 0.2 ? k.pantsDark : k.pants), G.body, { taper: 0.64 })]);
+/** Falda de dos volados, con la cintura fruncida. Sentada es una sola pieza, que se dobla entera. */
+function ruffles(k: Look, lap: boolean): Part[] {
+  const { pants: m, pantsDark: d } = k, line = mix(d, '#6e5a58', 0.45), soft = mix(m, d, 0.55);
+  /** Pliegues desparejos, como de tela suelta. */
+  const fall = (x: number, y: number, at: number) => { const u = (Math.atan2(x, y) * 2.6 + 20 + at) % 1; return u < 0.16 ? d : u < 0.4 ? soft : m; };
+  const waist: Paint = (x, _y, z) => (Math.abs(((z * 1.7 + x * x * 0.5 + 9) % 1) - 0.5) < 0.16 ? soft : m);
+  if (lap) return [column(0, 0, -4.4, 1, 6.2, 5.2, (x, y, z) => (z < -0.9 || (z < -0.16 && z > -0.26) ? d : z < -0.2 ? fall(x, y, z < -0.5 ? 0.3 : 0) : waist(x, y, z)), G.body, { taper: 0.66 })];
+  return [column(0, 0, -1.6, 1, 4.9, 4, waist, G.body, { taper: 0.84 }), column(0, 0, -4.5, -2, 6.6, 5.6, (x, y, z) => (z < -0.78 ? line : fall(x, y, 0.3)), G.body, { taper: 0.84 }), column(0, 0, -2.9, -0.7, 6.2, 5.2, (x, y, z) => (z < -0.74 ? line : fall(x, y, 0)), G.body, { taper: 0.76 })];
+}
 /** La misma falda con la persona sentada: el ruedo va hacia las rodillas, y lo que sobra cuelga por delante. `long` = cuánto mide. */
 function seated(p: Part, long: number, low: boolean, leg: number): Part[] {
   const y0 = -2.4, y1 = Math.min(low ? 9.5 : 7, long + 1.8), hang = !low && long > 5.5, paint = p.paint as Exclude<Paint, string>;
@@ -405,6 +416,7 @@ function dress(k: Look, out: Part[], top: number, lap = false) {
   if (o === 'witch') out.push(tier(-6, 1, 6.8, (x, y, z) => { const u = (Math.atan2(y, x) * 2.2 + 30) % 1; return z < -1 + Math.abs(u - 0.5) * 0.8 ? null : pleat(x, y, 3, 0.16) ? d : z < -0.35 && z > -0.45 ? a : m; }, 0.54), column(0, 0, top - 0.7, top + 0.9, 3.2, 2.9, a, G.back, { taper: 0.8 }));
   if (o === 'flamenco' && lap) out.push(tier(-7, 1, 6.6, (x, y, z) => { const v = ((z + 1) * 1.5) % 1; return v < 0.24 ? C.white : dots(x, y, z, 2.4, 3, 0.24) ? C.white : m; }, 0.7));
   if (o === 'flamenco') { if (!lap) for (const [lo, hi, r] of [[-7, -4, 7.8], [-4.6, -1.8, 6.6], [-2.4, 1, 5.4]] as const) out.push(tier(lo, hi, r, (x, y, z) => (z < -0.62 ? C.white : dots(x, y, z, 2.4, 1.1, 0.24) ? C.white : m), 0.76)); for (const x of [-1, 1]) out.push(column(x * 5, 0, top - 4, top - 2.4, 2.5, 2.5, (_x, _y, z) => (z < -0.4 ? C.white : m), G.extra, { taper: 0.7 })); }
+  if (o === 'ribbed') out.push(column(0, 0, -0.8, 0.5, 4.35, 3.35, (x, _y, z) => (z < -0.5 ? d : ((x + 1) * 6) % 1 < 0.36 ? mix(m, d, 0.28) : m), G.body));
   if (o === 'crop') out.push(column(0, 0, top * 0.42, top * 0.42 + 0.9, 4.3, 3.3, d, G.body));
   if (o === 'ruffle') out.push(column(0, 0, top - 2.6, top - 0.2, 4.7, 3.8, (x, y, z) => (z < -0.6 ? C.white : pleat(x, y, 4, 0.25) ? d : m), G.extra, { taper: 0.66 }), column(0, 0, -1.6, 0.4, 4.7, 3.7, (x, y, z) => (z < -0.6 ? C.white : pleat(x, y, 4, 0.2) ? d : m), G.body, { taper: 0.86 }));
   if (o === 'cardigan') out.push(column(0, 0, -3, 0.6, 4.8, 3.8, (x, y, z) => (y > 0 && Math.abs(x) < 0.3 ? null : y > 0 && Math.abs(x) < 0.4 ? d : z < -0.75 ? d : m), G.body, { taper: 0.92 }));
