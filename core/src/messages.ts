@@ -1,4 +1,4 @@
-import { CATCHES, CLOTHES, GIFTS, TREATS } from './life';
+import { CATCHES, CLOTHES, FREEBIES, GIFTS, TREATS } from './life';
 import { HOME_LIST, HOME_SEAT } from './casas';
 import { GROUNDS, onSale, type Turn, WALLS } from './muebles';
 import { DESKS, SEATS } from './office';
@@ -83,7 +83,7 @@ export function parseMessage(raw: unknown): ClientMessage | null {
       return Number.isFinite(m.x) && Number.isFinite(m.y) && FACINGS.includes(m.facing as Facing)
         ? { type: 'player.move', x: m.x as number, y: m.y as number, facing: m.facing as Facing, moving: m.moving === true, run: m.run === true } : null;
     case 'player.sit': return Number.isInteger(m.seat) && (SEATS[m.seat as number] || (m.seat as number) >= HOME_SEAT) ? { type: 'player.sit', seat: m.seat as number } : null;
-    case 'player.emote': return m.emote === null || EMOTES.includes(m.emote as Emote) ? { type: 'player.emote', emote: m.emote as Emote | null } : null;
+    case 'player.emote': return m.emote === null || EMOTES.includes(m.emote as Emote) ? { type: 'player.emote', emote: m.emote as Emote | null, ...(m.emote === 'sip' && FREEBIES.includes(m.item as string) && { item: m.item as string }) } : null;
     case 'player.say': { const text = cleanText(m.text, MAX.say); return text ? { type: 'player.say', text } : null; }
     case 'player.five': return playerId(m.id) ? { type: 'player.five', id: m.id } : null;
     case 'player.invite': return playerId(m.id) ? { type: 'player.invite', id: m.id } : null;

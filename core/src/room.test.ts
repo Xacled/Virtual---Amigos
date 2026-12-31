@@ -327,6 +327,9 @@ test('los bailes: siguen hasta parar, no se baila sentado y al azar nunca repite
     r.handle('a', { type: 'player.emote', emote }, 0, 0); assert.equal(r.drainPlayers(1e9)![0].emote, emote);
   }
   assert.equal(parseMessage({ type: 'player.emote', emote: 'nada' }), null);
+  // Lo gratis queda en la mano; lo que se vende no se puede pedir así.
+  assert.deepEqual(parseMessage({ type: 'player.emote', emote: 'sip', item: 'cafe' }), { type: 'player.emote', emote: 'sip', item: 'cafe' }); assert.deepEqual(parseMessage({ type: 'player.emote', emote: 'sip', item: 'bife' }), { type: 'player.emote', emote: 'sip' });
+  r.handle('a', { type: 'player.emote', emote: 'sip', item: 'cafe' }, 0, 0); assert.equal(r.list().find((p) => p.id === 'a')!.treat, 'cafe');
   r.handle('a', { type: 'player.sit', seat }, 0, 0); r.handle('a', { type: 'player.emote', emote: 'twist' }, 0, 0);
   assert.equal(r.list()[0].emote, null);
   const mix = Array.from({ length: DANCES.length }, (_, i) => danceAt('mix', 'a', i * 8));

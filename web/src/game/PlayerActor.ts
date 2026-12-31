@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
-import { FACE, type AvatarLook, type Emote, type Facing, type Player, type Seat, TREATS, type Turn, danceAt, isDance, padOf } from '@la-ofi/core';
+import { FACE, type AvatarLook, type Emote, type Facing, type Player, type Seat, type Turn, danceAt, isDance, padOf } from '@la-ofi/core';
 import { MATTRESS, PILLOW } from './art/camas';
-import { BED_FOOT, BED_W, DENSITY, FOOT, FRAME_H, type Move, avatarKey, bedFrame, characterFrame, framesOf, tallness } from './art/character';
+import { BED_FOOT, BED_W, DENSITY, FOOT, FRAME_H, type Holding, type Move, avatarKey, bedFrame, characterFrame, framesOf, tallness } from './art/character';
+import { ARM, THINGS_HELD } from './art/enmano';
 import { type VoiceMark, bubbleCanvas, emojiCanvas, tagCanvas, textSize } from './art/overlays';
 import { settle } from './seating';
 import { T, depthAt, feet, iso } from './iso';
@@ -10,9 +11,11 @@ import { T, depthAt, feet, iso } from './iso';
 const spent = { tick: -1, ms: 0 }, BUDGET = 6;
 /** Los bailes que en pareja se espejan: cuántos cuadros se adelanta uno para ir los dos al mismo lado. */
 const TOGETHER: Partial<Record<string, number>> = { bachata: 16, merengue: 4, tango: 16 };
+/** Cada cuántos segundos come o toma un poco. */
+const BITE = 5.2;
 /** Los gestos que también se hacen sentado. */
 const SITTING: Partial<Record<Emote, [Move, number]>> = { laptop: ['sitLaptop', 14], happy: ['sitHappy', 5], laugh: ['sitLaugh', 7], love: ['sitHappy', 5], think: ['sitThink', 3], wow: ['sitWow', 6], angry: ['sitAngry', 3], sad: ['sitSad', 3] };
-/** Los cuadros de baile guardados, del más viejo al más nuevo. Son muchos: pasado el tope, se sueltan los que nadie usa hace rato. */
+/** Los cuadros de baile y de llevar algo en la mano guardados, del más viejo al más nuevo. Son muchos: pasado el tope, se sueltan los que nadie usa hace rato. */
 const kept = new Map<string, number>(), KEEP = 320, REST = 600;
 function keep(scene: Phaser.Scene, key: string, made: boolean) {
   const tick = scene.game.loop.frame; kept.delete(key); kept.set(key, tick);
@@ -20,8 +23,8 @@ function keep(scene: Phaser.Scene, key: string, made: boolean) {
   return key;
 }
 /** Cada cuadro de un movimiento se dibuja la primera vez que hace falta. `now` = lo que se ve mientras tanto. */
-function ensureFrame(scene: Phaser.Scene, id: string, facing: Facing, move: string, frame: number, now?: string, draw = () => characterFrame(id, facing, move as Move, frame)) {
-  const key = `char-${id}-${facing}-${move}-${frame}`, dance = isDance(move as Emote);
+function ensureFrame(scene: Phaser.Scene, id: string, facing: Facing, move: string, frame: number, now?: string, draw = () => characterFrame(id, facing, move as Move, frame), held?: Holding) {
+  const key = `char-${id}-${facing}-${move}-${frame}${held ? `@${held.id}${held.level}${held.arm}${held.step}` : ''}`, dance = !!held || isDance(move as Emote);
   if (scene.textures.exists(key)) return dance ? keep(scene, key, false) : key;
   const tick = scene.game.loop.frame; if (spent.tick !== tick) { spent.tick = tick; spent.ms = 0; }
   if (now && spent.ms > BUDGET && scene.textures.exists(now)) return kept.has(now) ? keep(scene, now, false) : now;
@@ -76,7 +79,9 @@ export class PlayerActor {
   private look: string;
   private tag: Label;
   private bubble: Label;
-  /** Lo que tiene en la mano: el paquete o la caña. */
+  /** Lo que está comiendo o llevando, desde cuándo (en su reloj) y si ya se le pidió otro sorbo. */
+  private have: { id: string; since: number; sip: boolean } | null | undefined;
+  /** El paquete o la caña. */
   private gear: Phaser.GameObjects.Image;
   private t = Math.random() * 10;
   /** Acostado se dibuja en tiras, igual que la cama: así lo que hay al lado lo tapa donde corresponde. */
@@ -99,23 +104,35 @@ export class PlayerActor {
   }
   /** Acomoda al muñeco propio en una silla. */
   sit(seat: number) { const s = PlayerActor.seatOf(seat); if (!s) return; this.x = s.tile.x + 0.5; this.y = s.tile.y + 0.8; this.facing = s.facing; this.moving = false; this.seated = true; }
+  /** Lo que tiene en la mano en este instante. Al recibirlo lo agarra; después, cada tanto, come o toma un poco. */
+  private holding(free: boolean): Holding | null {
+    const { treat, emote } = this.data, sip = emote === 'sip', id = treat ?? (sip ? 'cafe' : null);
+    if (!id || !THINGS_HELD[id]) { this.have = null; return null; }
+    // Quien ya lo tenía cuando lo vimos por primera vez no lo vuelve a agarrar.
+    if (this.have?.id !== id) this.have = { id, since: this.have === undefined ? this.t - ARM.grab.s : this.t, sip };
+    else if (sip && !this.have.sip && this.t - this.have.since > 2) this.have.since = this.t;
+    this.have.sip = sip;
+    const e = this.t - this.have.since, turn = Math.floor((e - 1.3) / BITE), into = e - 1.3 - turn * BITE, eats = THINGS_HELD[id].way !== 'hold', done = turn + (into > ARM.eat.s * 0.6 ? 1 : 0), level = !eats || done < 3 ? 0 : done < 6 ? 1 : 2;
+    if (e < ARM.grab.s) return { id, level: 0, arm: 'grab', step: Math.floor((e / ARM.grab.s) * ARM.grab.n) };
+    return eats && free && turn >= 0 && into < ARM.eat.s ? { id, level, arm: 'eat', step: Math.floor((into / ARM.eat.s) * ARM.eat.n) } : { id, level, arm: 'hold', step: 0 };
+  }
   render(dt: number, mark: VoiceMark, mine = false) {
     this.t += dt;
     const bed = this.seated && this.data.seat !== null ? PlayerActor.seatOf(this.data.seat) : undefined; if (bed?.bed) return this.sleep(bed, mark, mine); if (this.lying) this.rise();
-    const { emote, name, job, treat } = this.data, bubble = job === 'bite' ? '❗' : this.data.bubble, at = feet(this.x, this.y - 0.3), { depth } = at;
+    const { name, job } = this.data, emote = this.data.emote === 'sip' ? null : this.data.emote, held = this.holding(!this.moving && !emote), busy = !!job || isDance(emote) || emote === 'laptop', bubble = job === 'bite' ? '❗' : this.data.bubble, at = feet(this.x, this.y - 0.3), { depth } = at;
     // Sentado, cada mueble tiene su altura y su lugar donde apoyarse.
     const chair = this.seated && this.data.seat !== null ? PlayerActor.seatOf(this.data.seat) : undefined, on = chair && settle(chair), side = chair && (chair.facing === 'left' || chair.facing === 'right') ? -1 : 1;
     const x = (this.sx = Math.round(at.x + (on ? (on.u - on.v) * side : 0))), y = (this.sy = Math.round(at.y + (on ? (on.u + on.v) / 2 - on.z : 0)));
     // Las dos vistas de frente y las dos de espalda; flip = mira hacia la izquierda.
     const dir = this.facing === 'up' || this.facing === 'left' ? 'up' : 'down', flip = this.facing === 'down' || this.facing === 'left', rod = job === 'fish' || job === 'bite', load = job === 'order' || job === 'serve';
     const tempo = PlayerActor.beat ?? this.t * 1.8;
-    const [action, fps]: [Move, number] = this.moving ? [load ? 'haul' : this.running ? 'run' : 'walk', this.running ? 26 : 23] : this.seated ? ((emote && SITTING[emote]) ?? (emote || bubble ? ['type', 16] : ['sit', 4])) : rod ? ['fish', 3] : load && !emote ? ['hold', 1.5]
-      : isDance(emote) ? [danceAt(emote, this.data.duo && this.data.duo < this.data.id ? this.data.duo : this.data.id, tempo), 0] : emote === 'wave' ? ['wave', 10] : emote === 'sip' ? ['sip', 3] : emote === 'five' ? ['five', 1] : emote === 'clap' ? ['clap', 14] : emote === 'wow' ? ['cheer', 10] : emote === 'laugh' || emote === 'love' ? ['laugh', 11] : emote === 'laptop' ? ['laptop', 14] : emote === 'happy' ? ['happy', 9] : emote === 'think' || emote === 'angry' || emote === 'sad' ? [emote, 3] : bubble ? ['chat', 8] : ['idle', 5];
+    const [action, fps]: [Move, number] = this.moving ? [load ? 'haul' : this.running ? 'run' : 'walk', this.running ? 26 : 23] : this.seated ? ((emote && SITTING[emote]) ?? ((emote || bubble) && !held ? ['type', 16] : ['sit', 4])) : rod ? ['fish', 3] : load && !emote ? ['hold', 1.5]
+      : isDance(emote) ? [danceAt(emote, this.data.duo && this.data.duo < this.data.id ? this.data.duo : this.data.id, tempo), 0] : emote === 'wave' ? ['wave', 10] : emote === 'five' ? ['five', 1] : emote === 'clap' ? ['clap', 14] : emote === 'wow' ? ['cheer', 10] : emote === 'laugh' || emote === 'love' ? ['laugh', 11] : emote === 'laptop' ? ['laptop', 14] : emote === 'happy' ? ['happy', 9] : emote === 'think' || emote === 'angry' || emote === 'sad' ? [emote, 3] : bubble ? ['chat', 8] : ['idle', 5];
     const move = on?.low ? (`${action}Low` as Move) : action;
     // Todos los que bailan van juntos, al compás. De frente, que el paso ya gira solo.
     const dancing = isDance(move as Emote), facing = dancing ? 'down' : emote === 'wave' && dir === 'up' ? 'down' : this.facing, 
       // En los de pareja, el que está espejado arranca para el otro lado: así van juntos.
-      ahead = this.data.duo && flip ? TOGETHER[move] ?? 0 : 0, frame = dancing ? (Math.floor(tempo * 4) + ahead) % framesOf(move) : Math.floor(this.t * fps) % framesOf(move), key = ensureFrame(this.scene, this.look, facing, move, frame, this.body.texture.key);
+      ahead = this.data.duo && flip ? TOGETHER[move] ?? 0 : 0, inHand = busy || !held ? undefined : held, frame = inHand && inHand.arm !== 'hold' && (action === 'idle' || action === 'sit') ? 0 : dancing ? (Math.floor(tempo * 4) + ahead) % framesOf(move) : Math.floor(this.t * fps) % framesOf(move), key = ensureFrame(this.scene, this.look, facing, move, frame, this.body.texture.key, inHand && (() => characterFrame(this.look, facing, move, frame, inHand)), inHand);
     const lit = this.hidden ? null : PlayerActor.light(this.x, this.y);
     this.body.setTexture(key).setPosition(x, y + 1).setDepth(depth).setVisible(!this.hidden).setTint(lit?.tint ?? 0xffffff);
     this.shadow.setPosition(x, y).setDepth(depth - 0.5).setVisible(!this.seated && !this.hidden);
@@ -123,15 +140,10 @@ export class PlayerActor {
     if (falls) this.cast.setTexture(key).setTintFill(0x1a1030).setPosition(x, y).setRotation(Math.atan2(lit.x / n, -lit.y / n)).setScale(0.9 / DENSITY, lit.long / DENSITY).setAlpha(lit.dark);
     const shines = !!lit && lit.shine > 0.02 && !this.seated; this.mirror.setVisible(shines);
     if (shines) this.mirror.setTexture(key).setPosition(x, y).setTint(lit.tint).setAlpha(lit.shine);
-    this.gear.setVisible(!!(job || treat) && !this.hidden);
+    this.gear.setVisible(!!job && !this.hidden);
     // Para bailar o hacer un gesto, deja el pedido en el piso, al lado.
     if (load && emote && !this.moving && !this.seated) this.gear.setScale(1).setTexture(`gear-${job}`).setOrigin(0.5, 1).setFlipX(false).setPosition(x + (flip ? -13 : 13), y + 2).setDepth(depth + 0.3);
     else if (job) this.gear.setScale(1).setTexture(`gear-${job}`).setOrigin(rod ? (flip ? 22 / 26 : 4 / 26) : 0.5, rod ? 18 / 34 : 1).setFlipX(rod && !flip).setPosition(x + (rod ? (flip ? -5 : 5) : flip ? -5 : 5), y - (rod ? 11 : 8)).setDepth(depth + (dir === 'up' ? -0.3 : 0.3));
-    else if (treat) {
-      const key = `label-treat-${treat}`; if (!this.scene.textures.exists(key)) this.scene.textures.addCanvas(key, emojiCanvas(TREATS.find((c) => c.id === treat)?.icon ?? '❔'));
-      // En la mano que queda del lado de la cámara; de espaldas asoma apenas.
-      this.gear.setTexture(key).setOrigin(0.5).setFlipX(false).setScale(0.34).setPosition(x + (flip ? -7 : 7), y - 11 + (this.seated ? 2 : 0)).setDepth(depth + (dir === 'up' ? -0.3 : 0.3));
-    }
     const px = 1 / this.scene.cameras.main.zoom; // Un píxel de pantalla, en píxeles del mapa.
     this.tag.set(name && !PlayerActor.bare && (mark !== 'npc' || px <= 1.2) ? `${mark}${mine ? '+' : ''}|${name}` : ''); this.bubble.set((!PlayerActor.bare && bubble) || '');
     const top = y - 35 - Math.round((tallness(this.data.look) - 1) * 16) + (this.seated ? 5 : 0);

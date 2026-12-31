@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { DESKS, DROPS, type Emote, REACTIONS, THINGS, floorAt } from '@la-ofi/core';
+import { DESKS, DROPS, type Emote, REACTIONS, THINGS, floorAt, freebie } from '@la-ofi/core';
 import type { RoomStore } from '../net/store';
 import type { VoiceChat } from '../net/voice';
 import type { OfficeScene } from '../game/OfficeScene';
@@ -43,7 +43,7 @@ function onUse(store: RoomStore, t: Target) {
   if (thing.kind === 'fireworks') { store.act({ type: 'player.fireworks' }); return; }
   if (thing.kind === 'score') store.act({ type: 'player.score' });
   if (thing.kind === 'film') ui.open('cine');
-  if (['coffee', 'water', 'snack', 'bar'].includes(thing.kind)) store.act({ type: 'player.emote', emote: 'sip' });
+  if (['coffee', 'water', 'snack', 'bar'].includes(thing.kind)) store.act({ type: 'player.emote', emote: 'sip', item: freebie(thing.kind, thing.label) });
   if (thing.kind === 'music') ui.open('music');
   play('done');
 }

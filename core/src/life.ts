@@ -71,6 +71,9 @@ export const STALLS: Record<string, { name: string; items: string[] }> = {
   // Ciudad nueva
   mercado: { name: 'Mercado de Iris', items: ['manzana', 'jugo', 'sandwich', 'agua'] }, ramen: { name: 'Ramen Kenji', items: ['ramen', 'sushi', 'te'] }, regalos: { name: 'Regalos Violeta', items: ['globo', 'cometa', 'peluche'] }, burger: { name: 'Burger Bruno', items: ['burger', 'papas', 'gaseosa'] }, paletas: { name: 'Helados Nina', items: ['paleta', 'helado', 'granizado'] },
 };
+/** Lo que se sirve gratis de una máquina o un mueble. */
+export const FREEBIES = ['cafe', 'agua', 'alfajor', 'pochoclos', 'trago', 'pastel'];
+export const freebie = (kind: string, label: string) => (kind === 'coffee' ? 'cafe' : kind === 'water' ? 'agua' : /palomitas/.test(label) ? 'pochoclos' : /pastel/.test(label) ? 'pastel' : kind === 'bar' ? 'trago' : 'alfajor');
 /** Cuánto dura en la mano, en ms, y hasta dónde se puede invitar, en baldosas. */
 export const TREAT_MS = 45_000, INVITE = 6;
 

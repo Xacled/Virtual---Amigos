@@ -137,7 +137,7 @@ export type PlayerMessage =
   | { type: 'player.join'; name: string; look: AvatarLook; token: string; x?: number; y?: number }
   | { type: 'player.move'; x: number; y: number; facing: Facing; moving: boolean; run?: boolean }
   | { type: 'player.sit'; seat: number }
-  | { type: 'player.emote'; emote: Emote | null }
+  | { type: 'player.emote'; emote: Emote | null; /** Con 'sip': lo que se sirvió gratis. */ item?: string }
   | { type: 'player.say'; text: string }
   /** Chocar los cinco con alguien que está cerca. */
   | { type: 'player.five'; id: string }

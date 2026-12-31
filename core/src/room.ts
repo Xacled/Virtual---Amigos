@@ -177,6 +177,7 @@ export class Room {
       case 'player.emote':
         if (p.seat !== null && isDance(m.emote)) return null;
         p.emote = m.emote; p.emoteUntil = isDance(m.emote) || m.emote === 'laptop' ? Infinity : now + WAVE_MS * (m.emote === 'sip' ? 2 : 1);
+        if (m.emote === 'sip' && m.item && !p.job) { p.treat = m.item; p.treatUntil = now + TREAT_MS; }
         if (!isDance(m.emote)) this.part(p);
         // En pareja, si uno cambia de baile el otro lo sigue.
         else { const q = p.duo && this.players.get(p.duo); if (q && isDance(q.emote)) q.emote = m.emote; }

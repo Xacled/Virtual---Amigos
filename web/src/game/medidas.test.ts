@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PIECES, VENUES, buildWalkable, padOf, sizeOf, venueOpen } from '@la-ofi/core';
+import { FREEBIES, PIECES, TREATS, VENUES, buildWalkable, padOf, sizeOf, venueOpen } from '@la-ofi/core';
+import { THINGS_HELD, inHand } from './art/enmano';
 import { Kit } from './art/hd/kit';
 import { MODELS } from './art/hd/todos';
 
@@ -22,6 +23,9 @@ test('cada mueble ocupa lo que se ve: ni se sale de su lugar ni guarda espacio d
       if (!d.sit) assert.ok(size - (b - a) < 0.25, `${kind} guarda espacio de más: mide ${(b - a).toFixed(2)} y ocupa ${size}`);
     }
   }
+});
+test('todo lo que se compra o se sirve tiene su dibujo en la mano, entero y a medio comer', () => {
+  for (const id of [...TREATS.map((t) => t.id).filter((x) => x !== 'ficha'), ...FREEBIES]) for (const left of [1, 0.7, 0.4]) for (const side of [1, -1]) { assert.ok(THINGS_HELD[id], id); assert.ok(inHand(id, [0, 0, 0], side, left, 0).length, id); }
 });
 test('al girar un mueble, su lugar gira con él', () => {
   for (const [kind, d] of Object.entries(PIECES)) for (const turn of d.turns) { const { w, h } = sizeOf(kind, turn), [x, y] = padOf(kind, turn), side = turn % 2; assert.ok(x >= 0 && y >= 0 && x + w <= Math.ceil(side ? d.h : d.w) && y + h <= Math.ceil(side ? d.w : d.h), `${kind} ${turn}`); }

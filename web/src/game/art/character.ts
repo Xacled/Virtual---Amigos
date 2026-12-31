@@ -1,6 +1,7 @@
 import { AVATAR_DEFAULTS, type AvatarLook, type Facing } from '@la-ofi/core';
 import { BEDDING, PILLOW } from './camas';
 import { DANCE_MOVES } from './dances';
+import { ARM, type Arm, armAt, inHand, morsel } from './enmano';
 import { C } from './palette';
 import { type Paint, type Part, type Stamp, type V3, ball, box, column, limb, render, turn } from './solid';
 
@@ -98,7 +99,7 @@ export interface Pose {
   hands?: [V3, V3]; feet?: [V3, V3];
   /** Sentado de espaldas: las canillas cuelgan del otro lado del asiento, que las tapa. */
   tucked?: boolean;
-  sit?: boolean; /** Sentado en el piso, con las piernas estiradas. */ low?: boolean; blink?: boolean; mouth?: 'open' | 'smile' | 'o'; cup?: boolean; laptop?: boolean;
+  sit?: boolean; /** Sentado en el piso, con las piernas estiradas. */ low?: boolean; blink?: boolean; mouth?: 'open' | 'smile' | 'o'; /** Lo que tiene en la mano, y en cuál. */ held?: { id: string; hand: 0 | 1; left: number; tip: number; show: boolean; bit: boolean }; laptop?: boolean;
   /** Cara de este gesto; sin esto, la que eligió la persona. */
   face?: Mood;
 }
@@ -123,7 +124,6 @@ const MOVES = {
   clap: [6, (p) => { const o = (1 - Math.cos(p * TAU)) * 1.3; return { z: -o * 0.1, mouth: 'smile', hands: [[4.2 - o, 5, -2.6], [-4.2 + o, 5, -2.6]] }; }],
   laugh: [6, (p) => ({ z: -0.3 + wave(p) * 0.35, nod: -0.12 + wave(p) * 0.05, mouth: 'open', blink: true, hands: [[3, 3.6, -5], [-3, 3.6, -5]] })],
   five: [1, () => ({ mouth: 'open', hands: [[-0.8, 0.5, -7.85], [3.6, 4, 5]] })],
-  sip: [8, (p) => { const up = p < 0.5 ? 1 : 0; return { nod: up ? -0.14 : 0, blink: up > 0, hands: [[-1, 0.4, -7.85], up ? [-3.6, 5, 2.6] : [-1.4, 5, -2]], cup: true }; }],
   // Correr: el cuerpo apenas adelante, los codos doblados pegados al cuerpo y el talón que sube atrás.
   run: [12, (p) => { const arm = wave(p, 1, 0.25) * 3; return { z: Math.abs(wave(p)) * 1.2 - 0.8, lean: 0.17, nod: -0.09, twist: wave(p, 1, 0.25) * 0.12, hands: [[0.5, 2 - arm, -4.6 - arm * 0.45], [-0.5, 2 + arm, -4.6 + arm * 0.45]], feet: [sprint(p, 0.1), sprint(p + 0.5, -0.1)] }; }],
   laptop: [8, (p) => ({ laptop: true, nod: 0.16, z: wave(p) * 0.15, hands: [[1.5, 5, -3.6 + wave(p) * 0.4], [-1.5, 5, -3.6 - wave(p) * 0.4]] })],
@@ -159,14 +159,22 @@ const ONE_HAND = new Set<Move>(['wave', 'five', 'chat']);
 /** Hacia dónde mira en pantalla cada dirección del plano. */
 const YAW: Record<Facing, number> = { right: 0.6, down: -0.6, up: Math.PI - 0.72, left: 0.72 - Math.PI };
 /** Un cuadro de un movimiento. */
-export const characterFrame = (id: string, facing: Facing, move: Move, frame: number) => characterView(id, YAW[facing], move, frame, facing === 'right' ? -0.26 : facing === 'down' ? 0.26 : 0);
+export const characterFrame = (id: string, facing: Facing, move: Move, frame: number, held?: Holding) => characterView(id, YAW[facing], move, frame, facing === 'right' ? -0.26 : facing === 'down' ? 0.26 : 0, held);
+/** Lo que tiene en la mano: cuánto queda (0 = entero, 2 = casi nada), qué hace el brazo y en qué cuadro va. */
+export interface Holding { id: string; level: 0 | 1 | 2; arm: Arm; step: number }
 /** Lo mismo, desde cualquier ángulo: 0 = de frente. `glance` = cuánto gira la cabeza hacia la cámara. */
-export function characterView(id: string, yaw: number, move: Move, frame: number, glance = 0): HTMLCanvasElement {
+export function characterView(id: string, yaw: number, move: Move, frame: number, glance = 0, held?: Holding): HTMLCanvasElement {
   const low = move.endsWith('Low'), [n, at] = MOVES[baseOf(move)] as [number, (p: number) => Pose], c = document.createElement('canvas'); c.width = FRAME_W * DENSITY; c.height = FRAME_H * DENSITY;
   let pose: Pose = low ? { ...at(frame / n), low } : at(frame / n);
   if (pose.sit && !low && Math.abs(yaw) > 1.6) pose = { ...pose, tucked: true };
   // El brazo que hace el gesto es el que queda del lado abierto, así la mano no tapa la cara.
-  if (yaw < 0 && yaw > -1.5 && ONE_HAND.has(move) && pose.hands) { const [l, r] = pose.hands, flip = ([x, y, z]: V3): V3 => [-x, y, z]; pose = { ...pose, tilt: -(pose.tilt ?? 0), hands: [flip(r), flip(l)] }; }
+  if (yaw < 0 && (held || yaw > -1.5) && ONE_HAND.has(move) && pose.hands) { const [l, r] = pose.hands, flip = ([x, y, z]: V3): V3 => [-x, y, z]; pose = { ...pose, tilt: -(pose.tilt ?? 0), hands: [flip(r), flip(l)] }; }
+  // Lo que lleva va en la mano del lado de la cámara; la otra queda libre para saludar.
+  if (held) {
+    const hand = Math.sin(yaw) < 0 ? 1 : 0, a = armAt(held.id, held.arm, held.arm === 'hold' ? 0 : held.step / ARM[held.arm].n), hands = [...(pose.hands ?? REST)] as [V3, V3], put = ([x, y, z]: V3): V3 => [hand ? x : -x, y, z];
+    hands[hand] = put(a.hand); if (a.other) hands[1 - hand] = put(a.other);
+    pose = { ...pose, hands, nod: (pose.nod ?? 0) + a.nod, ...(a.mouth && { mouth: a.mouth }), held: { id: held.id, hand, left: [1, 0.7, 0.4][held.level], tip: a.tip, show: a.show, bit: a.bit } };
+  }
   const { parts, stamps } = build(LOOKS[id], { ...pose, look: (pose.look ?? 0) + (pose.spin ? 0 : glance) });
   render(c.getContext('2d', { willReadFrequently: true })!, 0, VIEW, parts, yaw + (pose.spin ?? 0), stamps);
   return c;
@@ -309,7 +317,7 @@ function build(k: Look, pose: Pose): { parts: Part[]; stamps: Stamp[] } {
     // Puño tejido.
     if (!short && o !== 'kimono' && o !== 'space' && o !== 'karate') { const c = cuff ?? sleeve, u: V3 = [end[0] - mid[0], end[1] - mid[1], end[2] - mid[2]], n = Math.hypot(...u) || 1; upper.push({ ...limb([end[0] - (u[0] / n) * 1.1, end[1] - (u[1] / n) * 1.1, end[2] - (u[2] / n) * 1.1], [end[0] + (u[0] / n) * 0.3, end[1] + (u[1] / n) * 0.3, end[2] + (u[2] / n) * 0.3], fat * 0.98, c, g), fold: ribs }); }
     const palm = add(end, [0, 0, end[2] > a[2] ? 0.7 : -0.5]); upper.push(ball(palm, [1.45, 1.6, 1.6], o === 'space' ? C.silver : skin, g + 20, { fold: (_x, y, h) => (y > 0.2 && h < 0.1 && Math.abs(Math.sin(y * 7)) < 0.3 ? -1 : 0) }));
-    if (pose.cup && s) upper.push(column(palm[0] - 0.4, palm[1] + 1.5, palm[2] - 0.6, palm[2] + 2.2, 1.3, 1.3, (_x, _y, h) => (h > 0.7 ? C.brown : h > -0.2 && h < 0.3 ? C.coral : C.white), G.extra));
+    if (pose.held) { const { id, hand, left, tip, show, bit } = pose.held; if (hand === s ? show : bit) upper.push(...(hand === s ? inHand(id, palm, x, left, tip) : [morsel(id, palm)])); }
   }
 
   // ── Cabeza
