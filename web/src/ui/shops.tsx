@@ -5,6 +5,7 @@ import { Doll, Glyph, Thing } from './creatorArt';
 import { useFrom, useStore, useUi } from './hooks';
 import { Button, Face, type ShopLook, Tag, Window } from './kit';
 import { Catches, Coins, Today, useProfile } from './life';
+import { fits } from './fits';
 import type { PanelProps } from './panels';
 import { play } from './sound';
 import { ui } from './state';
@@ -121,8 +122,8 @@ export function ShopPanel() {
   return <Window title="La Moda" shop={STANDS.moda} footer={footer}>
     <div className="fitting">
       <div className="mirror"><div className="box"><Doll id={avatarKey(on)} yaw={(turn * Math.PI) / 2} live /><button type="button" className="at br" aria-label="Girar" title="Girar" onClick={() => { play('click'); setTurn(turn + 1); }}><Glyph name="right" /></button></div>
-        <h3>{pick.name}</h3><Have n={p.coins} /></div>
-      <div className="goods" role="group" aria-label="Ropa y accesorios">{(['outfit', 'extra'] as const).map((part) => <Fragment key={part}><h3 className="rack">{part === 'outfit' ? 'Ropa' : 'Accesorios'}</h3>{CLOTHES.filter((c) => c.part === part).map((c) => <button key={c.id} type="button" className="box" aria-pressed={pick === c} onClick={() => { play('click'); setPick(c); }}><span className="shelf"><Thing what={c.part} id={avatarKey({ ...base, [c.part]: c.index })} /></span><span>{c.name}</span>{p.wardrobe.includes(c.id) ? <Tag tone={worn(c) ? 'gold' : 'good'}>{worn(c) ? 'Puesto' : 'Tuyo'}</Tag> : <Coins n={c.price} />}</button>)}</Fragment>)}</div>
+        <h3>{pick.name}</h3><Have n={p.coins} />{base.gender !== undefined && base.gender < 2 && <p className="hint">Ves la ropa {base.gender ? 'femenina' : 'masculina'} y la de todos. En Personalizado aparece toda.</p>}</div>
+      <div className="goods" role="group" aria-label="Ropa y accesorios">{(['outfit', 'extra'] as const).map((part) => <Fragment key={part}><h3 className="rack">{part === 'outfit' ? 'Ropa' : 'Accesorios'}</h3>{CLOTHES.filter((c) => c.part === part && (fits(c.part, c.index, base.gender) || p.wardrobe.includes(c.id))).map((c) => <button key={c.id} type="button" className="box" aria-pressed={pick === c} onClick={() => { play('click'); setPick(c); }}><span className="shelf"><Thing what={c.part} id={avatarKey({ ...base, [c.part]: c.index })} /></span><span>{c.name}</span>{p.wardrobe.includes(c.id) ? <Tag tone={worn(c) ? 'gold' : 'good'}>{worn(c) ? 'Puesto' : 'Tuyo'}</Tag> : <Coins n={c.price} />}</button>)}</Fragment>)}</div>
     </div>
   </Window>;
 }
