@@ -128,7 +128,7 @@ export class Room {
       const inside = homeAt(m.x ?? 0), at = m.x !== undefined && m.y !== undefined && this.free(m.x, m.y) && !(inside && this.shut(inside.id, owner)) ? { x: m.x, y: m.y } : START;
       this.players.set(id, { id, name: m.name, look, owner, ...at, facing: 'down', moving: false, seat: null, emote: 'wave', bubble: null, voice: null, job: this.carried(owner), bubbleUntil: 0, emoteUntil: now + WAVE_MS, biteAt: 0, treat: null, treatUntil: 0, card: key, rev: -1 });
     }
-    if (this.newDay(card, date)) { card.coins += COINS.daily; const p = this.players.get(id)!, all = born ? card.coins : COINS.daily; this.tell(p, born ? `Recibiste ${all} monedas para empezar` : `Premio del día: ${all} monedas`, all); }
+    if (this.newDay(card, date)) { if (!born) card.coins += COINS.daily; const p = this.players.get(id)!, all = born ? card.coins : COINS.daily; this.tell(p, born ? `Recibiste ${all} monedas para empezar` : `Premio del día: ${all} monedas`, all); }
     // Si la sala perdió el registro de su casa, no pierde lo que pagó.
     const { code } = this.state, home = this.state.homes.find((h) => h.owner === owner), paid = card.homes?.[code];
     if (paid && !home) { delete card.homes![code]; card.coins += paid.paid; this.people.touch(key); }

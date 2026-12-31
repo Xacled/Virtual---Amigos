@@ -220,8 +220,8 @@ const put = (r: Room, id: string, at: { x: number; y: number }, date = NOON) => 
 
 test('la ficha se crea una vez, paga un premio por día y nadie más la ve', () => {
   const r = make(); put(r, 'a', { x: 20.5, y: 16 }); put(r, 'b', { x: 20.5, y: 16 });
-  assert.equal(r.profile('o-a')!.coins, COINS.start + COINS.daily); put(r, 'a', { x: 20.5, y: 16 }); assert.equal(r.profile('o-a')!.coins, COINS.start + COINS.daily);
-  put(r, 'a', { x: 20.5, y: 16 }, NOON + DAY); assert.equal(r.profile('o-a')!.coins, COINS.start + 2 * COINS.daily);
+  assert.equal(COINS.start, 250); assert.equal(r.profile('o-a')!.coins, COINS.start); put(r, 'a', { x: 20.5, y: 16 }); assert.equal(r.profile('o-a')!.coins, COINS.start);
+  put(r, 'a', { x: 20.5, y: 16 }, NOON + DAY); assert.equal(r.profile('o-a')!.coins, COINS.start + COINS.daily);
   assert.ok(!JSON.stringify([r.state, r.list()]).includes('coins'));
   r.drainMail(); r.join('a', { type: 'player.join', name: 'Ana', look, token }, 'o-a', 0, NOON + DAY); assert.ok(r.drainMail().every((m) => m.to === 'a'));
   assert.equal(r.profile('nadie'), null); assert.ok(!JSON.stringify([r.save(), r.list()]).includes('coins'));
@@ -291,13 +291,13 @@ test('en los puestos se paga, se puede invitar y nadie queda debiendo', () => {
 test('el personaje es el mismo en todas las salas', () => {
   const people = new People(), a = Room.fresh('AAAAAA', 'uno', people), b = Room.fresh('BBBBBB', 'dos', people), join = (r: Room, id: string, name: string, o: string) => r.join(id, { type: 'player.join', name, look, token, ...beside(THINGS.find((t) => t.stall === 'helado')!) }, o, 0, NOON, 'clave-ana');
   assert.equal(join(a, 'x', 'Ana', 'huella-1'), null); assert.equal(join(b, 'y', 'Ana', 'huella-2'), null);
-  const start = COINS.start + COINS.daily; assert.equal(people.get('clave-ana')!.coins, start, 'el regalo es uno solo'); a.drainMail(); b.drainMail();
+  const start = COINS.start; assert.equal(people.get('clave-ana')!.coins, start, 'el regalo es uno solo'); a.drainMail(); b.drainMail();
   assert.equal(a.handle('x', { type: 'work.treat', item: 'helado' }, 0, NOON), null); assert.equal(people.get('clave-ana')!.coins, start - 7);
   const m = b.drainMail(); assert.ok(m.length === 1 && m[0].m.type === 'profile' && m[0].m.profile.coins === start - 7, 'la otra sala se entera'); assert.equal(b.drainMail().length, 0);
   assert.ok(!JSON.stringify([a.list(), a.state, a.save()]).includes('clave-ana'), 'la clave no sale'); assert.equal(new People(JSON.parse(JSON.stringify(people.save()))).get('clave-ana')!.name, 'Ana');
   // Los de antes, uno por sala, se juntan sin duplicar el regalo
-  const old = { ...people.get('clave-ana')!, coins: 200, wardrobe: ['extra-1'], seen: 1 }; people.put('vieja', old); people.move('vieja', 'clave-ana');
-  assert.equal(people.get('vieja'), null); assert.equal(people.get('clave-ana')!.coins, start - 7 + 200 - start); assert.deepEqual(people.get('clave-ana')!.wardrobe, ['extra-1']); assert.equal(a.profile('clave-ana')!.coins, b.profile('clave-ana')!.coins);
+  const old = { ...people.get('clave-ana')!, coins: 500, wardrobe: ['extra-1'], seen: 1 }; people.put('vieja', old); people.move('vieja', 'clave-ana');
+  assert.equal(people.get('vieja'), null); assert.equal(people.get('clave-ana')!.coins, start - 7 + 500 - start); assert.deepEqual(people.get('clave-ana')!.wardrobe, ['extra-1']); assert.equal(a.profile('clave-ana')!.coins, b.profile('clave-ana')!.coins);
   people.prune(NOON + 400 * DAY, 60, 365); assert.ok(people.get('clave-ana'), 'conectada no se borra'); a.leave('x'); b.leave('y'); people.prune(NOON + 300 * DAY, 60, 365); assert.ok(people.get('clave-ana')); people.prune(NOON + 400 * DAY, 60, 365); assert.equal(people.size, 0);
 });
 

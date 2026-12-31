@@ -30,7 +30,7 @@ Con `localhost` solo entrás vos. Para que entren tus amigos desde su casa:
 
 - **La oficina:** dos pisos con escritorios propios, comedor, terraza y Salón de Fiestas.
 - **La ciudad:** ahí se empieza, en la Plaza Central. A la oficina se va en taxi, desde la parada. Tiene avenidas, una rotonda, tránsito y varias zonas: barrio, plaza, terminal de autobuses, municipalidad, restaurante, cine y disco, centro comercial, paseo costanera con canchita, zona industrial, playa, biblioteca y una cancha con pelota y marcador compartidos.
-- **Tu personaje:** se arma eligiendo silueta, complexión, estatura, expresión, piel, pelo, ropa, calzado, un accesorio y un extra. Se crea una sola vez y es el mismo en todas las salas, con sus monedas, su mochila y su ropa. Se empieza con 50 monedas y hay un premio de 40 la primera vez que entrás cada día.
+- **Tu personaje:** se arma eligiendo silueta, complexión, estatura, expresión, piel, pelo, ropa, calzado, un accesorio y un extra. Se crea una sola vez y es el mismo en todas las salas, con sus monedas, su mochila y su ropa. Se empieza con 250 monedas y, desde el día siguiente, hay un premio de 40 la primera vez que entras cada día.
 - **Moverse y expresarse:** se corre con Shift o tocando dos veces el lugar. Hay ocho gestos con su cara, se puede bailar, saludar y sacar la notebook (L).
 - **Trabajos:** repartir pedidos para Toni, servir mesas en el restaurante y pescar en el muelle para venderle a Don Anchoa. Cada uno paga hasta unas 250 monedas por día.
 - **Puestos:** comida, tragos, flores y jueguitos, de 3 a 25 monedas, para uno o para invitar a un amigo que esté al lado. En la oficina todo es gratis.

@@ -60,7 +60,7 @@ test('dos amigos en una sala, otra sala aparte, y todo sigue después de reinici
     // El mismo personaje en otra sala, y uno creado sin estar en ninguna
     const e = connect(base, other); await e.until(() => e.last('hello')); e.send({ type: 'player.join', name: 'Anita', look, token: 'token-secreto-de-ana' });
     assert.equal((await e.until(() => e.last('profile'))).profile.coins, d.last('profile')!.profile.coins); assert.notEqual(e.last('joined')!.owner, d.last('joined')!.owner);
-    assert.equal((await ask({ token: 'token-secreto-de-dani', name: 'Dani', look })).profile!.name, 'Dani'); assert.equal((await ask({ token: 'token-secreto-de-dani' })).profile!.coins, 50);
+    assert.equal((await ask({ token: 'token-secreto-de-dani', name: 'Dani', look })).profile!.name, 'Dani'); assert.equal((await ask({ token: 'token-secreto-de-dani' })).profile!.coins, 250);
     await app.close();
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
@@ -85,8 +85,8 @@ test('los personajes que estaban en las salas se mudan sin perderse', async () =
   try {
     for (const [code, coins] of [['AAAAAA', 300], ['BBBBBB', 100]] as const) await writeFile(join(dir, `${code}.json`), JSON.stringify({ code, name: code, desks: [], playlist: [], people: { [ownerIn(code, token)]: card(coins, Date.now() - coins) } }));
     for (let i = 0; i < 2; i++) { const r = new Rooms(dir); await r.start(); assert.equal(r.people.size, 2); assert.ok(!(await readFile(join(dir, 'AAAAAA.json'), 'utf8')).includes('coins')); }
-    const r = new Rooms(dir); await r.start(); const p = r.people.get(r.cardOf(token))!; assert.equal(p.coins, 310); assert.equal(p.done.order, 2); assert.equal(r.people.size, 1); await r.savePeople();
-    const again = new Rooms(dir); await again.start(); assert.equal(again.people.get(again.cardOf(token))!.coins, 310);
+    const r = new Rooms(dir); await r.start(); const p = r.people.get(r.cardOf(token))!; assert.equal(p.coins, 150); assert.equal(p.done.order, 2); assert.equal(r.people.size, 1); await r.savePeople();
+    const again = new Rooms(dir); await again.start(); assert.equal(again.people.get(again.cardOf(token))!.coins, 150);
     await writeFile(join(dir, 'personajes.json'), '{roto'); await new Rooms(dir).start(); assert.ok((await readdir(dir)).some((f) => f.includes('dañado')));
   } finally { await rm(dir, { recursive: true, force: true }); }
 });

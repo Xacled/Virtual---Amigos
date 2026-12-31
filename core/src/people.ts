@@ -45,7 +45,7 @@ export class People {
       const [last, other] = a.seen > b.seen ? [a, b] : [b, a], same = a.day === b.day, items = { ...last.items };
       for (const [id, n] of Object.entries(other.items)) { const left = BAG - Object.values(items).reduce((x, y) => x + y, 0); if (left > 0) items[id] = (items[id] ?? 0) + Math.min(n, left); }
       // Lo que se regala al empezar se cuenta una sola vez
-      Object.assign(b, { ...last, items, coins: last.coins + Math.max(0, other.coins - COINS.start - COINS.daily), wardrobe: [...new Set([...a.wardrobe, ...b.wardrobe])], homes: { ...other.homes, ...last.homes }, done: sum(a.done, b.done), ...(same && { earned: sum(a.earned, b.earned) }) });
+      Object.assign(b, { ...last, items, coins: last.coins + Math.max(0, other.coins - COINS.start), wardrobe: [...new Set([...a.wardrobe, ...b.wardrobe])], homes: { ...other.homes, ...last.homes }, done: sum(a.done, b.done), ...(same && { earned: sum(a.earned, b.earned) }) });
     }
     this.touch(to);
   }

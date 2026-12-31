@@ -4,7 +4,7 @@ import type { Tile } from './types';
 import type { AvatarLook, Order, Profile } from './types';
 
 /** La vida en la ciudad: cuánto se gana, qué se pesca, a dónde se reparte y qué se vende. Las reglas las aplica la sala. */
-export const COINS = { start: 50, daily: 40, /** Tope por trabajo y por día: quien juega más no deja atrás al resto. */ cap: 250, /** Tope de monedas para regalar, y para recibir, por día: si no, alcanzaría con crear personajes. */ gift: 100 } as const;
+export const COINS = { start: 250, /** Desde el segundo día. */ daily: 40, /** Tope por trabajo y por día: quien juega más no deja atrás al resto. */ cap: 250, /** Tope de monedas para regalar, y para recibir, por día: si no, alcanzaría con crear personajes. */ gift: 100 } as const;
 /** Cosas que entran en la mochila. */
 export const BAG = 30;
 
