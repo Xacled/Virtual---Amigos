@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 import { ANCHOA, type AvatarLook, CATCHES, CLOTHES, COINS, type Cloth, DROPS, INVITE, NPCS, STALLS, TANO, TITO, TREATS, wearable } from '@la-ofi/core';
 import { avatarKey } from '../game/art/character';
 import { Doll, Glyph, Thing } from './creatorArt';
@@ -122,7 +122,7 @@ export function ShopPanel() {
     <div className="fitting">
       <div className="mirror"><div className="box"><Doll id={avatarKey(on)} yaw={(turn * Math.PI) / 2} live /><button type="button" className="at br" aria-label="Girar" title="Girar" onClick={() => { play('click'); setTurn(turn + 1); }}><Glyph name="right" /></button></div>
         <h3>{pick.name}</h3><Have n={p.coins} /></div>
-      <div className="goods" role="group" aria-label="Ropa y accesorios">{CLOTHES.map((c) => <button key={c.id} type="button" className="box" aria-pressed={pick === c} onClick={() => { play('click'); setPick(c); }}><span className="shelf"><Thing what={c.part} id={avatarKey({ ...base, [c.part]: c.index })} /></span><span>{c.name}</span>{p.wardrobe.includes(c.id) ? <Tag tone={worn(c) ? 'gold' : 'good'}>{worn(c) ? 'Puesto' : 'Tuyo'}</Tag> : <Coins n={c.price} />}</button>)}</div>
+      <div className="goods" role="group" aria-label="Ropa y accesorios">{(['outfit', 'extra'] as const).map((part) => <Fragment key={part}><h3 className="rack">{part === 'outfit' ? 'Ropa' : 'Accesorios'}</h3>{CLOTHES.filter((c) => c.part === part).map((c) => <button key={c.id} type="button" className="box" aria-pressed={pick === c} onClick={() => { play('click'); setPick(c); }}><span className="shelf"><Thing what={c.part} id={avatarKey({ ...base, [c.part]: c.index })} /></span><span>{c.name}</span>{p.wardrobe.includes(c.id) ? <Tag tone={worn(c) ? 'gold' : 'good'}>{worn(c) ? 'Puesto' : 'Tuyo'}</Tag> : <Coins n={c.price} />}</button>)}</Fragment>)}</div>
     </div>
   </Window>;
 }

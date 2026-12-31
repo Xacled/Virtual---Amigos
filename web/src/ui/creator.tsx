@@ -12,18 +12,18 @@ type Full = Required<AvatarLook>;
 type Key = keyof AvatarLook;
 type Tab = 'general' | 'skin' | 'style' | 'hair' | 'outfit' | 'pants' | 'shoes' | 'extra' | 'more';
 const TABS: [Tab, string, GlyphName][] = [['general', 'General', 'general'], ['skin', 'Piel', 'skin'], ['style', 'Peinado', 'hair'], ['hair', 'Color de pelo', 'drop'], ['outfit', 'Ropa', 'shirt'], ['pants', 'Pantalón', 'pants'], ['shoes', 'Calzado', 'shoes'], ['extra', 'Accesorio', 'extra'], ['more', 'Extras', 'more']];
-const sold = (part: 'outfit' | 'extra') => CLOTHES.filter((c) => c.part === part).map((c) => c.name);
+const sold = (part: 'outfit' | 'extra', from: number, to: number) => CLOTHES.filter((c) => c.part === part && c.index >= from && c.index < to).sort((a, b) => a.index - b.index).map((c) => c.name);
 /** Los nombres siguen el orden de los dibujos en game/art/character.ts. */
 const NAMES: Record<Key, string[]> = {
   skin: ['Durazno', 'Clara', 'Trigueña', 'Morena', 'Oscura', 'Rosada'],
   style: ['Corto', 'Largo', 'Melena', 'Moño', 'Rizos', 'Afro', 'Cola de caballo', 'En punta', 'Tupé', 'Calvo', 'Rapado a los lados', 'Trenzas', 'Cresta', 'Flequillo'],
   hair: ['Negro', 'Castaño', 'Pelirrojo', 'Rubio', 'Canoso', 'Turquesa', 'Rosa', 'Violeta', 'Azul'],
-  outfit: ['Traje', 'Sudadera', 'Camisa', 'Bata', 'Chaleco', 'Vestido', 'Camiseta', 'Chaqueta', 'Overol', 'A rayas', 'Uniforme de fútbol', 'Abrigo', ...sold('outfit'), 'Camisa a cuadros', 'Chaqueta de jean', 'Sudadera con cierre', 'Suéter', 'Chaqueta universitaria'],
+  outfit: ['Traje', 'Sudadera', 'Camisa', 'Bata', 'Chaleco', 'Vestido', 'Camiseta', 'Chaqueta', 'Overol', 'A rayas', 'Uniforme de fútbol', 'Abrigo', ...sold('outfit', 12, 18), 'Camisa a cuadros', 'Chaqueta de jean', 'Sudadera con cierre', 'Suéter', 'Chaqueta universitaria', ...sold('outfit', 23, 34), 'Camiseta sin mangas', 'Cuello alto', 'Camisa hawaiana', 'Polo', 'Blusa y falda'],
   color: ['Amarillo', 'Coral', 'Celeste', 'Verde', 'Lila', 'Rosa', 'Gris', 'Crema', 'Turquesa', 'Oscuro', 'Blanco', 'Azul', 'Oliva', 'Vino'],
-  pants: ['Jean', 'Gris', 'Marrón', 'Beige', 'Vino', 'Verde', 'Blanco', 'Negro', 'Jean claro', 'Cargo beige', 'Cargo verde', 'Cargo marrón'],
-  shoes: ['Clásicas', 'Zapatillas negras', 'Zapatillas rojas', 'Botines azules', 'Botines verdes', 'Botas militares', 'Botas negras', 'Botas de lluvia', 'Zapatos', 'Sandalias', 'Pantuflas', 'Patines', 'Zapatillas azules', 'Botines rojos', 'Botines blancos', 'Botines negros'],
-  extra: ['Nada', 'Lentes', 'Lentes de sol', 'Auriculares', 'Gorra', 'Gorro de lana', 'Barba', 'Flor', 'Bufanda', 'Mochila', 'Corona', ...sold('extra'), 'Gorra gris', 'Gorro violeta', 'Auriculares blancos', 'Gorra azul'],
-  more: ['Nada', 'Mochila', 'Bufanda', 'Capa', 'Morral', 'Guitarra', 'Medalla', 'Lazo', 'Pollito', 'Mochila gris', 'Bolso blanco'],
+  pants: ['Jean', 'Gris', 'Marrón', 'Beige', 'Vino', 'Verde', 'Blanco', 'Negro', 'Jean claro', 'Cargo beige', 'Cargo verde', 'Cargo marrón', 'Short de jean', 'Short negro', 'Short mostaza', 'Deportivo azul', 'Deportivo negro', 'Rosa'],
+  shoes: ['Clásicas', 'Zapatillas negras', 'Zapatillas rojas', 'Botines azules', 'Botines verdes', 'Botas militares', 'Botas negras', 'Botas de lluvia', 'Zapatos', 'Sandalias', 'Pantuflas', 'Patines', 'Zapatillas azules', 'Botines rojos', 'Botines blancos', 'Botines negros', 'Zapatillas rosas', 'Zapatillas verdes', 'Botas vaqueras', 'Zapatos negros', 'Botines rosas', 'Patines rojos'],
+  extra: ['Nada', 'Lentes', 'Lentes de sol', 'Auriculares', 'Gorra', 'Gorro de lana', 'Barba', 'Flor', 'Bufanda', 'Mochila', 'Corona', ...sold('extra', 11, 19), 'Gorra gris', 'Gorro violeta', 'Auriculares blancos', 'Gorra azul', ...sold('extra', 23, 33), 'Pañuelo', 'Banda deportiva', 'Lazo para el pelo', 'Boina', 'Sombrero de paja', 'Bigote'],
+  more: ['Nada', 'Mochila', 'Bufanda', 'Capa', 'Morral', 'Guitarra', 'Medalla', 'Lazo', 'Pollito', 'Mochila gris', 'Bolso blanco', 'Mochila rosa', 'Capa violeta', 'Capa negra', 'Bufanda azul', 'Bufanda verde', 'Collar de perlas', 'Gatito'],
   gender: ['Masculino', 'Femenino', 'Personalizado'], build: ['Muy delgada', 'Delgada', 'Media', 'Robusta', 'Muy robusta'], height: [], mood: ['Tranquila', 'Contenta', 'Sonriente', 'Risueña', 'Pensativa', 'Sorprendida', 'Enojada', 'Triste'],
 };
 /** Bufanda y mochila ahora son extras: así se pueden llevar junto con un accesorio. */
@@ -77,7 +77,7 @@ export function Creator({ title, action, onDone, onClose, recover = false }: { t
     <div className={`swatches ${k === 'color' ? '' : 'large'}`} role="group" aria-label={label}>{options(k).map((i) => <button type="button" key={i} aria-pressed={look[k] === i} aria-label={NAMES[k][i]} title={NAMES[k][i]} style={{ '--a': SWATCHES[k][i][0], '--b': SWATCHES[k][i][1] } as React.CSSProperties} onClick={() => set({ [k]: i })}><i />{k !== 'color' && <span>{NAMES[k][i]}</span>}</button>)}</div>
   );
   const shop = (k: 'outfit' | 'extra') => CLOTHES.some((c) => c.part === k && !wardrobe.includes(c.id)) && <p className="hint">Hay más para comprar con monedas en La Moda, la tienda de la ciudad.</p>;
-  const covered = ['Vestido', 'Uniforme de fútbol', 'Esmoquin', 'Kimono', 'Traje espacial'].includes(NAMES.outfit[look.outfit]);
+  const covered = ['Vestido', 'Uniforme de fútbol', 'Esmoquin', 'Kimono', 'Traje espacial', 'Pijama', 'Marinero', 'Karateka', 'Traje navideño', 'Ninja', 'Mariachi', 'Vestido de gala', 'Superhéroe', 'Disfraz de dinosaurio', 'Blusa y falda'].includes(NAMES.outfit[look.outfit]);
   const body: Record<Tab, () => ReactNode> = {
     general: () => <>
       <label htmlFor="av-name">Tu nombre</label>

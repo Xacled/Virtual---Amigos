@@ -4,17 +4,17 @@ import { C } from './palette';
 import { type Paint, type Part, type Stamp, type V3, ball, box, column, limb, render, turn } from './solid';
 
 type Hair = 'short' | 'long' | 'bob' | 'bun' | 'curly' | 'afro' | 'ponytail' | 'spiky' | 'swept' | 'bald' | 'undercut' | 'braids' | 'mohawk' | 'fringe';
-type Extra = 'none' | 'glasses' | 'sunglasses' | 'headphones' | 'cap' | 'beanie' | 'beard' | 'flower' | 'scarf' | 'backpack' | 'crown' | 'gaucho' | 'party' | 'cat' | 'halo' | 'patch' | 'wings' | 'chef' | 'fisher';
-type Outfit = 'suit' | 'hoodie' | 'shirt' | 'lab' | 'vest' | 'dress' | 'tee' | 'jacket' | 'overalls' | 'striped' | 'jersey' | 'coat' | 'poncho' | 'leather' | 'tux' | 'raincoat' | 'kimono' | 'space' | 'plaid' | 'denim' | 'zip' | 'sweater' | 'varsity';
+type Extra = 'none' | 'glasses' | 'sunglasses' | 'headphones' | 'cap' | 'beanie' | 'beard' | 'flower' | 'scarf' | 'backpack' | 'crown' | 'gaucho' | 'party' | 'cat' | 'halo' | 'patch' | 'wings' | 'chef' | 'fisher' | 'wizard' | 'tophat' | 'bunny' | 'charro' | 'santahat' | 'tricorn' | 'horns' | 'viking' | 'flowers' | 'frog' | 'bandana' | 'headband' | 'ribbon' | 'beret' | 'straw' | 'mustache';
+type Outfit = 'suit' | 'hoodie' | 'shirt' | 'lab' | 'vest' | 'dress' | 'tee' | 'jacket' | 'overalls' | 'striped' | 'jersey' | 'coat' | 'poncho' | 'leather' | 'tux' | 'raincoat' | 'kimono' | 'space' | 'plaid' | 'denim' | 'zip' | 'sweater' | 'varsity' | 'pajama' | 'apron' | 'sailor' | 'karate' | 'santa' | 'pirate' | 'ninja' | 'mariachi' | 'gala' | 'hero' | 'dino' | 'tank' | 'turtle' | 'hawaii' | 'polo' | 'skirt';
 /** Caras, en el orden del creador. */
 export const MOODS = ['calm', 'happy', 'smile', 'laugh', 'think', 'wow', 'angry', 'sad'] as const;
 type Mood = (typeof MOODS)[number];
 type Trio = [string, string, string];
-/** Pantalón común, con bolsillos a los costados o con el ruedo doblado. */
-type Cut = 'plain' | 'cargo' | 'cuff';
+/** Pantalón común, con bolsillos a los costados, con el ruedo doblado, corto o deportivo con franja. */
+type Cut = 'plain' | 'cargo' | 'cuff' | 'short' | 'track';
 type Shoe = 'sneaker' | 'high' | 'boot' | 'formal' | 'sandal' | 'slipper' | 'skate';
 /** Lo que se lleva además del accesorio: espalda, cuello u hombro. */
-type More = 'none' | 'backpack' | 'scarf' | 'cape' | 'satchel' | 'guitar' | 'medal' | 'bow' | 'bird';
+type More = 'none' | 'backpack' | 'scarf' | 'cape' | 'satchel' | 'guitar' | 'medal' | 'bow' | 'bird' | 'pearls' | 'kitten';
 export interface Look {
   skin: [string, string]; hair: [string, string]; style: Hair;
   outfit: Outfit; main: string; shade: string; accent: string; pants: string; pantsDark: string; shoes: string;
@@ -34,18 +34,25 @@ const H = {
 /* Opciones del creador de avatares. El orden importa: es lo que viaja por la red. */
 const SKINS = Object.values(S), HAIRS = Object.values(H);
 const STYLES: Hair[] = ['short', 'long', 'bob', 'bun', 'curly', 'afro', 'ponytail', 'spiky', 'swept', 'bald', 'undercut', 'braids', 'mohawk', 'fringe'];
-const OUTFITS: Outfit[] = ['suit', 'hoodie', 'shirt', 'lab', 'vest', 'dress', 'tee', 'jacket', 'overalls', 'striped', 'jersey', 'coat', 'poncho', 'leather', 'tux', 'raincoat', 'kimono', 'space', 'plaid', 'denim', 'zip', 'sweater', 'varsity'];
+const OUTFITS: Outfit[] = ['suit', 'hoodie', 'shirt', 'lab', 'vest', 'dress', 'tee', 'jacket', 'overalls', 'striped', 'jersey', 'coat', 'poncho', 'leather', 'tux', 'raincoat', 'kimono', 'space', 'plaid', 'denim', 'zip', 'sweater', 'varsity', 'pajama', 'apron', 'sailor', 'karate', 'santa', 'pirate', 'ninja', 'mariachi', 'gala', 'hero', 'dino', 'tank', 'turtle', 'hawaii', 'polo', 'skirt'];
+/** Los que visten el cuerpo entero de un solo color: el pantalón va igual. */
+const WHOLE = new Set<Outfit>(['pajama', 'hero', 'dino']);
+/** Con las piernas al aire, y con los brazos al aire. */
+const BARE_LEGS = new Set<Outfit>(['dress', 'jersey', 'gala', 'skirt']), BARE_ARMS = new Set<Outfit>(['dress', 'gala', 'tank']), SHORT = new Set<Outfit>(['tee', 'jersey', 'dress', 'gala', 'tank', 'hawaii', 'polo', 'skirt']);
 /** Ropa de un color propio: el elegido queda para el detalle. */
-const FIXED: Partial<Record<Outfit, Partial<Look>>> = { leather: { main: '#4a3f58', shade: '#332a40' }, denim: { main: '#5b8ccf', shade: '#3b64a3' }, tux: { main: '#37344a', shade: '#262335', pants: '#37344a', pantsDark: '#262335', shoes: C.coal }, raincoat: { main: C.gold, shade: C.amber, shoes: C.gold }, kimono: { main: C.white, shade: C.silver, pants: C.white, pantsDark: C.silver }, space: { main: C.white, shade: C.silver, pants: C.white, pantsDark: C.silver, shoes: C.grey } };
-const PANTS: [string, string, Cut?][] = [['#34467a', '#222f5c'], ['#4a4a62', '#343447'], ['#8a5a44', '#66402f'], ['#d6c19a', '#b39a72'], ['#8c3448', '#66233a'], ['#4d7a58', '#35583f'], ['#e4dfd6', '#bdb8b4'], ['#2b2836', '#1b1924'], ['#86b2e4', '#5b86bd', 'cuff'], ['#b98d5c', '#8f6840', 'cargo'], ['#6d7f4c', '#4d5c34', 'cargo'], ['#7c5540', '#5a3b2d', 'cargo']];
-const EXTRAS: Extra[] = ['none', 'glasses', 'sunglasses', 'headphones', 'cap', 'beanie', 'beard', 'flower', 'scarf', 'backpack', 'crown', 'gaucho', 'party', 'cat', 'halo', 'patch', 'wings', 'chef', 'fisher', 'cap', 'beanie', 'headphones', 'cap'];
+const FIXED: Partial<Record<Outfit, Partial<Look>>> = { leather: { main: '#4a3f58', shade: '#332a40' }, denim: { main: '#5b8ccf', shade: '#3b64a3' }, tux: { main: '#37344a', shade: '#262335', pants: '#37344a', pantsDark: '#262335', shoes: C.coal }, raincoat: { main: C.gold, shade: C.amber, shoes: C.gold }, kimono: { main: C.white, shade: C.silver, pants: C.white, pantsDark: C.silver }, space: { main: C.white, shade: C.silver, pants: C.white, pantsDark: C.silver, shoes: C.grey },
+  sailor: { main: C.white, shade: C.silver, pants: '#34508a', pantsDark: '#243863' }, karate: { main: C.white, shade: C.silver, pants: C.white, pantsDark: C.silver }, santa: { main: '#d23b46', shade: '#97283f', pants: '#d23b46', pantsDark: '#97283f', shoes: C.coal }, ninja: { main: '#3a3852', shade: '#262439', pants: '#3a3852', pantsDark: '#262439', shoes: C.coal }, mariachi: { main: '#35304a', shade: '#231f33', pants: '#35304a', pantsDark: '#231f33', shoes: C.coal } };
+const PANTS: [string, string, Cut?][] = [['#34467a', '#222f5c'], ['#4a4a62', '#343447'], ['#8a5a44', '#66402f'], ['#d6c19a', '#b39a72'], ['#8c3448', '#66233a'], ['#4d7a58', '#35583f'], ['#e4dfd6', '#bdb8b4'], ['#2b2836', '#1b1924'], ['#86b2e4', '#5b86bd', 'cuff'], ['#b98d5c', '#8f6840', 'cargo'], ['#6d7f4c', '#4d5c34', 'cargo'], ['#7c5540', '#5a3b2d', 'cargo'], ['#5b8ccf', '#3b64a3', 'short'], ['#3a384c', '#262535', 'short'], ['#e0a03c', '#ad7426', 'short'], ['#34508a', '#243863', 'track'], ['#3a384c', '#262535', 'track'], ['#d9789c', '#a94f76']];
+const EXTRAS: Extra[] = ['none', 'glasses', 'sunglasses', 'headphones', 'cap', 'beanie', 'beard', 'flower', 'scarf', 'backpack', 'crown', 'gaucho', 'party', 'cat', 'halo', 'patch', 'wings', 'chef', 'fisher', 'cap', 'beanie', 'headphones', 'cap', 'wizard', 'tophat', 'bunny', 'charro', 'santahat', 'tricorn', 'horns', 'viking', 'flowers', 'frog', 'bandana', 'headband', 'ribbon', 'beret', 'straw', 'mustache'];
+/** Gorros que tapan la parte de arriba de la cabeza: el peinado no puede asomar por ahí. */
+const LOW = new Set<Extra>(['beanie', 'cap', 'chef', 'gaucho', 'fisher', 'wizard', 'tophat', 'charro', 'santahat', 'tricorn', 'viking', 'frog', 'bandana', 'beret', 'straw']);
 /** Los que traen color propio, por número. */
 const HATS: Record<number, Trio> = { 19: ['#83868c', '#5f6269', '#a5a8ad'], 20: ['#6f58a6', '#51407f', '#8f78c8'], 21: [C.white, C.silver, C.white], 22: ['#34508a', '#243863', C.white] };
 const COLORS: [string, string, string][] = [[C.gold, C.amber, C.wine], [C.coral, C.red, C.cream], [C.sky, C.blue, C.white], [C.leaf, C.green, C.cream], [C.lilac, C.violet, C.gold], [C.pink, '#b8487c', C.white], [C.slate, C.coal, C.coral], [C.bone, C.silver, C.sky], ['#3fb0a0', '#27717a', C.cream], ['#4a4560', '#322c46', C.gold], [C.white, C.silver, C.coral], ['#34508a', '#243863', C.gold], ['#6b8a55', '#4b663d', C.cream], ['#a03c52', '#70263a', C.cream]];
 /** Calzado: forma y color. El primero es el de siempre, y cede ante la ropa que trae el suyo. */
-const SHOES: [Shoe, string][] = [['sneaker', C.white], ['sneaker', C.coal], ['sneaker', C.coral], ['high', C.blue], ['high', C.leaf], ['boot', '#8a5a44'], ['boot', '#37344a'], ['boot', C.gold], ['formal', '#6e3f30'], ['sandal', '#8a5a44'], ['slipper', C.pink], ['skate', C.sky], ['sneaker', C.blue], ['high', C.coral], ['high', C.white], ['high', C.coal]];
-const MORE: More[] = ['none', 'backpack', 'scarf', 'cape', 'satchel', 'guitar', 'medal', 'bow', 'bird', 'backpack', 'satchel'];
-const BAGS: Record<number, Trio> = { 9: ['#b9bfca', '#8a90a0', '#e4e7ee'], 10: ['#f2eef2', '#c9c4d2', C.gold] };
+const SHOES: [Shoe, string][] = [['sneaker', C.white], ['sneaker', C.coal], ['sneaker', C.coral], ['high', C.blue], ['high', C.leaf], ['boot', '#8a5a44'], ['boot', '#37344a'], ['boot', C.gold], ['formal', '#6e3f30'], ['sandal', '#8a5a44'], ['slipper', C.pink], ['skate', C.sky], ['sneaker', C.blue], ['high', C.coral], ['high', C.white], ['high', C.coal], ['sneaker', C.pink], ['sneaker', C.leaf], ['boot', '#b8743e'], ['formal', '#37344a'], ['high', C.pink], ['skate', C.coral]];
+const MORE: More[] = ['none', 'backpack', 'scarf', 'cape', 'satchel', 'guitar', 'medal', 'bow', 'bird', 'backpack', 'satchel', 'backpack', 'cape', 'cape', 'scarf', 'scarf', 'pearls', 'kitten'];
+const BAGS: Record<number, Trio> = { 9: ['#b9bfca', '#8a90a0', '#e4e7ee'], 10: ['#f2eef2', '#c9c4d2', C.gold], 11: [C.pink, '#b8487c', '#f9c4d6'], 12: ['#7a55b8', '#54388a', C.gold], 13: ['#3a3852', '#262439', C.silver], 14: [C.blue, '#2a4a80', C.sky], 15: ['#4f9f68', '#35704a', '#a9dcb0'] };
 /** Contextura, de más delgada a más robusta: ancho y profundidad. */
 const BUILDS = [[0.82, 0.86], [0.91, 0.93], [1, 1], [1.13, 1.2], [1.27, 1.42]];
 /** Muestras para elegir color sin dibujar al muñeco entero. */
@@ -55,8 +62,8 @@ export const tallness = (l: AvatarLook) => 1 + ((l.height ?? AVATAR_DEFAULTS.hei
 /** Registra el aspecto de un muñeco y devuelve su clave. */
 export function avatarKey(l: AvatarLook): string {
   const { pants, extra, shoes, more, gender, build, height, mood } = { ...AVATAR_DEFAULTS, ...l }, key = `av-${l.skin}-${l.hair}-${l.style}-${l.outfit}-${l.color}-${pants}-${extra}-${shoes}-${more}-${gender}-${build}-${height}-${mood}`;
-  const [main, shade, accent] = COLORS[l.color], outfit = OUTFITS[l.outfit], fixed = FIXED[outfit], [shoe, sole] = SHOES[shoes], [wide, deep] = BUILDS[build], own = shoes === 0 && (outfit === 'space' || outfit === 'raincoat' || outfit === 'leather');
-  LOOKS[key] ??= { skin: SKINS[l.skin], hair: HAIRS[l.hair], style: STYLES[l.style], outfit, main, shade, accent, pants: PANTS[pants][0], pantsDark: PANTS[pants][1], extra: EXTRAS[extra], ...(fixed && { ...fixed, accent: main }), shoes: (shoes === 0 && fixed?.shoes) || sole, shoe: own ? 'boot' : shoe, more: MORE[more], cut: PANTS[pants][2] ?? 'plain', mood: MOODS[mood], hat: HATS[extra], bag: BAGS[more], gender, wide, deep, tall: tallness(l) };
+  const [main, shade, accent] = COLORS[l.color], outfit = OUTFITS[l.outfit], fixed = FIXED[outfit], [shoe, sole] = SHOES[shoes], [wide, deep] = BUILDS[build], own = shoes === 0 && (outfit === 'space' || outfit === 'raincoat' || outfit === 'leather' || outfit === 'santa'), one = WHOLE.has(outfit);
+  LOOKS[key] ??= { skin: SKINS[l.skin], hair: HAIRS[l.hair], style: STYLES[l.style], outfit, main, shade, accent, pants: one ? main : PANTS[pants][0], pantsDark: one ? shade : PANTS[pants][1], extra: EXTRAS[extra], ...(fixed && { ...fixed, accent: main }), shoes: (shoes === 0 && fixed?.shoes) || sole, shoe: own ? 'boot' : shoe, more: MORE[more], cut: one || fixed?.pants ? 'plain' : PANTS[pants][2] ?? 'plain', mood: MOODS[mood], hat: HATS[extra], bag: BAGS[more], gender, wide, deep, tall: tallness(l) };
   return key;
 }
 
@@ -154,7 +161,7 @@ export function itemView(id: string, what: Item): HTMLCanvasElement {
     // El derecho, un poco adelantado, como en una vidriera.
     for (const s of [0, 1]) { const at: V3 = [s ? 2.5 : -2.5, s ? 1.4 : -0.6, ANKLE]; parts.push(...shoeOf(k, at, s * 10, 1, k.shoe === 'sandal' ? '#b98d5c' : '#a84a72'), ...(k.shoe === 'sandal' ? [] : [ball(add(at, [0, hole < 1 ? -0.5 : 0, hole]), [1.35, hole < 1 ? 1.6 : 1.4, 0.5], inside, s * 10 + 5)])); }
   } else if (what === 'extra') {
-    lift = 14; wear(k, parts); if (k.extra === 'wings') { carry({ ...k, more: 'none' }, parts, SHOULDER - HIP, 1, 1); yaw = Math.PI - 0.5; }
+    lift = 14; wear({ ...k, outfit: 'tee' }, parts); /* La capucha del traje no es parte del accesorio. */ if (k.extra === 'wings') { carry({ ...k, more: 'none' }, parts, SHOULDER - HIP, 1, 1); yaw = Math.PI - 0.5; }
     const lens = (glass: string) => { for (const x of [-1, 1]) parts.push(ball([x * 3, 0, 0], [2.6, 0.5, 2.3], (u, _v, w) => (Math.hypot(u, w) > 0.7 ? C.ink : u + w > 0.1 && u + w < 0.5 && u < 0.2 ? C.white : glass), 1), limb([x * 5.3, 0, 0.6], [x * 5.3, -5, 0.6], 0.45, C.ink, 2)); parts.push(limb([-1, 0.2, 0.3], [1, 0.2, 0.3], 0.5, C.ink, 1)); };
     if (k.extra === 'glasses' || k.extra === 'sunglasses') parts = [];
     if (k.extra === 'glasses') lens(C.ice); if (k.extra === 'sunglasses') lens(C.coal);
@@ -217,12 +224,12 @@ function build(k: Look, pose: Pose): { parts: Part[]; stamps: Stamp[] } {
   const parts: Part[] = [], o = k.outfit, [skin, dim] = k.skin, { wide, deep, tall } = k, girl = k.gender === 1, boy = k.gender === 0, tallHip = ANKLE + (HIP - ANKLE) * tall, z = (pose.sit ? (pose.low ? 2.8 : 6) - tallHip : 0) + (pose.z ?? 0), hip: V3 = [pose.sway ?? 0, 0, tallHip + z];
   /** Caderas, piernas y brazos acompañan al ancho del tronco, pero menos. */
   const hips = wide * (girl ? 1.07 : 1), leg = 1 + (wide - 1) * 0.75, arm = (1 + (wide - 1) * 0.6) * (girl ? 0.93 : boy ? 1.05 : 1), chestX = wide * (girl ? 0.92 : boy ? 1.05 : 1);
-  const bareLegs = o === 'dress' || o === 'jersey', pants = bareLegs ? skin : k.pants, feet = pose.feet ?? STAND;
+  const bareLegs = BARE_LEGS.has(o), knee = !bareLegs && k.cut === 'short', pants = bareLegs ? skin : k.pants, feet = pose.feet ?? STAND;
 
   // ── Piernas
   for (const s of [0, 1] as const) {
     const x = s ? 1 : -1, g = s ? G.legR : G.legL, a: V3 = add(hip, [x * 2 * hips, 0, 0]), goal: V3 = pose.sit ? [x * 2.2 * hips, (pose.low ? 8.7 : 5.4) * tall, ANKLE] : add([x * 2.1 * hips, 0, ANKLE], feet[s]), { mid, end } = joint(a, goal, 4.92 * tall, pose.sit ? [0, 0.75, 0.66] : [0, 1, 0]);
-    parts.push(cloth(limb(a, mid, 2.1 * leg, pants, g, 0.95), bareLegs), ball(mid, [1.98 * leg, 1.98 * leg, 1.98 * leg], pants, g), cloth(limb(mid, end, (bareLegs ? 1.7 : 2) * leg, o === 'jersey' ? (_x, _y, h) => (h > -0.1 ? (h > 0.05 && h < 0.3 ? k.main : C.white) : skin) : pants, g, bareLegs ? 0.8 : 1.02), bareLegs, true));
+    parts.push(cloth(limb(a, mid, 2.1 * leg, pants, g, 0.95), bareLegs), ball(mid, [1.98 * leg, 1.98 * leg, 1.98 * leg], pants, g), cloth(limb(mid, end, (bareLegs ? 1.7 : 2) * leg, o === 'jersey' ? (_x, _y, h) => (h > -0.1 ? (h > 0.05 && h < 0.3 ? k.main : C.white) : skin) : knee ? (_x, _y, h) => (h < -0.4 ? (h > -0.56 ? k.pantsDark : pants) : skin) : k.cut === 'track' && !bareLegs ? (u) => (u * x > 0.8 ? C.white : pants) : pants, g, bareLegs ? 0.8 : 1.02), bareLegs, true));
     if (!bareLegs && k.cut === 'cargo') parts.push(box(add(mid, [x * 1.75 * leg, 0, pose.sit ? 0.2 : 1.1]), [0.65, 1.35, 1.5], (_x, _y, h) => (h > 0.45 ? k.pantsDark : mix(k.pants, k.pantsDark, 0.45)), g));
     if (!bareLegs && k.cut === 'cuff') parts.push(limb(add(end, [0, 0, 1.5]), add(end, [0, 0, 0.2]), 2.2 * leg, C.ice, g));
     const toe = pose.sit || !feet[s][2] ? 0 : Math.min(0.5, feet[s][2] * 0.16);
@@ -233,7 +240,7 @@ function build(k: Look, pose: Pose): { parts: Part[]; stamps: Stamp[] } {
   // ── Tronco: se inclina y gira entero sobre la cadera, con brazos y cabeza
   const upper: Part[] = [], stamps: Stamp[] = [], top = (SHOULDER - HIP) * tall;
   const chest = clothes(k);
-  const baggy = o === 'hoodie' || o === 'zip' || o === 'raincoat' || o === 'striped' ? 0.35 : 0;
+  const baggy = o === 'hoodie' || o === 'zip' || o === 'raincoat' || o === 'striped' || o === 'pajama' || o === 'santa' || o === 'dino' ? 0.35 : 0;
   upper.push({ ...column(0, 0, -0.6, top - 0.6, 4 + baggy, 3 + baggy, chest, G.body, { taper: girl ? 1.1 : boy ? 1.1 : wide > 1 ? 1.04 - (wide - 1) * 0.45 : 1.04 }), fold: creases }, ball([0, 0, top - 1], [4.15 + baggy, 3.1 + baggy, 1.9], (x, y, h) => chest(x, y, 0.84 + h * 0.16), G.body), column(0, 0, top - 0.4, top + 1.6, 1.6, 1.6, dim, G.head));
   dress(k, upper, top);
   // La ropa se ensancha con el cuerpo; el cuello y lo que se lleva puesto, no.
@@ -241,13 +248,13 @@ function build(k: Look, pose: Pose): { parts: Part[]; stamps: Stamp[] } {
   carry(k, upper, top, chestX, deep);
   if (pose.laptop) { const y = 6 + (deep - 1) * 3, z = top - 1.4 - 4.6 * tall; upper.push(box([0, y, z], [4, 2.5, 0.3], (x, v, h) => (h > 0.5 && Math.abs(x) < 0.8 && v < 0.5 ? (Math.floor(x * 9 + 20) % 2 ? C.slate : C.grey) : C.silver), G.extra + 3), turn(box([0, y + 2.4, z + 2.6], [4, 0.28, 2.6], (x, v, h) => (v > 0 ? (Math.hypot(x * 1.4, h) < 0.24 ? C.white : '#9aa0b0') : Math.abs(x) < 0.86 && Math.abs(h) < 0.82 ? C.sky : C.coal), G.extra + 3), [0, y + 2.4, z], 0, 0.28)); }
 
-  const sleeve = o === 'vest' ? C.bone : o === 'overalls' ? k.accent : o === 'dress' ? skin : o === 'varsity' ? C.white : k.main, short = o === 'tee' || o === 'jersey' || o === 'dress', cuff = o === 'space' || o === 'jacket' || o === 'varsity' || o === 'raincoat' ? k.accent : o === 'suit' || o === 'tux' ? C.white : null, hands = pose.hands ?? REST;
+  const sleeve = o === 'vest' ? C.bone : o === 'overalls' ? k.accent : BARE_ARMS.has(o) ? skin : o === 'varsity' || o === 'skirt' ? C.white : o === 'pirate' ? C.bone : k.main, short = SHORT.has(o), cuff = o === 'space' || o === 'jacket' || o === 'varsity' || o === 'raincoat' || o === 'pajama' || o === 'sailor' || o === 'hero' ? k.accent : o === 'suit' || o === 'tux' || o === 'santa' || o === 'mariachi' ? C.white : null, hands = pose.hands ?? REST;
   for (const s of [0, 1] as const) {
     const x = s ? 1 : -1, g = s ? G.armR : G.armL, a: V3 = [x * 4.7 * chestX, 0, top - 1.4], reach: V3 = [hands[s][0] - (hands[s][1] > 3 ? x * 4.7 * (chestX - 1) : 0), hands[s][1] + (hands[s][1] > 3 ? 3 * (deep - 1) : 0), hands[s][2] * tall], { mid, end } = joint(a, add(a, reach), 4.1 * tall, hands[s][2] > 2 ? [x * 0.8, -0.2, -0.5] : hands[s][1] > 3 ? [x * 0.3, -0.35, -0.88] : [x * 0.12, -0.96, -0.2]);
-    const band: Paint = o === 'plaid' ? (bx, by, h) => plaid(k, Math.atan2(bx, by) * 0.5, h) : o === 'striped' ? (_x, _y, h) => (Math.floor((h + 1) * 2.6) % 2 ? k.accent : k.main) : sleeve, fat = o === 'hoodie' || o === 'zip' || o === 'varsity' || o === 'coat' || o === 'space' || o === 'raincoat' ? 1.85 * arm : 1.6 * arm;
-    upper.push(ball(a, [fat + 0.15, fat + 0.15, fat + 0.1], o === 'dress' ? k.main : o === 'jacket' || o === 'leather' ? k.shade : sleeve, g), cloth(limb(a, mid, fat, short ? (_x, _y, h) => (h < 0.5 ? (o === 'jersey' && h > 0.2 ? k.accent : sleeve) : skin) : band, g, 0.98), short), ball(mid, [fat * 0.98, fat * 0.98, fat * 0.98], short ? skin : sleeve, g), cloth(limb(mid, end, short ? 1.25 * arm : fat * 0.98, short ? skin : (x2, y2, h) => (h > 0.72 && cuff ? cuff : typeof band === 'string' ? band : band(x2, y2, h)), g, o === 'kimono' ? 1.5 : 0.94), short, true));
+    const band: Paint = o === 'plaid' ? (bx, by, h) => plaid(k, Math.atan2(bx, by) * 0.5, h) : o === 'striped' ? (_x, _y, h) => (Math.floor((h + 1) * 2.6) % 2 ? k.accent : k.main) : sleeve, fat = o === 'hoodie' || o === 'zip' || o === 'varsity' || o === 'coat' || o === 'space' || o === 'raincoat' || o === 'santa' || o === 'pirate' || o === 'dino' ? 1.85 * arm : 1.6 * arm;
+    upper.push(ball(a, [fat + 0.15, fat + 0.15, fat + 0.1], o === 'dress' || o === 'gala' ? k.main : o === 'jacket' || o === 'leather' ? k.shade : sleeve, g), cloth(limb(a, mid, fat, short ? (_x, _y, h) => (h < 0.5 ? (o === 'jersey' && h > 0.2 ? k.accent : sleeve) : skin) : band, g, 0.98), short), ball(mid, [fat * 0.98, fat * 0.98, fat * 0.98], short ? skin : sleeve, g), cloth(limb(mid, end, short ? 1.25 * arm : fat * 0.98, short ? skin : (x2, y2, h) => (h > 0.72 && cuff ? cuff : typeof band === 'string' ? band : band(x2, y2, h)), g, o === 'kimono' ? 1.5 : o === 'karate' ? 1.25 : 0.94), short, true));
     // Puño tejido.
-    if (!short && o !== 'kimono' && o !== 'space') { const c = cuff ?? sleeve, u: V3 = [end[0] - mid[0], end[1] - mid[1], end[2] - mid[2]], n = Math.hypot(...u) || 1; upper.push({ ...limb([end[0] - (u[0] / n) * 1.1, end[1] - (u[1] / n) * 1.1, end[2] - (u[2] / n) * 1.1], [end[0] + (u[0] / n) * 0.3, end[1] + (u[1] / n) * 0.3, end[2] + (u[2] / n) * 0.3], fat * 0.98, c, g), fold: ribs }); }
+    if (!short && o !== 'kimono' && o !== 'space' && o !== 'karate') { const c = cuff ?? sleeve, u: V3 = [end[0] - mid[0], end[1] - mid[1], end[2] - mid[2]], n = Math.hypot(...u) || 1; upper.push({ ...limb([end[0] - (u[0] / n) * 1.1, end[1] - (u[1] / n) * 1.1, end[2] - (u[2] / n) * 1.1], [end[0] + (u[0] / n) * 0.3, end[1] + (u[1] / n) * 0.3, end[2] + (u[2] / n) * 0.3], fat * 0.98, c, g), fold: ribs }); }
     const palm = add(end, [0, 0, end[2] > a[2] ? 0.7 : -0.5]); upper.push(ball(palm, [1.45, 1.6, 1.6], o === 'space' ? C.silver : skin, g + 20, { fold: (_x, y, h) => (y > 0.2 && h < 0.1 && Math.abs(Math.sin(y * 7)) < 0.3 ? -1 : 0) }));
     if (pose.cup && s) upper.push(column(palm[0] - 0.4, palm[1] + 1.5, palm[2] - 0.6, palm[2] + 2.2, 1.3, 1.3, (_x, _y, h) => (h > 0.7 ? C.brown : h > -0.2 && h < 0.3 ? C.coral : C.white), G.extra));
   }
@@ -302,6 +309,22 @@ function clothes(k: Look): (x: number, y: number, z: number) => string {
       case 'kimono': return z < -0.5 ? a : f && Math.abs(x + z * 0.5 - 0.22) < 0.14 ? a : f && w(x, 0.2) && z > 0.5 ? k.skin[0] : m;
       case 'space': return f && w(x, 0.5) && z > -0.35 && z < 0.4 ? (z > 0.05 ? (x < -0.1 ? C.lime : x < 0.2 ? C.gold : C.coral) : C.slate) : z > 0.8 ? C.silver : belt ? a : m;
       case 'dress': return belt ? a : f && z > 0.55 && w(x, 0.34) ? k.skin[0] : f && z > 0.42 && w(x, 0.46) ? a : m;
+      case 'pajama': return f && w(x, 0.05) ? (Math.floor((z + 1) * 4) % 2 ? C.white : d) : f && x > 0.3 && x < 0.68 && z > 0.1 && z < 0.44 ? (z > 0.36 ? a : d) : Math.floor((x + 1) * 6) % 3 ? m : mix(m, C.white, 0.45);
+      case 'apron': return f && w(x, 0.6) && z < 0.5 ? (Math.abs(x) + Math.abs(z - 0.16) * 0.9 < 0.2 ? C.coral : z < -0.35 && z > -0.42 ? C.silver : C.bone) : (f && Math.abs(Math.abs(x) - 0.46) < 0.09) || (!f && z < -0.55) ? C.bone : m;
+      case 'sailor': return f && z > 0.05 && w(x, (z - 0.05) * 0.62) ? (w(x, (z - 0.05) * 0.36) ? C.white : a) : f && z > -0.12 && z < 0.12 && w(x, 0.15) ? a : belt ? a : m;
+      case 'karate': return z < -0.5 ? (f && w(x - 0.05, 0.12) ? mix(a, C.ink, 0.3) : a) : f && z > 0.3 && w(x, (z - 0.3) * 0.5) ? k.skin[0] : f && (Math.abs(x + z * 0.5 - 0.15) < 0.07 || (z > 0.1 && Math.abs(x - z * 0.5 + 0.15) < 0.07)) ? d : m;
+      case 'santa': return z < -0.36 && z > -0.72 ? (f && w(x, 0.2) ? (w(x, 0.1) && z < -0.44 && z > -0.62 ? C.ink : C.gold) : C.ink) : f && w(x, 0.15) ? C.white : m;
+      case 'pirate': return z < -0.55 ? (f && w(x, 0.16) ? C.gold : C.bark) : f && w(x, 0.36) ? (w(x, 0.34) ? (Math.floor((z + 1) * 4.6) % 2 ? C.coral : C.white) : a) : f && w(x, 0.46) ? d : m;
+      case 'ninja': return z < -0.45 ? a : f && Math.abs(x + z * 0.55 - 0.2) < 0.08 ? a : f && z > 0.4 && w(x, 0.2) ? C.ink : f && x < -0.35 && Math.abs(z - 0.1 - x * 0.3) < 0.07 ? d : m;
+      case 'mariachi': return f && w(x, 0.24) ? (w(x, 0.05) && Math.floor((z + 1) * 4) % 2 ? C.silver : C.white) : f && w(x, 0.32) ? C.gold : f && Math.abs(Math.abs(x) - 0.56) < 0.1 && Math.floor((z + 1) * 4) % 2 ? C.gold : belt ? C.gold : m;
+      case 'gala': return belt ? a : f && z > 0.5 + Math.abs(Math.abs(x) - 0.3) * 0.7 ? k.skin[0] : Math.sin(x * 17 + z * 5) + Math.sin(z * 19 - x * 7) > 1.72 ? C.white : m;
+      case 'hero': return belt ? C.gold : f && Math.abs(x) * 1.1 + Math.abs(z - 0.18) < 0.42 ? (Math.abs(x) * 1.1 + Math.abs(z - 0.18) < 0.3 ? (Math.abs(x + (z - 0.18) * 0.5) < 0.08 ? C.white : a) : C.gold) : m;
+      case 'dino': return f && Math.hypot(x * 1.5, (z + 0.25) * 0.85) < 0.82 ? (Math.floor((z + 1) * 4) % 2 ? C.cream : '#ecd9a0') : Math.sin(x * 9 + 2) + Math.sin(z * 8) > 1.6 ? d : m;
+      case 'tank': return z > 0.42 && (!w(x, 0.66) || (w(x, 0.32) && z > (f ? 0.5 : 0.72))) ? k.skin[0] : belt ? d : f && z > -0.25 && z < 0.1 ? a : m;
+      case 'turtle': return belt ? d : Math.floor((x + 1) * 7) % 3 ? m : d;
+      case 'hawaii': { if (f && w(x, 0.05)) return Math.floor((z + 1) * 5) % 2 ? C.white : d; const u = Math.atan2(x, y) * 1.9 + 20, v = z * 2.6 + 9, r = Math.floor(v), c = u + (r % 2) * 0.5, q = Math.hypot((c % 1) - 0.5, (v % 1) - 0.5); return q < 0.13 ? C.gold : q < 0.36 ? ((Math.floor(c) + r) % 2 ? C.white : a) : m; }
+      case 'polo': return f && z > 0.3 && w(x, 0.09) ? (w(x, 0.04) && z > 0.46 && z < 0.6 ? C.ink : a) : f && x > 0.42 && x < 0.62 && z > 0.18 && z < 0.36 ? a : z > -0.35 && z < -0.12 ? a : m;
+      case 'skirt': return belt ? d : f && w(x, 0.06) && z < 0.5 ? (Math.floor((z + 1) * 4) % 2 ? C.silver : C.white) : C.white;
       default: return belt && o !== 'poncho' ? pants : m;
     }
   };
@@ -334,6 +357,19 @@ function dress(k: Look, out: Part[], top: number) {
   if (o === 'plaid') out.push(column(0, 0, -2.4, 0.6, 4.5, 3.5, (x, y, z) => (y > 0 && Math.abs(x) < 0.3 ? null : plaid(k, x, z * 0.4 - 0.9)), G.body, { taper: 0.94 }));
   if (o === 'suit' || o === 'tux') out.push(column(0, 0, -2, 0.6, 4.5, 3.5, (x, y) => (open(x, y) ? null : m), G.body, { taper: 0.94 }));
   if (o === 'poncho') out.push(column(0, 0, -1.6, top + 0.2, 7.2, 5, (_x, _y, z) => (z < -0.86 ? d : (z > -0.62 && z < -0.44) || (z > -0.1 && z < 0.06) ? a : z > -0.4 && z < -0.18 ? C.cream : m), G.extra, { taper: 0.42 }));
+  if (o === 'skirt') out.push(column(0, 0, -3.8, 1, 6.2, 5.2, (x, y, z) => (z < -0.78 ? a : (Math.atan2(y, x) * 4 + 30) % 1 < 0.22 ? d : m), G.body, { taper: 0.62 }), ball([-1.2, 2.9, top - 0.8], [1.2, 0.6, 0.9], m, G.extra), ball([1.2, 2.9, top - 0.8], [1.2, 0.6, 0.9], m, G.extra));
+  if (o === 'gala') out.push(column(0, 0, -6.2, 1, 7.4, 6.4, (x, y, z) => (z < -0.86 ? a : (Math.atan2(y, x) * 4 + 30) % 1.6 < 0.24 ? d : Math.sin(Math.atan2(y, x) * 11) + Math.sin(z * 13) > 1.75 ? C.white : m), G.body, { taper: 0.5 }));
+  if (o === 'karate' || o === 'ninja') out.push(column(0, 0, -2.6, 0.6, 4.7, 3.7, (x, y, z) => (y > 0 && Math.abs(x - 0.1) < 0.07 ? d : z < -0.8 ? d : m), G.body, { taper: 0.88 }), box([0.9, 3.5, -0.8], [0.55, 0.35, 1.7], a, G.extra), box([-0.5, 3.5, -0.5], [0.5, 0.35, 1.4], a, G.extra));
+  if (o === 'santa') out.push(column(0, 0, -2.8, 0.4, 5.1, 4.1, (x, y, z) => (z < -0.4 || (y > 0 && Math.abs(x) < 0.13) ? C.white : m), G.body, { taper: 0.88 }), column(0, 0, top - 0.8, top + 1, 3.5, 3.2, C.white, G.back, { taper: 0.86 }));
+  if (o === 'pajama') out.push(column(0, 0, -2.2, 0.2, 4.7, 3.7, (_x, _y, z) => (z < -0.7 ? a : m), G.body, { taper: 0.95 }));
+  if (o === 'apron') out.push(column(0, 0.2, -4.4, 0.6, 4.8, 4, (_x, y, z) => (y < 0.2 ? null : z < -0.84 ? C.coral : z > 0.1 && z < 0.2 ? C.silver : C.bone), G.extra, { taper: 0.9 }), ball([0, -3.4, 0.4], [1.8, 0.6, 1], C.bone, G.back));
+  if (o === 'pirate' || o === 'mariachi') out.push(column(0, 0, -1.8, 0.6, 4.5, 3.5, (x, y, z) => (y > 0 && Math.abs(x) < 0.3 ? null : z < -0.6 && o === 'mariachi' ? C.gold : m), G.body, { taper: 0.94 }));
+  if (o === 'mariachi') for (const x of [-1, 1]) out.push(ball([x * 1.6, 3.4, top - 0.7], [1.7, 0.8, 1.2], a, G.extra)); if (o === 'mariachi') out.push(ball([0, 3.8, top - 0.7], [0.6, 0.6, 0.7], C.gold, G.extra + 1));
+  if (o === 'sailor') out.push(box([0, -3.1, top - 1.6], [3.4, 0.4, 1.7], (x, _y, z) => (z < -0.5 && z > -0.75 ? C.white : a), G.back), ball([0, 3.3, 3.2], [1, 0.6, 1.1], a, G.extra));
+  if (o === 'turtle') out.push(column(0, 0, top - 0.6, top + 1.5, 2.7, 2.6, m, G.back, { fold: ribs }));
+  if (o === 'polo' || o === 'hawaii' || o === 'pajama') out.push(column(0, 0, top - 0.7, top + 0.8, 2.9, 2.6, (x, y) => (y > 0.25 && Math.abs(x) < 0.4 ? null : o === 'hawaii' ? m : a), G.back, { taper: 0.8 }));
+  if (o === 'hero') out.push(column(0, -0.7, -5.6, top + 0.4, 6.4, 4.7, (x, y, z) => (y > -0.12 ? null : z < -0.9 ? C.gold : Math.abs(Math.sin(Math.atan2(x, y) * 5)) < 0.2 ? mix(a, C.ink, 0.25) : a), G.back, { taper: 0.66 }));
+  if (o === 'dino') { out.push(limb([0, -2.6, 0.6], [0, -5.4, -2.4], 2.3, m, G.back, 0.72), limb([0, -5.4, -2.4], [0, -8, -3], 1.6, m, G.back, 0.25)); for (const [y, h] of [[-3.5, 5.4], [-3.7, 3], [-4.6, 0.6], [-6.4, -0.8]]) out.push(limb([0, y, h], [0, y - 1.7, h + 0.8], 1.2, a, G.back + 1, 0.15)); }
   // Capucha: el rollo alrededor del cuello, abierto adelante, y la bolsa atrás.
   if (o === 'hoodie' || o === 'zip' || o === 'raincoat') { out.push(ball([0, -2.5, top + 0.2], [4, 2.7, 2.3], m, G.back)); for (let i = 0; i < 11; i++) { const t = ((i - 5) / 5) * 2.55 + Math.PI, x = Math.sin(t), y = Math.cos(t); out.push(ball([x * 3.5, y * 3 + 0.1, top + 0.55 - Math.max(0, y) * 1.5], [1.5, 1.4, 1.25], m, G.back)); } }
   if (o === 'suit' || o === 'plaid' || o === 'denim' || o === 'varsity' || o === 'shirt' || o === 'lab' || o === 'jacket' || o === 'leather' || o === 'coat' || o === 'tux') out.push(column(0, 0, top - 0.7, top + 0.9, 2.9, 2.6, (x, y) => (y > 0.25 && Math.abs(x) < 0.4 ? null : o === 'suit' || o === 'tux' || o === 'shirt' ? C.white : d), G.back, { taper: 0.8 }));
@@ -346,15 +382,17 @@ function carry(k: Look, body: Part[], top: number, wide: number, deep: number) {
   const [mid, lo, hi] = k.bag ?? [C.red, C.wine, C.coral], gem = k.bag ? C.white : C.gold;
   if (e === 'backpack' || more === 'backpack') out.push(box([0, -4, 3.6], [3.3, 1.7, 3.8], (x, _y, z) => (z > 0.55 ? hi : z < 0 && z > -0.75 && Math.abs(x) < 0.72 ? lo : mid), G.back), box([0, -5.9, 2.2], [2.2, 0.6, 1.4], (_x, _y, z) => (z > 0.5 ? gem : lo), G.back), ...[-1, 1].map((x) => box([x * 2.9, 2.7, 4.6], [0.6, 0.5, 3], lo, G.extra)));
   if (e === 'wings') for (const x of [-1, 1]) for (const [n, r, w] of [[6.2, 4.4, 3], [4, 3.6, 0.6], [2.4, 2.8, -1.4]] as const) out.push(turn(ball([x * (2 + n * 0.55), -3.6, 4.6 + w], [r, 0.8, 1.9], (u) => (u * x > 0.55 ? C.ice : C.white), G.back + 30 + Math.round(n)), [0, -3.6, 4.6], x * 0.35, 0, -x * 0.35));
-  if (e === 'scarf' || more === 'scarf') out.push(column(0, 0, top - 0.9, top + 1.2 + hood * 0.6, 3.5 + hood * 1.7, 3.2 + hood * 1.6, (x, y) => (Math.floor(Math.atan2(y, x) * 4 + 20) % 3 ? C.coral : C.peach), G.extra, { taper: 0.9 }), box([-1.7, 3.2 + hood * 0.9, top - 3.4], [1.1, 0.5, 2.6], (_x, _y, z) => (z < -0.7 ? C.red : z > -0.2 && z < 0.2 ? C.peach : C.coral), G.extra));
-  if (more === 'cape') out.push(column(0, -0.7, -6.4, top + 0.4, 6.7, 4.9, (x, y, z) => (y > -0.12 ? null : z < -0.86 ? C.gold : Math.abs(Math.sin(Math.atan2(x, y) * 5)) < 0.2 ? C.wine : C.red), G.back, { taper: 0.68 }), column(0, -0.2, top - 0.5, top + 0.8, 3.7, 3.3, (_x, y, z) => (y > 0.72 ? C.gold : z > 0.6 ? C.wine : C.red), G.extra, { taper: 0.84 }));
+  if (e === 'scarf' || more === 'scarf') out.push(column(0, 0, top - 0.9, top + 1.2 + hood * 0.6, 3.5 + hood * 1.7, 3.2 + hood * 1.6, (x, y) => (Math.floor(Math.atan2(y, x) * 4 + 20) % 3 ? (k.bag ? mid : C.coral) : k.bag ? hi : C.peach), G.extra, { taper: 0.9 }), box([-1.7, 3.2 + hood * 0.9, top - 3.4], [1.1, 0.5, 2.6], (_x, _y, z) => (z < -0.7 ? (k.bag ? lo : C.red) : z > -0.2 && z < 0.2 ? (k.bag ? hi : C.peach) : k.bag ? mid : C.coral), G.extra));
+  if (more === 'pearls') for (let i = 0; i < 9; i++) { const t = ((i - 4) / 4) * 1.45; out.push(ball([Math.sin(t) * 3.1, Math.cos(t) * 2.7 + 0.7 + hood, top - 0.2 - Math.cos(t) * 1.7], [0.62, 0.6, 0.62], C.white, G.extra + 1, { shiny: true })); }
+  if (more === 'kitten') { const f = '#f0a050'; out.push(ball([7.6, -0.2, top + 1.6], [2, 2.7, 1.8], (_x, y) => (Math.floor((y + 1) * 4) % 2 ? f : '#c97a34'), G.extra + 1), ball([7.6, 2, top + 3.6], [2.2, 2, 1.9], (x, y, z) => (y > 0.5 && Math.abs(Math.abs(x) - 0.42) < 0.15 && z > -0.05 && z < 0.35 ? C.ink : y > 0.6 && z < -0.2 ? C.white : f), G.extra + 2), limb([7.6, -2.4, top + 1.4], [8.8, -3.6, top + 4], 0.7, f, G.extra + 1, 0.6)); for (const x of [-1, 1]) out.push(limb([7.6 + x * 1.3, 1.8, top + 4.7], [7.6 + x * 1.7, 1.8, top + 6.6], 0.95, f, G.extra + 2, 0.15)); }
+  if (more === 'cape') out.push(column(0, -0.7, -6.4, top + 0.4, 6.7, 4.9, (x, y, z) => (y > -0.12 ? null : z < -0.86 ? (k.bag ? hi : C.gold) : Math.abs(Math.sin(Math.atan2(x, y) * 5)) < 0.2 ? lo : mid), G.back, { taper: 0.68 }), column(0, -0.2, top - 0.5, top + 0.8, 3.7, 3.3, (_x, y, z) => (y > 0.72 ? C.gold : z > 0.6 ? lo : mid), G.extra, { taper: 0.84 }));
   if (more === 'satchel') out.push(limb([-3.4, 2.7, top + 0.1], [-0.2, 3.9, 3.9], 0.7, (k.bag ? lo : C.brown), G.extra), limb([-0.2, 3.9, 3.9], [3.4, 3.7, 0], 0.7, (k.bag ? lo : C.brown), G.extra), limb([-3.5, -2.2, top - 0.2], [3.4, -3.2, 0], 0.6, (k.bag ? lo : C.brown), G.extra), box([3.3, 3.7, -1.5], [2.3, 0.9, 1.9], (x, _y, z) => (z > -0.1 ? (Math.abs(x) < 0.16 && z < 0.2 ? C.gold : (k.bag ? mid : C.tan)) : (k.bag ? lo : C.wood)), G.extra));
   if (more === 'guitar') { const at: V3 = [0, -4.4, 3], lean = (p: Part) => turn(p, at, 0, 0, 0.5); out.push(...[ball([0, -4.4, 0.4], [3.5, 1, 3], (x, y, z) => (y < 0 && Math.hypot(x, z - 0.35) < 0.3 ? C.bark : y < 0 && Math.abs(x) < 0.3 && z < -0.35 && z > -0.55 ? C.bark : C.amber), G.back), ball([0, -4.4, 4.2], [2.6, 1, 2.3], (_x, _y, z) => (z < -0.4 ? C.amber : C.gold), G.back), box([0, -4.8, 9], [0.65, 0.5, 4], (_x, _y, z) => (Math.floor(z * 6 + 9) % 3 ? C.brown : C.silver), G.back + 1), box([0, -4.8, 13.6], [1.1, 0.5, 1.2], C.bark, G.back + 1)].map(lean), limb([-3.4, 2, top - 0.4], [3.6, 2.9, 0.2], 0.5, C.bark, G.extra)); }
   if (more === 'medal') out.push(limb([-2.2, 2.4, top - 0.2], [0, 3.6, 3.6], 0.5, C.red, G.extra), limb([2.2, 2.4, top - 0.2], [0, 3.6, 3.6], 0.5, C.blue, G.extra), ball([0, 3.9, 2.9], [1.5, 0.7, 1.5], (x, _y, z) => (Math.hypot(x, z) < 0.45 ? C.cream : C.gold), G.extra + 1, { shiny: true }));
   if (more === 'bow') out.push(ball([-1.5, 3.1 + hood * 1.2, top - 0.5 - hood], [1.5, 0.8, 1.15], (x) => (x > 0.35 ? C.wine : C.coral), G.extra), ball([1.5, 3.1 + hood * 1.2, top - 0.5 - hood], [1.5, 0.8, 1.15], (x) => (x < -0.35 ? C.wine : C.coral), G.extra), ball([0, 3.5 + hood * 1.2, top - 0.5 - hood], [0.7, 0.7, 0.8], C.red, G.extra + 1));
   if (more === 'bird') out.push(ball([8, 0.6, top + 2], [2.3, 2.5, 2.3], (x, y, z) => (y > 0.5 && Math.abs(Math.abs(x) - 0.42) < 0.14 && z > 0.1 && z < 0.45 ? C.ink : z < -0.5 ? C.amber : C.gold), G.extra + 1), ball([8, 3.2, top + 1.8], [0.9, 1.1, 0.6], C.coral, G.extra + 2), limb([8, -1.4, top + 1.8], [8, -3.1, top + 2.9], 1, C.amber, G.extra + 1, 0.4), limb([8, 0.6, top + 3.8], [8.2, 0.2, top + 5.4], 0.6, C.amber, G.extra + 1, 0.3));
-  const hug = more === 'satchel' || more === 'bow' || more === 'scarf' || more === 'cape' || e === 'scarf';
-  for (const p of out) body.push(hug ? widen(p, 1 + (wide - 1) * 0.9, 1 + (deep - 1) * 0.95) : { ...p, c: [p.c[0] * (more === 'bird' ? wide : 1), p.c[1] + (p.c[1] < -2.5 ? back : p.c[1] > 1.5 ? front : 0), p.c[2]] });
+  const hug = more === 'satchel' || more === 'bow' || more === 'scarf' || more === 'cape' || more === 'pearls' || e === 'scarf';
+  for (const p of out) body.push(hug ? widen(p, 1 + (wide - 1) * 0.9, 1 + (deep - 1) * 0.95) : { ...p, c: [p.c[0] * (more === 'bird' || more === 'kitten' ? wide : 1), p.c[1] + (p.c[1] < -2.5 ? back : p.c[1] > 1.5 ? front : 0), p.c[2]] });
 }
 
 function faceOf(k: Look, pose: Pose, out: Stamp[]) {
@@ -413,7 +451,7 @@ const mix = (a: string, b: string, k: number) => { const f = (c: string, s: numb
 /** El pelo es un casco con el hueco de la cara, mechones sueltos en el borde y los volúmenes de cada peinado. */
 function hairOf(k: Look, out: Part[]) {
   const [h, hi] = k.hair, s = k.style, g = G.hair;
-  if (k.outfit === 'space') return;
+  if (k.outfit === 'space' || k.outfit === 'dino') return;
   // Pintado a mano: brillo en una corona de puntas, color liso y una sombra que baja en mechones.
   const a = (x: number, y: number) => Math.atan2(x, y), lock = (x: number, y: number) => { const t = a(x, y) * 3.6 + 60, u = t - Math.floor(t); return (0.5 - Math.abs(u - 0.5)) * 2 * (0.68 + 0.32 * Math.sin(Math.floor(t) * 2.4)); };
   const low1 = mix(h, '#1c1030', 0.34), strand = (x: number, y: number, z: number) => { const p = lock(x, y); const n = Math.floor(a(x, y) * 3.6 + 60) % 3; return z > 0.5 - p * 0.42 && z < 0.5 + p * (n ? 0.1 : 0.26) && a(x, y) < 0.95 && a(x, y) > -1.9 ? hi : z < -0.02 - p * 0.3 || (x > 0.62 && z < 0.5 - p * 0.4) ? low1 : h; };
@@ -426,7 +464,7 @@ function hairOf(k: Look, out: Part[]) {
   /** Puntas cortas alrededor de todo el casco, como despeinado. */
   const tousled = () => { for (const [x, z, dx, dz] of [[-5, 1.6, -1.5, -0.3], [-4.9, 3.4, -1.5, 0.6], [-3.6, 5, -1.1, 1.3], [-1.6, 6, -0.6, 1.2], [0.9, 6.1, 0.9, 2], [3, 5.4, 1, 1.2], [4.6, 4, 1.4, 0.9], [5.1, 2.2, 1.4, 0.2]]) for (const y of [0.4, -2.6]) out.push(limb([x * (y < 0 ? 0.85 : 0.95), y, z * 0.93], [x + dx * (y < 0 ? 0.6 : 1), y - 0.2, z + dz * (y < 0 ? 0.7 : 1)], 1.35, h, g, 0.12)); };
   const nape = () => { for (const t of [2.2, 2.7, 3.2, 3.7, 4.1]) tuft(t, -1.4, 2.4, 1.6, 0, 0.98); };
-  const low = k.extra === 'beanie' || k.extra === 'cap' || k.extra === 'chef' || k.extra === 'gaucho' || k.extra === 'fisher', topped = low || k.extra === 'party' || k.extra === 'crown';
+  const low = LOW.has(k.extra), topped = low || k.extra === 'party' || k.extra === 'crown';
   switch (s) {
     case 'bald': out.push(ball([0, -0.4, -0.2], [5.5, 5.1, 4.6], (_x, y, z) => (y < 0.1 && z < 0.12 && z > -0.55 ? h : null), g, hairy)); break;
     case 'short': cap(0.42, -0.02, [5.8, 5.6, 6.1]); for (const [t, len] of [[-1.2, 3.6], [-0.9, 2.9], [-0.6, 3.5], [-0.32, 2.6], [-0.05, 3.4], [0.22, 2.5], [0.5, 3.3], [0.78, 2.7], [1.05, 3.4]]) tuft(t, 3.3, len, 1.25, 0.25); tuft(-1.45, 1, 3); tuft(1.45, 1, 3); nape(); if (!low) tousled(); break;
@@ -449,6 +487,8 @@ function hairOf(k: Look, out: Part[]) {
 function wear(k: Look, out: Part[]) {
   const { extra: e } = k, [m, d, a] = k.hat ?? [k.main, k.shade, k.accent], g = G.extra, ring = (z0: number, z1: number, r: number, p: Paint, taper = 1) => out.push(column(0, -0.3, z0, z1, r, r * 0.95, p, g, { taper }));
   if (k.outfit === 'space') out.push(ball([0, -0.2, 0.2], [7.2, 6.9, 7], (x, y, z) => (y > 0.3 && Math.hypot(x, (z + 0.02) * 0.95) < 0.76 ? (x < -0.3 && z > 0.3 && x + z < 0.24 && x + z > 0.02 ? C.white : null) : Math.abs(x) > 0.86 ? a : C.white), g, { shiny: true }));
+  // La capucha del dinosaurio: deja la cara al aire, con cresta, ojos y dientes.
+  if (k.outfit === 'dino') { out.push(ball([0, -0.5, 0.5], [6.5, 6.1, 6.5], (x, y, z) => (y > 0.25 && Math.hypot(x * 0.95, z + 0.24) < 0.76 ? null : z < 0.6 && y > 0.1 && Math.hypot(x * 0.95, z + 0.24) < 0.86 ? C.cream : k.main), g)); for (const x of [-1, 1]) out.push(ball([x * 3, 3.2, 6], [1.5, 1.3, 1.6], (u, v, w2) => (v > 0.3 && Math.hypot(u, w2) < 0.55 ? C.ink : C.white), g + 1)); for (const [y, h] of [[2, 6.8], [-1, 7], [-3.9, 5.2], [-5.6, 2.2]]) out.push(limb([0, y, h - 0.6], [0, y - 1.4, h + 1.7], 1.5, k.accent, g + 2, 0.15)); if (e !== 'glasses' && e !== 'sunglasses' && e !== 'beard' && e !== 'mustache') return; }
   if (k.outfit === 'space' && e !== 'glasses' && e !== 'sunglasses' && e !== 'beard') return; // El casco no deja lugar.
   const first = out.length;
   if (e === 'glasses' || e === 'sunglasses') for (const x of [-1, 1]) for (let i = 0; i < 5; i++) { const on = (t: number): V3 => [x * 5.2 * Math.sin(t), 4.88 * Math.cos(t), -0.6]; out.push(limb(on(0.9 + i * 0.16), on(1.06 + i * 0.16), 0.3, C.ink, g)); }
@@ -458,6 +498,24 @@ function wear(k: Look, out: Part[]) {
   if (e === 'gaucho') { ring(2.9, 3.7, 9, (_x, _y, z) => (z > 0 ? C.wood : C.brown)); out.push(column(0, -0.3, 3.6, 7.4, 5, 4.7, (_x, _y, z) => (z < -0.45 ? C.bark : C.wood), g, { taper: 0.82 })); }
   if (e === 'party') out.push(column(0, 0, 4.2, 12, 3.4, 3.3, (_x, _y, z) => (Math.floor((z + 1) * 3) % 2 ? C.gold : C.coral), g, { taper: 0.08 }), ball([0, 0, 12], [1.3, 1.3, 1.2], C.sky, g + 1));
   if (e === 'cat') for (const x of [-1, 1]) out.push(turn({ ...limb([0, 0, 0], [0, 0, 4.4], 2.3, k.style === 'bald' ? C.coal : k.hair[0], g, 0.05), c: [x * 3.5, 0, 6] }, [x * 3.5, 0, 4], 0, 0, x * 0.3), turn({ ...limb([0, 0, 0], [0, 0, 3], 1.3, C.pink, g, 0.05), c: [x * 3.5, 1.3, 5.6] }, [x * 3.5, 0, 4], 0, 0, x * 0.3));
+  const dome = (r: number, p: Paint, z = 1.9, up = 4.7) => out.push(ball([0, -0.3, z], [r, r * 0.97, up], p, g));
+  if (e === 'wizard') { const c = '#5a4aa8', s = '#41347f'; ring(2.8, 3.6, 8.8, (_x, _y, z) => (z > 0 ? c : s)); out.push({ ...column(0, -0.3, 3.4, 9.4, 5.2, 4.9, (x, y, z) => { if (z < -0.62) return C.gold; const u = Math.atan2(x, y) * 1.6 + 9, v = z * 2.2 + 9; return Math.abs((u % 1) - 0.5) + Math.abs((v % 1) - 0.5) < 0.24 ? C.gold : c; }, g, { taper: 0.42 }) }, limb([0, -0.3, 8.8], [1.6, -1.2, 13], 2.4, c, g, 0.15)); }
+  if (e === 'tophat') { ring(2.8, 3.5, 7.8, (_x, _y, z) => (z > 0 ? '#3a3750' : '#262439')); out.push(column(0, -0.3, 3.4, 10, 4.9, 4.7, (_x, _y, z) => (z < -0.5 ? a : '#3a3750'), g, { taper: 1.08 })); }
+  if (e === 'bunny') for (const x of [-1, 1]) out.push(turn({ ...limb([0, 0, 0], [0, 0, 6.6], 1.7, C.white, g, 0.75), c: [x * 2.5, -0.4, 8] }, [x * 2.5, 0, 4.6], 0, 0, x * 0.2), turn({ ...limb([0, 0, 0], [0, 0, 5], 0.95, C.pink, g, 0.7), c: [x * 2.5, 0.8, 7.9] }, [x * 2.5, 0, 4.6], 0, 0, x * 0.2));
+  if (e === 'charro') { const c = '#35304a'; out.push(column(0, -0.3, 2.7, 4.7, 8.3, 7.8, (x, y, z) => (z > 0.86 && Math.hypot(x, y) > 0.86 ? C.gold : z > 0.9 ? c : z > 0.5 ? C.gold : Math.floor(Math.atan2(x, y) * 4 + 20) % 2 && z > -0.1 && z < 0.3 ? C.gold : c), g, { taper: 1.25 }), column(0, -0.3, 3.8, 9.6, 5.1, 4.8, (x, y, z) => (z < -0.5 ? C.gold : Math.floor(Math.atan2(x, y) * 3 + 20) % 2 && z > -0.2 && z < 0.1 ? C.gold : c), g, { taper: 0.62 })); }
+  if (e === 'santahat') { dome(5.8, (_x, _y, z) => (z < 0.1 ? null : '#d23b46'), 1.9, 5); out.push(limb([0.6, -0.6, 5.8], [4.6, -1.6, 8.2], 3.1, '#d23b46', g, 0.6), limb([4.6, -1.6, 8.2], [7, -1.8, 5.4], 1.8, '#d23b46', g, 0.6), ball([7.4, -1.8, 4.4], [1.6, 1.6, 1.6], C.white, g + 1)); ring(1.5, 3.7, 6.4, C.white); }
+  // Ala levantada adelante y atrás, con ribete dorado y calavera.
+  if (e === 'tricorn') { const c = '#3a3750', flap = (skull: boolean): Paint => (x, _y, z) => (z < -0.55 ? null : Math.hypot(x, z) > 0.86 ? C.gold : skull && Math.hypot(x * 2.6, z - 0.16) < 0.36 ? (Math.abs(Math.abs(x) - 0.06) < 0.032 && z > 0.08 && z < 0.26 ? c : C.white) : skull && z < -0.1 && z > -0.34 && Math.abs(Math.abs(x) - Math.abs(z + 0.22) * 1.1) < 0.05 ? C.white : c); dome(5.5, (_x, _y, z) => (z < 0 ? null : '#4d4968'), 3, 5.4); ring(2.6, 3.6, 6.3, c); out.push(ball([0, 4.6, 5], [8.6, 1.5, 4.4], flap(true), g + 1), ball([0, -5, 5], [8.6, 1.5, 4.4], flap(false), g + 1)); }
+  if (e === 'horns') for (const x of [-1, 1]) out.push(limb([x * 3.2, 0.6, 4.4], [x * 4.6, 0.8, 7], 1.3, C.red, g, 0.75), limb([x * 4.6, 0.8, 7], [x * 3.7, 0.9, 9.2], 0.98, C.coral, g, 0.15));
+  if (e === 'viking') { dome(6.1, (x, y, z) => (z < 0 ? null : Math.abs(x) < 0.12 || (Math.abs(y) < 0.1 && z > 0.2) ? C.gold : C.silver), 2, 5); ring(1.8, 3.2, 6.3, (x, y) => (Math.floor(Math.atan2(x, y) * 3 + 20) % 2 ? C.gold : C.amber)); for (const x of [-1, 1]) out.push(limb([x * 5.4, -0.3, 4], [x * 8.6, -0.3, 5], 1.5, C.bone, g + 1, 0.8), limb([x * 8.6, -0.3, 5], [x * 9, -0.3, 9], 1.2, C.cream, g + 1, 0.15)); }
+  if (e === 'flowers') for (let i = 0; i < 12; i++) { const t = (i / 12) * TAU, at: V3 = [Math.sin(t) * 5.9, Math.cos(t) * 5.6 - 0.3, 3.5]; out.push(ball(at, [1.5, 1.4, 1.35], [C.pink, C.gold, C.white, C.coral][i % 4], g + (i % 2)), ball([at[0] * 1.18, at[1] * 1.18, 3.6], [0.55, 0.55, 0.55], i % 4 === 1 ? C.coral : C.gold, g + 2)); }
+  if (e === 'frog') { const c = '#6cb85a'; dome(6.1, (x, y, z) => (z < 0.05 ? null : y > 0.5 && Math.abs(z - 0.3 - x * x * 0.25) < 0.045 && Math.abs(x) < 0.5 ? '#3d7a3a' : y > 0.5 && Math.abs(Math.abs(x) - 0.58) < 0.1 && z > 0.18 && z < 0.34 ? C.pink : c), 1.8, 5.4); for (const x of [-1, 1]) out.push(ball([x * 3.2, 1.6, 7], [2, 1.9, 2], (u, v, w2) => (v > 0.2 && Math.hypot(u, w2) < 0.62 ? (Math.hypot(u, w2) < 0.36 ? C.ink : C.white) : c), g + 1)); }
+  if (e === 'bandana') { dome(6, (x, y, z) => (z < 0.05 ? null : Math.abs(((Math.atan2(x, y) * 2.2 + 9) % 1) - 0.5) + Math.abs(((z * 2.6 + 9) % 1) - 0.5) < 0.2 ? C.white : z < 0.2 ? d : m), 1.8, 4.7); out.push(ball([0, -6.1, 1.8], [1.3, 1, 1.1], d, g + 1), limb([0, -6.2, 1.6], [-1.8, -7.4, -1.6], 1, m, g + 1, 1.2), limb([0, -6.2, 1.6], [1.6, -7.4, -0.8], 1, m, g + 1, 1.2)); }
+  if (e === 'headband') ring(1.5, 3.1, 6.35, (x, y, z) => (z > 0.9 && Math.hypot(x, y) < 0.86 ? null : Math.abs(z) < 0.3 ? C.white : m));
+  if (e === 'ribbon') { for (const x of [-1, 1]) out.push(turn(ball([3.4 + x * 1.9, 2.2, 5.2], [1.9, 1, 1.5], (u) => (u * x < -0.35 ? d : m), g), [3.4, 2.2, 5.2], 0, 0, 0.5)); out.push(ball([3.4, 2.8, 5.2], [0.85, 0.8, 0.85], a, g + 1)); }
+  if (e === 'beret') { ring(2.7, 3.9, 5.7, d); out.push(turn(ball([0.9, -0.5, 5], [6.9, 6.4, 2.2], m, g), [0, 0, 4.6], 0, 0, 0.16), limb([1.4, -0.5, 6.8], [1.6, -0.5, 8.2], 0.5, d, g + 1)); }
+  if (e === 'straw') { ring(2.8, 3.5, 9, (x, y, z) => (z < 0 ? C.amber : Math.floor(Math.hypot(x, y) * 9) % 2 ? '#f0cf86' : '#e2b868')); out.push(column(0, -0.3, 3.4, 6.9, 5.1, 4.8, (_x, _y, z) => (z < -0.25 ? a : Math.floor((z + 1) * 6) % 2 ? '#f0cf86' : '#e2b868'), g, { taper: 0.86 })); }
+  if (e === 'mustache') for (const x of [-1, 1]) out.push(limb([x * 0.2, 5, -2], [x * 2, 4.8, -2.2], 0.85, k.hair[0], G.hair, 0.8), limb([x * 2, 4.8, -2.2], [x * 3.2, 4.4, -1.3], 0.65, k.hair[0], G.hair, 0.2));
   if (e === 'halo') out.push(column(0, 0, 8.4, 9.2, 4.6, 4.4, (x, y) => (Math.hypot(x, y) < 0.7 ? null : C.cream), g));
   if (e === 'chef') { ring(2.6, 5.4, 5.5, C.white); for (const [x, y] of [[-2.8, 1.6], [2.8, 1.6], [-2.8, -2.4], [2.8, -2.4], [0, 3], [0, -0.4]]) out.push(ball([x, y, 7.4], [3.4, 3.3, 2.9], (_x, _y, z) => (z < -0.5 ? C.silver : C.white), g)); }
   if (e === 'fisher') { out.push(ball([0, -0.3, 2.6], [5.7, 5.5, 4.4], (x, y, z) => (z < 0 ? null : z < 0.24 ? C.green : y > 0.4 && Math.abs(x + 0.4) < 0.1 && z < 0.5 ? C.coral : C.leaf), g)); ring(1.8, 3, 8.2, (_x, _y, z) => (z > 0.5 ? C.leaf : C.green), 0.72); }
@@ -466,11 +524,11 @@ function wear(k: Look, out: Part[]) {
   if (e === 'beard') out.push(ball([0, 0.5, -2.3], [4.8, 4.5, 3.9], (x, y, z) => (y > -0.1 && z < 0.12 + Math.abs(x) * 0.3 && !(y > 0.6 && Math.abs(x) < 0.3 && z > -0.34 && z < -0.08) && z < 0.5 ? (Math.floor((x + z) * 6 + 20) % 4 ? k.hair[0] : k.hair[1]) : null), G.hair));
   // Con mucho pelo, lo que va encima se corre hacia afuera para no quedar adentro.
   const [wide, up] = VOLUME[k.style] ?? [1, 0]; if (wide === 1) return;
-  for (let i = first; i < out.length; i++) { const p = out[i], [x, y, z] = p.c; if (e === 'headphones') out[i] = { ...p, c: [x * wide, y, z > 0 ? z * (1 + up / 6.4) : z] }; else if (e === 'flower') out[i] = { ...p, c: [x * wide, y * wide * 1.06, z * wide] }; else if (e === 'crown' || e === 'party' || e === 'cat' || e === 'halo') out[i] = { ...p, c: [x * (e === 'cat' ? wide : 1), y, z + up] }; }
+  for (let i = first; i < out.length; i++) { const p = out[i], [x, y, z] = p.c; if (e === 'headphones') out[i] = { ...p, c: [x * wide, y, z > 0 ? z * (1 + up / 6.4) : z] }; else if (e === 'headband' || e === 'flowers') out[i] = { ...widen(p, wide, wide), c: [x * wide, y * wide, z] }; else if (e === 'flower' || e === 'ribbon') out[i] = { ...p, c: [x * wide, y * wide * 1.06, z * wide] }; else if (e === 'crown' || e === 'party' || e === 'cat' || e === 'bunny' || e === 'horns' || e === 'halo') out[i] = { ...p, c: [x * (e === 'cat' || e === 'horns' ? wide : 1), y, z + up] }; }
 }
 /** Peinados que abultan: cuánto más anchos y cuánto más altos que una cabeza peinada. */
 const VOLUME: Partial<Record<Hair, [number, number]>> = { afro: [1.34, 3.3], curly: [1.2, 1.5], spiky: [1.08, 0.9], short: [1.06, 0.6], swept: [1.07, 0.9] };
 /** Hasta qué altura asoma el pelo debajo de cada gorro. */
-const BRIM: Partial<Record<Extra, number>> = { cap: 2.1, beanie: 1.9, chef: 3, gaucho: 3.1, fisher: 2.1 };
+const BRIM: Partial<Record<Extra, number>> = { cap: 2.1, beanie: 1.9, chef: 3, gaucho: 3.1, fisher: 2.1, wizard: 3.1, tophat: 3.1, charro: 3, santahat: 2.2, tricorn: 3, viking: 2.3, frog: 2, bandana: 2, beret: 3.2, straw: 3.1 };
 /** Saca de una pieza lo que queda por encima de cierta altura. */
 const under = (p: Part, top: number): Part => ({ ...p, paint: (x, y, z) => (p.c[2] + p.axes[0][2] * x + p.axes[1][2] * y + p.axes[2][2] * z > top ? null : typeof p.paint === 'string' ? p.paint : p.paint(x, y, z)) });

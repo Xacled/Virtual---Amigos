@@ -12,10 +12,14 @@ export const BAG = 30;
 export const FREE = { outfit: 12, extra: 11 } as const;
 export interface Cloth { id: string; part: 'outfit' | 'extra'; index: number; name: string; price: number }
 const cloth = (part: Cloth['part'], index: number, name: string, price: number): Cloth => ({ id: `${part}-${index}`, part, index: FREE[part] + index, name, price });
+/** Los de las tandas siguientes: su número es directamente el del dibujo. */
+const later = (part: Cloth['part'], index: number, name: string, price: number): Cloth => ({ id: `${part}-${index}`, part, index, name, price });
 /** Lo que vende La Moda. El orden sigue al de los dibujos en web/src/game/art/character.ts. */
 export const CLOTHES: Cloth[] = [
   cloth('outfit', 0, 'Poncho', 120), cloth('outfit', 1, 'Chaqueta de cuero', 260), cloth('outfit', 2, 'Esmoquin', 420), cloth('outfit', 3, 'Impermeable amarillo', 160), cloth('outfit', 4, 'Kimono', 320), cloth('outfit', 5, 'Traje espacial', 900),
   cloth('extra', 0, 'Sombrero marrón', 140), cloth('extra', 1, 'Gorro de cumpleaños', 80), cloth('extra', 2, 'Orejas de gato', 200), cloth('extra', 3, 'Aureola', 600), cloth('extra', 4, 'Parche de pirata', 110), cloth('extra', 5, 'Alas', 750), cloth('extra', 6, 'Gorro de chef', 130), cloth('extra', 7, 'Gorro de pescador', 90),
+  later('outfit', 23, 'Pijama', 90), later('outfit', 24, 'Delantal', 70), later('outfit', 25, 'Marinero', 150), later('outfit', 26, 'Karateka', 180), later('outfit', 27, 'Traje navideño', 220), later('outfit', 28, 'Pirata', 240), later('outfit', 29, 'Ninja', 300), later('outfit', 30, 'Mariachi', 340), later('outfit', 31, 'Vestido de gala', 380), later('outfit', 32, 'Superhéroe', 500), later('outfit', 33, 'Disfraz de dinosaurio', 650),
+  later('extra', 23, 'Sombrero de mago', 190), later('extra', 24, 'Sombrero de copa', 210), later('extra', 25, 'Orejas de conejo', 160), later('extra', 26, 'Sombrero charro', 240), later('extra', 27, 'Gorro navideño', 90), later('extra', 28, 'Sombrero pirata', 200), later('extra', 29, 'Cuernos de diablito', 150), later('extra', 30, 'Casco vikingo', 260), later('extra', 31, 'Corona de flores', 120), later('extra', 32, 'Gorro de rana', 170),
 ];
 /** Lo puede usar: es para todos, o lo compró. */
 export const allowed = (part: Cloth['part'], n: number, wardrobe: string[]) => { const c = CLOTHES.find((x) => x.part === part && x.index === n); return !c || wardrobe.includes(c.id); };

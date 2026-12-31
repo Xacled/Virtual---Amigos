@@ -255,7 +255,7 @@ test('la ropa se paga una vez y no se usa sin comprarla', () => {
   put(r, 'a', { x: 20.5, y: 16 }); const buy = (item: string) => r.handle('a', { type: 'work.buy', item }, 0, NOON);
   assert.match(buy(hat.id)!, /La Moda/); put(r, 'a', shop); assert.match(buy(dear.id)!, /faltan/); assert.equal(dress({ extra: hat.index }).extra, 0);
   const c = r.profile('o-a')!.coins; assert.equal(buy(hat.id), null); assert.equal(r.profile('o-a')!.coins, c - hat.price); assert.match(buy(hat.id)!, /ya lo/); assert.equal(dress({ extra: hat.index, outfit: FREE.outfit }).extra, hat.index); assert.equal(r.list()[0].look.outfit, 0);
-  assert.equal(parseMessage({ type: 'work.buy', item: 'nada' }), null); assert.equal(new Set(CLOTHES.map((x) => x.id)).size, 14);
+  assert.equal(parseMessage({ type: 'work.buy', item: 'nada' }), null); assert.equal(new Set(CLOTHES.map((x) => x.id)).size, CLOTHES.length); assert.equal(new Set(CLOTHES.map((x) => `${x.part} ${x.index}`)).size, CLOTHES.length);
   // Lo que se sumó después de lo que se vende es para todos.
   const last = { outfit: AVATAR_OPTIONS.outfit - 1, extra: AVATAR_OPTIONS.extra - 1 }; assert.deepEqual({ ...dress(last) }, { ...dress(last), ...last });
   for (const x of CLOTHES) assert.ok(x.index >= FREE[x.part] && x.index < AVATAR_OPTIONS[x.part]);
