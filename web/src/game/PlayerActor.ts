@@ -8,6 +8,8 @@ import { T, depthAt, feet, iso } from './iso';
 
 /** Cuánto se lleva dibujado en este instante del juego: pasado el tope, lo que falta queda para el siguiente. */
 const spent = { tick: -1, ms: 0 }, BUDGET = 6;
+/** Los bailes que en pareja se espejan: cuántos cuadros se adelanta uno para ir los dos al mismo lado. */
+const TOGETHER: Partial<Record<string, number>> = { bachata: 16, merengue: 4, tango: 16 };
 /** Los gestos que también se hacen sentado. */
 const SITTING: Partial<Record<Emote, [Move, number]>> = { laptop: ['sitLaptop', 14], happy: ['sitHappy', 5], laugh: ['sitLaugh', 7], love: ['sitHappy', 5], think: ['sitThink', 3], wow: ['sitWow', 6], angry: ['sitAngry', 3], sad: ['sitSad', 3] };
 /** Los cuadros de baile guardados, del más viejo al más nuevo. Son muchos: pasado el tope, se sueltan los que nadie usa hace rato. */
@@ -112,8 +114,8 @@ export class PlayerActor {
     const move = on?.low ? (`${action}Low` as Move) : action;
     // Todos los que bailan van juntos, al compás. De frente, que el paso ya gira solo.
     const dancing = isDance(move as Emote), facing = dancing ? 'down' : emote === 'wave' && dir === 'up' ? 'down' : this.facing, 
-      // En la bachata de a dos, el que está espejado arranca para el otro lado: así van juntos.
-      ahead = move === 'bachata' && this.data.duo && flip ? 16 : 0, frame = dancing ? (Math.floor(tempo * 4) + ahead) % framesOf(move) : Math.floor(this.t * fps) % framesOf(move), key = ensureFrame(this.scene, this.look, facing, move, frame, this.body.texture.key);
+      // En los de pareja, el que está espejado arranca para el otro lado: así van juntos.
+      ahead = this.data.duo && flip ? TOGETHER[move] ?? 0 : 0, frame = dancing ? (Math.floor(tempo * 4) + ahead) % framesOf(move) : Math.floor(this.t * fps) % framesOf(move), key = ensureFrame(this.scene, this.look, facing, move, frame, this.body.texture.key);
     const lit = this.hidden ? null : PlayerActor.light(this.x, this.y);
     this.body.setTexture(key).setPosition(x, y + 1).setDepth(depth).setVisible(!this.hidden).setTint(lit?.tint ?? 0xffffff);
     this.shadow.setPosition(x, y).setDepth(depth - 0.5).setVisible(!this.seated && !this.hidden);

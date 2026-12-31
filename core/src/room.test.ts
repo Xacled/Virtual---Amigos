@@ -329,8 +329,8 @@ test('los bailes: siguen hasta parar, no se baila sentado y al azar nunca repite
   assert.equal(parseMessage({ type: 'player.emote', emote: 'nada' }), null);
   r.handle('a', { type: 'player.sit', seat }, 0, 0); r.handle('a', { type: 'player.emote', emote: 'twist' }, 0, 0);
   assert.equal(r.list()[0].emote, null);
-  const mix = Array.from({ length: 9 }, (_, i) => danceAt('mix', 'a', i * 8));
-  for (let i = 1; i < 9; i++) assert.notEqual(mix[i], mix[i - 1]);
+  const mix = Array.from({ length: DANCES.length }, (_, i) => danceAt('mix', 'a', i * 8));
+  for (let i = 1; i < mix.length; i++) assert.notEqual(mix[i], mix[i - 1]);
   assert.equal(new Set(mix).size, DANCES.length);
 });
 

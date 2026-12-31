@@ -65,7 +65,9 @@ export interface RoomState {
 }
 
 export type Reaction = 'laugh' | 'love' | 'clap' | 'wow' | 'happy' | 'think' | 'angry' | 'sad';
-export type Dance = 'dance' | 'robot' | 'disco' | 'cumbia' | 'twist' | 'pogo' | 'trompo' | 'ola' | 'bachata';
+export type Dance = 'dance' | 'robot' | 'disco' | 'cumbia' | 'twist' | 'pogo' | 'trompo' | 'ola' | 'bachata'
+  | 'salsa' | 'merengue' | 'samba' | 'tango' | 'chacha' | 'regueton' | 'shuffle' | 'kpop' | 'hiphop' | 'breaker' | 'floss' | 'afro' | 'metal' | 'guitarra' | 'charleston'
+  | 'vals' | 'flamenco' | 'country' | 'cosaco' | 'arabe' | 'bollywood' | 'irlandes';
 /** 'mix' = un baile al azar, que cambia solo cada ocho tiempos. */
 export type Emote = Dance | 'mix' | 'wave' | 'sip' | 'five' | 'laptop' | Reaction;
 /** open = se lo escucha; muted = solo escucha. */

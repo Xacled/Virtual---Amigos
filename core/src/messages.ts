@@ -23,18 +23,22 @@ export const REACTIONS: { id: Reaction; icon: string; name: string }[] = [
   { id: 'happy', icon: '😊', name: 'Ponerte contento' }, { id: 'think', icon: '🤔', name: 'Pensar' }, { id: 'angry', icon: '😠', name: 'Enojarte' }, { id: 'sad', icon: '😢', name: 'Ponerte triste' },
 ];
 /** 'five' no está: necesita a otra persona. */
-/** Los bailes de la rueda, en el orden en que aparecen: el primero arriba, y siguen como el reloj. */
-export const DANCES: { id: Dance; name: string }[] = [
-  { id: 'dance', name: 'Clásico' }, { id: 'disco', name: 'Disco' }, { id: 'robot', name: 'Robot' }, { id: 'cumbia', name: 'Cumbia' },
-  { id: 'pogo', name: 'Pogo' }, { id: 'twist', name: 'Twist' }, { id: 'trompo', name: 'Trompo' }, { id: 'ola', name: 'Ola' }, { id: 'bachata', name: 'Bachata' },
+/** Todos los bailes, agrupados por estilo de música, como se ven en la mochila. */
+export const DANCE_STYLES: { name: string; dances: { id: Dance; name: string }[] }[] = [
+  { name: 'Latinos', dances: [{ id: 'cumbia', name: 'Cumbia' }, { id: 'bachata', name: 'Bachata' }, { id: 'salsa', name: 'Salsa' }, { id: 'merengue', name: 'Merengue' }, { id: 'samba', name: 'Samba' }, { id: 'tango', name: 'Tango' }, { id: 'chacha', name: 'Chachachá' }, { id: 'regueton', name: 'Reguetón' }] },
+  { name: 'Fiesta', dances: [{ id: 'dance', name: 'Clásico' }, { id: 'disco', name: 'Disco' }, { id: 'ola', name: 'Ola' }, { id: 'shuffle', name: 'Shuffle' }, { id: 'kpop', name: 'K-pop' }] },
+  { name: 'Urbanos', dances: [{ id: 'robot', name: 'Robot' }, { id: 'trompo', name: 'Trompo' }, { id: 'hiphop', name: 'Hip hop' }, { id: 'breaker', name: 'Breakdance' }, { id: 'floss', name: 'Floss' }, { id: 'afro', name: 'Afrobeat' }] },
+  { name: 'Rock', dances: [{ id: 'pogo', name: 'Pogo' }, { id: 'twist', name: 'Twist' }, { id: 'metal', name: 'Metal' }, { id: 'guitarra', name: 'Guitarra' }, { id: 'charleston', name: 'Charlestón' }] },
+  { name: 'Del mundo', dances: [{ id: 'vals', name: 'Vals' }, { id: 'flamenco', name: 'Flamenco' }, { id: 'country', name: 'Country' }, { id: 'cosaco', name: 'Cosaco' }, { id: 'arabe', name: 'Árabe' }, { id: 'bollywood', name: 'Bollywood' }, { id: 'irlandes', name: 'Irlandés' }] },
 ];
+export const DANCES = DANCE_STYLES.flatMap((s) => s.dances);
 export const isDance = (e: Emote | null | undefined): e is Dance | 'mix' => e === 'mix' || DANCES.some((d) => d.id === e);
 /** Qué baila cada uno en ese tiempo de la música. Al azar, pero todos ven lo mismo y nunca repite el anterior. */
 export function danceAt(emote: Dance | 'mix', who: string, beat: number): Dance {
   if (emote !== 'mix') return emote;
   // El salto no puede tener divisores en común con la cantidad de bailes: si no, algunos no saldrían nunca.
   let seed = 0; for (const c of who) seed = (seed * 31 + c.charCodeAt(0)) >>> 0;
-  return DANCES[(seed + Math.floor(beat / 8) * 2) % DANCES.length].id;
+  return DANCES[(seed + Math.floor(beat / 8) * 7) % DANCES.length].id;
 }
 const EMOTES: Emote[] = [...DANCES.map((d) => d.id), 'mix', 'wave', 'sip', 'laptop', ...REACTIONS.map((r) => r.id)], FACINGS: Facing[] = ['up', 'down', 'left', 'right'];
 export const cleanText = (v: unknown, max: number) => (typeof v === 'string' ? [...v.replace(/\p{C}/gu, '').replace(/\s+/g, ' ').trim()].slice(0, max).join('') : '');

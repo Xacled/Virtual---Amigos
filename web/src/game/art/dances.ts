@@ -1,19 +1,13 @@
 import type { Dance } from '@la-ofi/core';
 import type { Pose } from './character';
+import * as more from './bailes';
+import { TAU, at, mirror, mix, step } from './pasos';
 import type { V3 } from './solid';
 
 /**
  * Los bailes. `b` = tiempo de la música: cada paso cae justo en el golpe.
  * Cada uno dice cuántos tiempos dura antes de repetirse; se dibujan cuatro cuadros por tiempo.
  */
-const TAU = Math.PI * 2;
-const mix = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-/** El mismo gesto, del otro lado. */
-const mirror = ([l, r]: [V3, V3]): [V3, V3] => [[-r[0], r[1], r[2]], [-l[0], l[1], l[2]]];
-/** Un pie que se levanta y vuelve; `x` lo abre. */
-const step = (side: number, up: number, x = 1.3): [V3, V3] => (side > 0 ? [[-x, 0, up], [x, 0, 0]] : [[-x, 0, 0], [x, 0, up]]);
-const at = (b: number) => { const beat = Math.floor(b), f = b - beat; return { beat, f, side: beat % 2 ? 1 : -1, drop: Math.exp(-f * 3) }; };
-
 function groove(b: number): Pose {
   const { beat, side, drop } = at(b), m: Pose = { z: -1.3 * drop + 0.1, mouth: 'smile' }, feet = step(side, (1 - drop) * 1.8, 1.4);
   if (beat < 2) return { ...m, sway: side * 1.2, side: side * 0.06, feet, hands: side > 0 ? [[0.6, 3.6, -4.6], [5, 2, 4.8]] : [[-5, 2, 4.8], [-0.6, 3.6, -4.6]] };
@@ -83,6 +77,11 @@ function bachata(b: number): Pose {
 const every = (beats: number, pose: (b: number) => Pose): [number, (p: number) => Pose] => [beats * 4, (p) => pose(p * beats)];
 export const DANCE_MOVES = {
   dance: every(8, groove), robot: every(4, robot), disco: every(8, disco), cumbia: every(2, cumbia), twist: every(4, twist), pogo: every(2, pogo), trompo: every(4, trompo), ola: every(2, ola), bachata: every(8, bachata),
+  salsa: every(8, more.salsa), merengue: every(2, more.merengue), samba: every(2, more.samba), tango: every(8, more.tango), chacha: every(4, more.chacha), regueton: every(2, more.regueton),
+  shuffle: every(2, more.shuffle), kpop: every(8, more.kpop), hiphop: every(4, more.hiphop), breaker: every(8, more.breaker), floss: every(2, more.floss), afro: every(4, more.afro),
+  metal: every(4, more.metal), guitarra: every(4, more.guitarra), charleston: every(4, more.charleston), vals: every(6, more.vals), flamenco: every(8, more.flamenco), country: every(4, more.country),
+  cosaco: every(2, more.cosaco), arabe: every(4, more.arabe), bollywood: every(8, more.bollywood), irlandes: every(2, more.irlandes),
 } satisfies Record<Dance, [number, (p: number) => Pose]>;
 /** El cuadro que mejor cuenta cada baile, para mostrarlo quieto. */
-export const DANCE_POSE: Record<Dance, number> = { dance: 1, robot: 2, disco: 1, cumbia: 2, twist: 6, pogo: 2, trompo: 9, ola: 2, bachata: 14 };
+export const DANCE_POSE: Record<Dance, number> = { dance: 1, robot: 2, disco: 1, cumbia: 2, twist: 6, pogo: 2, trompo: 9, ola: 2, bachata: 14,
+  salsa: 26, merengue: 2, samba: 1, tango: 13, chacha: 10, regueton: 5, shuffle: 0, kpop: 6, hiphop: 7, breaker: 28, floss: 0, afro: 2, metal: 2, guitarra: 5, charleston: 2, vals: 0, flamenco: 7, country: 2, cosaco: 2, arabe: 4, bollywood: 5, irlandes: 1 };
