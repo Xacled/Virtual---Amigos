@@ -33,7 +33,7 @@ export const NEW_PROPS: Prop[] = [
   // Parque
   p('iceCream', 38, 25, 2, 2), p('k_carpa', 37, 22, 3, 2), p('k_piedras', 42, 22, 2, 2), p('k_troncos', 45, 22, 2, 2), p('k_statue_obelisk', 41, 27), p('k_canoa', 50, 26, 1, 3), ...many('k_nenufar', [[48, 27], [54, 25], [55, 27], [53, 29]]), p('k_roca', 59, 23, 2, 2), p('k_hongos', 47, 24), p('k_statue_head', 61, 27),
   ...many('k_pinoA', [[36, 21], [49, 21], [55, 21], [62, 22], [62, 31]]), ...many('k_pinoB', [[52, 21], [58, 21], [46, 32]]), ...many('k_cipres', [[36, 25], [36, 28], [36, 31]]), ...many('treeC', [[58, 32]]),
-  p('banco', 40, 24, 2), p('bancoUp', 38, 31, 2), p('bancoUp', 42, 31, 2), p('picnic', 53, 32, 3), ...many('flowers', [[45, 30], [48, 23], [59, 29]], 2), ...many('farol', [[45, 26], [58, 26]]),
+  p('banco', 40, 24, 2), p('bancoUp', 38, 31, 2), p('bancoUp', 42, 31, 2), p('picnicA', 53, 31, 3), p('picnic', 53, 32, 3), p('picnicB', 53, 33, 3), ...many('flowers', [[45, 30], [48, 23], [59, 29]], 2), ...many('farol', [[45, 26], [58, 26]]),
   // Estacionamiento y jardín de abajo
   ...['kAuto_rojo-0', 'kAuto_azul-2', 'kAuto_reparto-0', 'kAuto_violeta-2', 'kAuto_verde-0'].map((k, i) => p(k, 3 + i * 4 + (i > 2 ? 2 : 0), 44, 2, 3)),
   ...many('k_cipres', [[36, 47], [40, 47], [44, 47], [48, 47], [52, 47], [56, 47], [60, 47]]), p('k_statue_ring', 47, 44), p('banco', 42, 44, 2), p('banco', 51, 44, 2), ...many('flowers', [[38, 45], [44, 45], [49, 45], [55, 45]], 2), ...many('treeB', [[26, 44], [1, 47]]),

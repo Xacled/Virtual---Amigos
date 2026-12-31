@@ -118,7 +118,8 @@ export const CITY_PROPS: Prop[] = [
   ...many('planter', [[32, 61], [42, 61]]),
   ...many('trash', [[62, 56], [49, 69], [40, 70]]),
   ...many('treeB', [[36, 54], [57.5, 56], [57.5, 60.5], [57.5, 65.5]]),
-  ...many('picnic', [[46, 66], [54, 66]], 3),
+  // Una banca a cada lado de la mesa, todos mirando la comida
+  ...many('picnicA', [[46, 66], [54, 66]], 3), ...many('picnic', [[46, 67], [54, 67]], 3), ...many('picnicB', [[46, 68], [54, 68]], 3),
   ...many('farol', [[34, 52], [46, 52], [57, 52], [62.5, 57], [45.5, 62], [62.5, 63], [62.5, 69]]),
   // Centro comercial
   p('atm', 88, 62), p('treeC', 79, 54),
