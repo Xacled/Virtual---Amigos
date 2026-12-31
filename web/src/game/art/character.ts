@@ -239,9 +239,12 @@ function build(k: Look, pose: Pose): { parts: Part[]; stamps: Stamp[] } {
   const bareLegs = BARE_LEGS.has(o), knee = !bareLegs && (k.cut === 'short' || k.cut === 'checks'), slip = !bareLegs && SKIRTS.has(k.cut), bare = bareLegs || slip, thin = bare || k.cut === 'slim' || k.cut === 'shine' || o === 'bee', pants = bare ? skin : k.pants, tela: Paint = bare ? skin : fabric(k), look: Paint = typeof tela === 'string' ? pants : tela, feet = pose.feet ?? STAND;
 
   // ── Piernas
+  /** Por dónde pasan las piernas, medido desde la cadera: las faldas se abren para no dejarlas asomar. */
+  const path: V3[] = [];
   for (const s of [0, 1] as const) {
     const x = s ? 1 : -1, g = s ? G.legR : G.legL, a: V3 = add(hip, [x * 2 * hips, 0, 0]), goal: V3 = pose.sit ? [x * 2.2 * hips, (pose.low ? 8.7 : 5.4) * tall, ANKLE] : add([x * 2.1 * hips, 0, ANKLE], feet[s]), { mid, end } = joint(a, goal, 4.92 * tall, pose.sit ? [0, 0.75, 0.66] : [0, 1, 0]);
     parts.push(cloth(limb(a, mid, (thin ? 1.95 : 2.1) * leg, look, g, 0.95), bare), ball(mid, [(thin ? 1.85 : 1.98) * leg, (thin ? 1.85 : 1.98) * leg, (thin ? 1.85 : 1.98) * leg], k.cut === 'ripped' && !bare ? (u, v, h) => (v > 0.1 && Math.abs(u) < 0.62 && Math.abs(h) < 0.6 ? (Math.floor((h + 1) * 4) % 3 ? skin : C.ice) : pants) : look, g), cloth(limb(mid, end, (thin ? 1.7 : 2) * leg, o === 'jersey' ? (_x, _y, h) => (h > -0.1 ? (h > 0.05 && h < 0.3 ? k.main : C.white) : skin) : knee ? (_x, _y, h) => (h < -0.4 ? (h > -0.56 ? k.pantsDark : typeof look === 'string' ? look : look(_x, _y, h)) : skin) : k.cut === 'track' && !bareLegs ? (u) => (u * x > 0.8 ? C.white : pants) : look, g, k.cut === 'flare' && !bare ? 1.42 : thin ? 0.8 : 1.02), bare, true));
+    for (let i = 0; i <= 4; i++) for (const [p, q] of [[a, mid], [mid, end]]) path.push([p[0] + ((q[0] - p[0]) * i) / 4 - hip[0], p[1] + ((q[1] - p[1]) * i) / 4 - hip[1], p[2] + ((q[2] - p[2]) * i) / 4 - hip[2]]);
     if (!bareLegs && (k.cut === 'cargo' || k.cut === 'camo')) parts.push(box(add(mid, [x * 1.75 * leg, 0, pose.sit ? 0.2 : 1.1]), [0.65, 1.35, 1.5], (_x, _y, h) => (h > 0.45 ? k.pantsDark : mix(k.pants, k.pantsDark, 0.45)), g));
     if (!bareLegs && k.cut === 'cuff') parts.push(limb(add(end, [0, 0, 1.5]), add(end, [0, 0, 0.2]), 2.2 * leg, C.ice, g));
     const toe = pose.sit || !feet[s][2] ? 0 : Math.min(0.5, feet[s][2] * 0.16);
@@ -284,12 +287,36 @@ function build(k: Look, pose: Pose): { parts: Part[]; stamps: Stamp[] } {
   const neck: V3 = [0, 0, -3.5], up = (q: V3): V3 => [q[0], q[1], q[2] + top + H];
   // Los sellos de la cara acompañan los mismos giros que la cabeza.
   const probe = (at: V3, n: V3) => ball(at, n, C.ink, 0), place = (q: Part) => { const enlarged = widen(q, headScale, 1.12); const h = turn(enlarged, neck, pose.look ?? 0, pose.nod ?? 0, pose.tilt ?? 0), t = turn({ ...h, c: up(h.c) }, [0, 0, 0], pose.twist ?? 0, pose.lean ?? 0, pose.side ?? 0); return { ...t, c: add(t.c, hip) }; };
-  parts.push(...upper.map((q) => { const t = turn(q, [0, 0, 0], pose.twist ?? 0, pose.lean ?? 0, pose.side ?? 0); return { ...t, c: add(t.c, hip) }; }), ...skull.map(place));
+  // La falda cuelga de la cadera, no de los hombros: sigue a las piernas y se queda un poco atrás del vaivén.
+  const hem = new Set(pose.sit || o === 'jersey' ? [] : upper.filter((p) => p.kind === 'tube' && p.group === G.body && p.c[2] - p.axes[2][2] < (bare ? -2.3 : -3.4)));
+  if (hem.size) { const moved = follow([...hem], path, 1.95 * leg, pose); /* La parte de la pierna que tapa la tela no se dibuja: así no puede asomar. */ if (bare) { const edge = hip[2] + Math.min(...moved.map((p) => p.c[2] - p.axes[2][2])) + 2; parts.forEach((p, i) => { if (p.group === G.legL || p.group === G.legR) parts[i] = under(p, edge); }); } parts.push(...moved.map((q) => ({ ...q, c: add(q.c, hip) }))); }
+  parts.push(...upper.filter((q) => !hem.has(q)).map((q) => { const t = turn(q, [0, 0, 0], pose.twist ?? 0, pose.lean ?? 0, pose.side ?? 0); return { ...t, c: add(t.c, hip) }; }), ...skull.map(place));
   /** Más esbelto: todo el muñeco un poco más angosto. */
   const slim = (p: Part) => widen(p, 0.9, 0.93);
   return { parts: parts.map(slim), stamps: stamps.map((s) => { const a = slim(place(probe(s.at, [1, 1, 1]))), b = slim(place(probe(add(s.at, s.n), [1, 1, 1]))); return { ...s, at: a.c, n: [b.c[0] - a.c[0], b.c[1] - a.c[1], b.c[2] - a.c[2]] }; }) };
 }
 
+/** Corre y ensancha una falda, de la cintura al ruedo, lo justo para que las piernas queden adentro. */
+function follow(skirt: Part[], path: V3[], r: number, pose: Pose): Part[] {
+  const low = (p: Part) => p.c[2] - p.axes[2][2], high = (p: Part) => p.c[2] + p.axes[2][2], top = Math.max(...skirt.map(high)), bottom = Math.min(...skirt.map(low)), depth = (z: number) => (top - z) / (top - bottom);
+  /** Ancho que ya tiene la tela a esa altura: de la cintura de la primera vuelta al ruedo de la última. */
+  const first = skirt.reduce((p, q) => (high(q) > high(p) ? q : p)), last = skirt.reduce((p, q) => (low(q) < low(p) ? q : p));
+  const reach = (z: number, i: 0 | 1) => { const a = first.axes[i][i] * (first.taper ?? 1); return a + (last.axes[i][i] - a) * Math.min(1, Math.max(0, depth(z))); };
+  const fit = (i: 0 | 1, lag: number, round: (p: V3, t: number) => number) => {
+    let more = 0, less = 0, high = 0;
+    for (const p of path) { const t = depth(p[2]); if (t < 0.12 || t > 1.04) continue; const /** Cerca de la cintura cuenta de a poco: si no, la falda daría saltos entre un cuadro y otro. */ soft = Math.min(1, (t - 0.12) / 0.3), w = reach(p[2], i) - r - (skirt.length > 1 ? 1.1 : 0.7), far = p[i] * round(p, t); more = Math.max(more, ((far - w) / t - lag) * soft); less = Math.max(less, ((-far - w) / t + lag) * soft); if (i) high = Math.max(high, ((far - w) * (1 - soft)) / Math.max(0.4, 1 - t)); }
+    more = Math.min(more, 6); less = Math.min(less, 6); return { move: lag + (more - less) / 2, grow: (more + less) / 2, /** Al agacharse, el muslo empuja la tela ya desde la cintura. */ waist: Math.min(3.4, Math.max(0, high - 0.5)) / 2 };
+  };
+  const x = fit(0, (pose.sway ?? 0) * -0.3, () => 1.12);
+  // La falda es redonda: una rodilla corrida al costado necesita más lugar adelante.
+  const y = fit(1, (pose.lean ?? 0) * -3, (p, t) => { const u = (p[0] - x.move * t) / Math.max(1, reach(p[2], 0) + x.grow * t - r); return 1 / Math.sqrt(Math.max(0.25, 1 - u * u)); }), swirl = (pose.twist ?? 0) * 0.8 + (pose.spin ? 0.25 : 0), flare = pose.spin ? 1 : 0;
+  return skirt.map((p) => {
+    const a = Math.max(0, depth(high(p))), b = depth(low(p)), n = p.taper ?? 1, rx = p.axes[0][0] + (x.grow + flare) * b, ry = p.axes[1][1] + (y.grow + flare) * b + y.waist, half = p.axes[2][2], c = Math.cos(swirl), s = Math.sin(swirl), own = p.paint;
+    return { ...p, c: [p.c[0] + (x.move * (a + b)) / 2, p.c[1] + (y.move * (a + b)) / 2 + y.waist, p.c[2]], axes: [[rx, 0, 0], [0, ry, 0], [(x.move * (a - b)) / 2, (y.move * (a - b)) / 2, half]], taper: (p.axes[0][0] * n + x.grow * a) / rx,
+      // Los pliegues acompañan el giro de la cintura.
+      paint: typeof own === 'string' || !swirl ? own : (u, v, w) => own(u * c - v * s, u * s + v * c, w) };
+  });
+}
 /** Pliegues del tronco: dos trazos cortos en la cintura, del lado de la sombra. */
 const creases = (x: number, y: number, z: number) => (y > 0 && x > 0.3 && [-0.5, -0.18].some((h, i) => Math.abs(z - h - (x - 0.3) * 0.45) < 0.05 && x > 0.42 + i * 0.16) ? -1 : 0);
 /** Elástico: una franja más oscura. */
