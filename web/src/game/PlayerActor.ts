@@ -10,17 +10,24 @@ import { T, depthAt, feet, iso } from './iso';
 const spent = { tick: -1, ms: 0 }, BUDGET = 6;
 /** Los gestos que también se hacen sentado. */
 const SITTING: Partial<Record<Emote, [Move, number]>> = { laptop: ['sitLaptop', 14], happy: ['sitHappy', 5], laugh: ['sitLaugh', 7], love: ['sitHappy', 5], think: ['sitThink', 3], wow: ['sitWow', 6], angry: ['sitAngry', 3], sad: ['sitSad', 3] };
+/** Los cuadros de baile guardados, del más viejo al más nuevo. Son muchos: pasado el tope, se sueltan los que nadie usa hace rato. */
+const kept = new Map<string, number>(), KEEP = 320, REST = 600;
+function keep(scene: Phaser.Scene, key: string, made: boolean) {
+  const tick = scene.game.loop.frame; kept.delete(key); kept.set(key, tick);
+  if (made) for (const [old, used] of kept) { if (kept.size <= KEEP || tick - used < REST) break; kept.delete(old); scene.textures.remove(old); }
+  return key;
+}
 /** Cada cuadro de un movimiento se dibuja la primera vez que hace falta. `now` = lo que se ve mientras tanto. */
 function ensureFrame(scene: Phaser.Scene, id: string, facing: Facing, move: string, frame: number, now?: string, draw = () => characterFrame(id, facing, move as Move, frame)) {
-  const key = `char-${id}-${facing}-${move}-${frame}`;
-  if (scene.textures.exists(key)) return key;
+  const key = `char-${id}-${facing}-${move}-${frame}`, dance = isDance(move as Emote);
+  if (scene.textures.exists(key)) return dance ? keep(scene, key, false) : key;
   const tick = scene.game.loop.frame; if (spent.tick !== tick) { spent.tick = tick; spent.ms = 0; }
-  if (now && spent.ms > BUDGET) return now;
+  if (now && spent.ms > BUDGET && scene.textures.exists(now)) return kept.has(now) ? keep(scene, now, false) : now;
   const from = performance.now(), t = scene.textures.addCanvas(key, draw())!;
   // El muñeco tiene más detalle que el mapa: con suavizado se ve bien en cualquier acercamiento.
   if (scene.cameras.main.zoom % DENSITY) t.setFilter(Phaser.Textures.FilterMode.LINEAR);
   spent.ms += performance.now() - from;
-  return key;
+  return dance ? keep(scene, key, true) : key;
 }
 /** Dibuja de antemano un cuadro de alguien. */
 export const rehearse = (scene: Phaser.Scene, look: AvatarLook, facing: Facing, move: Move, frame: number) => { ensureFrame(scene, avatarKey(look), facing, move, frame); };
