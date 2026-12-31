@@ -243,14 +243,17 @@ function build(k: Look, pose: Pose): { parts: Part[]; stamps: Stamp[] } {
   const chest = clothes(k);
   const baggy = o === 'hoodie' || o === 'zip' || o === 'raincoat' || o === 'striped' || o === 'pajama' || o === 'santa' || o === 'dino' ? 0.35 : 0;
   upper.push({ ...column(0, 0, -0.6, top - 0.6, 4 + baggy, 3 + baggy, chest, G.body, { taper: girl ? 1.1 : boy ? 1.1 : wide > 1 ? 1.04 - (wide - 1) * 0.45 : 1.04 }), fold: creases }, ball([0, 0, top - 1], [4.15 + baggy, 3.1 + baggy, 1.9], (x, y, h) => chest(x, y, 0.84 + h * 0.16), G.body), column(0, 0, top - 0.4, top + 1.6, 1.6, 1.6, dim, G.head));
+  const lap = !!pose.sit && bare && o !== 'jersey', first = upper.length;
   if (slip) upper.push(slipOf(k));
-  dress(k, upper, top);
+  const own = upper.length; dress(k, upper, top, lap);
+  // Sentado, la falda se dobla: cubre los muslos y, si es larga, cae desde las rodillas.
+  if (lap) for (let i = first, n = bareLegs ? upper.length : own; i < n; i++) { const p = upper[i], z1 = p.c[2] + p.axes[2][2], z0 = p.c[2] - p.axes[2][2]; if (p.kind !== 'tube' || p.group !== G.body) continue; if (o === 'ballet' && bareLegs) upper[i] = { ...p, c: add(p.c, [0, 0.8, 2.8]) }; else if (z1 > 0.5 && z0 < -3) { const [over, ...rest] = seated(p, -z0, !!pose.low, leg).map((q) => widen(q, 1, tall / deep)); upper[i] = over; upper.push(...rest); } }
   // La ropa se ensancha con el cuerpo; el cuello y lo que se lleva puesto, no.
   if (chestX !== 1 || deep !== 1) upper.forEach((p, i) => { if (p.group !== G.head) upper[i] = widen(p, chestX, deep); });
   carry(k, upper, top, chestX, deep);
   if (pose.laptop) { const y = 6 + (deep - 1) * 3, z = top - 1.4 - 4.6 * tall; upper.push(box([0, y, z], [4, 2.5, 0.3], (x, v, h) => (h > 0.5 && Math.abs(x) < 0.8 && v < 0.5 ? (Math.floor(x * 9 + 20) % 2 ? C.slate : C.grey) : C.silver), G.extra + 3), turn(box([0, y + 2.4, z + 2.6], [4, 0.28, 2.6], (x, v, h) => (v > 0 ? (Math.hypot(x * 1.4, h) < 0.24 ? C.white : '#9aa0b0') : Math.abs(x) < 0.86 && Math.abs(h) < 0.82 ? C.sky : C.coal), G.extra + 3), [0, y + 2.4, z], 0, 0.28)); }
 
-  const sleeve = o === 'vest' ? C.bone : o === 'overalls' ? k.accent : BARE_ARMS.has(o) ? skin : o === 'varsity' || o === 'skirt' || o === 'pinafore' ? C.white : o === 'pirate' ? C.bone : k.main, short = SHORT.has(o), cuff = o === 'space' || o === 'jacket' || o === 'varsity' || o === 'raincoat' || o === 'pajama' || o === 'sailor' || o === 'hero' ? k.accent : o === 'suit' || o === 'tux' || o === 'santa' || o === 'mariachi' ? C.white : null, hands = pose.hands ?? REST;
+  const sleeve = o === 'vest' ? C.bone : o === 'overalls' ? k.accent : BARE_ARMS.has(o) ? skin : o === 'varsity' || o === 'skirt' || o === 'pinafore' ? C.white : o === 'pirate' ? C.bone : k.main, short = SHORT.has(o), cuff = o === 'space' || o === 'jacket' || o === 'varsity' || o === 'raincoat' || o === 'pajama' || o === 'sailor' || o === 'hero' ? k.accent : o === 'suit' || o === 'tux' || o === 'santa' || o === 'mariachi' ? C.white : null, rest = pose.hands ?? REST, hands = lap ? (rest.map(([x, y, h]) => [x, y, h < -4.5 && y > 3 ? h + 2.2 : h]) as [V3, V3]) : rest;
   for (const s of [0, 1] as const) {
     const x = s ? 1 : -1, g = s ? G.armR : G.armL, a: V3 = [x * 4.7 * chestX, 0, top - 1.4], reach: V3 = [hands[s][0] - (hands[s][1] > 3 ? x * 4.7 * (chestX - 1) : 0), hands[s][1] + (hands[s][1] > 3 ? 3 * (deep - 1) : 0), hands[s][2] * tall], { mid, end } = joint(a, add(a, reach), 4.1 * tall, hands[s][2] > 2 ? [x * 0.8, -0.2, -0.5] : hands[s][1] > 3 ? [x * 0.3, -0.35, -0.88] : [x * 0.12, -0.96, -0.2]);
     const band: Paint = o === 'plaid' ? (bx, by, h) => plaid(k, Math.atan2(bx, by) * 0.5, h) : o === 'striped' ? (_x, _y, h) => (Math.floor((h + 1) * 2.6) % 2 ? k.accent : k.main) : sleeve, fat = o === 'hoodie' || o === 'zip' || o === 'varsity' || o === 'coat' || o === 'space' || o === 'raincoat' || o === 'santa' || o === 'pirate' || o === 'dino' ? 1.85 * arm : 1.6 * arm;
@@ -366,6 +369,13 @@ function shoeOf(k: Look, at: V3, g: number, leg: number, skin: string): Part[] {
 const plaid = (k: Look, x: number, z: number) => { const a = Math.abs(((x * 2 + 9) % 1) - 0.5) < 0.17, b = Math.abs(((z * 2 + 9) % 1) - 0.5) < 0.17; return a && b ? mix(k.shade, '#1a1423', 0.45) : a || b ? k.shade : Math.abs(((z * 2 + 9) % 1)) < 0.09 ? k.accent : k.main; };
 /** Falda suelta, para combinar con cualquier prenda. */
 const slipOf = (k: Look) => column(0, 0, -4.2, 1, 6, 5, (x, y, z) => (z > 0.82 ? k.pantsDark : z < -0.84 ? k.pantsDark : (Math.atan2(y, x) * 4 + 30) % 1 < 0.2 ? k.pantsDark : k.pants), G.body, { taper: 0.64 });
+/** La misma falda con la persona sentada: el ruedo va hacia las rodillas, y lo que sobra cuelga por delante. `long` = cuánto mide. */
+function seated(p: Part, long: number, low: boolean, leg: number): Part[] {
+  const y0 = -2.4, y1 = Math.min(low ? 9.5 : 7, long + 1.8), hang = !low && long > 5.5, paint = p.paint as Exclude<Paint, string>;
+  const out: Part[] = [{ ...p, c: [0, (y0 + y1) / 2, 0.35], axes: [[5.3, 0, 0], [0, 0, 2.75 * leg + (leg > 1 ? 0.3 : 0)], [0, (y0 - y1) / 2, 0]], taper: 0.86, paint: hang ? (x, y, z) => paint(x, y, Math.max(-0.1, z * 0.6 + 0.3)) : /* La tela que cae sobre las rodillas: lisa, con el ruedo en la orilla. */ (x, y, z) => (z > -0.995 ? paint(x, y, Math.max(-0.6, z)) : y < -0.55 || Math.hypot(x, y) > 0.88 ? paint(x, y, -0.93) ?? paint(x, y, -0.3) : paint(x, y, -0.3 + y * 0.3)) }];
+  if (hang) out.push(column(0, 5, 3 - long, 1.6, 5.4, 2.5, (x, y, z) => paint(x, y, z * 0.5 - 0.5), G.body, { taper: 0.96 }));
+  return out;
+}
 /** Una vuelta de falda: de `lo` a `hi`, con ese ancho abajo. */
 const tier = (lo: number, hi: number, r: number, paint: Paint, taper: number) => column(0, 0, lo, hi, r, r * 0.86, paint, G.body, { taper });
 /** Pliegue de la tela, según el ángulo. */
@@ -373,7 +383,7 @@ const pleat = (x: number, y: number, n = 4, w = 0.22) => (Math.atan2(y, x) * n +
 /** Motitas repartidas alrededor. */
 const dots = (x: number, y: number, z: number, n: number, m: number, r: number) => { const v = z * m + 9, u = Math.atan2(x, y) * n + 20 + (Math.floor(v) % 2) * 0.5; return Math.hypot((u % 1) - 0.5, (v % 1) - 0.5) < r; };
 /** Lo que cuelga o sobresale de la ropa. */
-function dress(k: Look, out: Part[], top: number) {
+function dress(k: Look, out: Part[], top: number, lap = false) {
   const { main: m, shade: d, accent: a, outfit: o } = k, open = (x: number, y: number) => y > 0 && Math.abs(x) < 0.14;
   if (o === 'dress') out.push(column(0, 0, -5, 1, 6.6, 5.6, (x, y, z) => (z < -0.74 ? a : (Math.atan2(y, x) * 5 + 30) % 2 < 0.35 ? d : m), G.body, { taper: 0.56 }));
   if (o === 'lab' || o === 'coat' || o === 'raincoat') out.push(column(0, 0, o === 'coat' ? -5 : -4, 1, 5, 4.1, (x, y, z) => (open(x, y) ? null : z < -0.8 ? d : y > 0 && Math.abs(Math.abs(x) - 0.62) < 0.16 && z > 0.05 && z < 0.24 ? d : m), G.body, { taper: 0.84 }));
@@ -393,7 +403,8 @@ function dress(k: Look, out: Part[], top: number) {
   if (o === 'cheer') out.push(tier(-3.2, 1, 6.1, (x, y, z) => (z < -0.8 ? C.white : (Math.atan2(y, x) * 2.4 + 30) % 1 < 0.42 ? C.white : m), 0.64));
   if (o === 'fairy') { out.push(tier(-4.6, 1, 6.6, (x, y, z) => { const u = (Math.atan2(y, x) * 1.6 + 30) % 1; return z < -1 + Math.abs(u - 0.5) * 1.3 ? null : u < 0.09 || u > 0.91 ? d : m; }, 0.55)); for (const x of [-1, 1]) for (const [w, h, r] of [[4.4, 6.6, 3.4], [3.6, 2.6, 2.4]] as const) out.push(turn(ball([x * w, -3.5, h], [r, 0.6, r * 0.62], (u, _v, q) => (Math.hypot(u, q) > 0.78 ? C.white : u * x > 0.1 && Math.abs(q) < 0.2 ? '#f6c8e4' : C.ice), G.back + (h > 5 ? 2 : 1)), [x * w, -3.5, h], 0, 0, h > 5 ? -x * 0.45 : x * 0.35)); }
   if (o === 'witch') out.push(tier(-6, 1, 6.8, (x, y, z) => { const u = (Math.atan2(y, x) * 2.2 + 30) % 1; return z < -1 + Math.abs(u - 0.5) * 0.8 ? null : pleat(x, y, 3, 0.16) ? d : z < -0.35 && z > -0.45 ? a : m; }, 0.54), column(0, 0, top - 0.7, top + 0.9, 3.2, 2.9, a, G.back, { taper: 0.8 }));
-  if (o === 'flamenco') { for (const [lo, hi, r] of [[-7, -4, 7.8], [-4.6, -1.8, 6.6], [-2.4, 1, 5.4]] as const) out.push(tier(lo, hi, r, (x, y, z) => (z < -0.62 ? C.white : dots(x, y, z, 2.4, 1.1, 0.24) ? C.white : m), 0.76)); for (const x of [-1, 1]) out.push(column(x * 5, 0, top - 4, top - 2.4, 2.5, 2.5, (_x, _y, z) => (z < -0.4 ? C.white : m), G.extra, { taper: 0.7 })); }
+  if (o === 'flamenco' && lap) out.push(tier(-7, 1, 6.6, (x, y, z) => { const v = ((z + 1) * 1.5) % 1; return v < 0.24 ? C.white : dots(x, y, z, 2.4, 3, 0.24) ? C.white : m; }, 0.7));
+  if (o === 'flamenco') { if (!lap) for (const [lo, hi, r] of [[-7, -4, 7.8], [-4.6, -1.8, 6.6], [-2.4, 1, 5.4]] as const) out.push(tier(lo, hi, r, (x, y, z) => (z < -0.62 ? C.white : dots(x, y, z, 2.4, 1.1, 0.24) ? C.white : m), 0.76)); for (const x of [-1, 1]) out.push(column(x * 5, 0, top - 4, top - 2.4, 2.5, 2.5, (_x, _y, z) => (z < -0.4 ? C.white : m), G.extra, { taper: 0.7 })); }
   if (o === 'crop') out.push(column(0, 0, top * 0.42, top * 0.42 + 0.9, 4.3, 3.3, d, G.body));
   if (o === 'ruffle') out.push(column(0, 0, top - 2.6, top - 0.2, 4.7, 3.8, (x, y, z) => (z < -0.6 ? C.white : pleat(x, y, 4, 0.25) ? d : m), G.extra, { taper: 0.66 }), column(0, 0, -1.6, 0.4, 4.7, 3.7, (x, y, z) => (z < -0.6 ? C.white : pleat(x, y, 4, 0.2) ? d : m), G.body, { taper: 0.86 }));
   if (o === 'cardigan') out.push(column(0, 0, -3, 0.6, 4.8, 3.8, (x, y, z) => (y > 0 && Math.abs(x) < 0.3 ? null : y > 0 && Math.abs(x) < 0.4 ? d : z < -0.75 ? d : m), G.body, { taper: 0.92 }));
