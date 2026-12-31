@@ -13,9 +13,13 @@ import { type Panel, type UiState, ui } from './state';
 import { DanceWheel, toggleWheel } from './wheel';
 
 /** Los botones de abajo; cada uno tiene siempre el mismo número. */
-const MENU: { id: Panel & IconName; label: string }[] = [{ id: 'map', label: 'Mapa' }, { id: 'friends', label: 'Amigos' }, { id: 'bag', label: 'Mochila' }, { id: 'music', label: 'Música' }, { id: 'settings', label: 'Ajustes' }];
-/** El de música está solo adentro de la discoteca. */
-export const menuOf = (room: UiState['place']['room']) => MENU.map((m, i) => ({ ...m, key: String(i + 1) })).filter((m) => m.id !== 'music' || room === 'disco');
+const MENU: { id: Panel & IconName; label: string }[] = [{ id: 'map', label: 'Mapa' }, { id: 'friends', label: 'Amigos' }, { id: 'bag', label: 'Mochila' }, { id: 'music', label: 'Música' }, { id: 'settings', label: 'Ajustes' }, { id: 'home', label: 'Casa' }];
+/** En qué orden se ven: la casa va con el mapa y los amigos, sin cambiarle el número a los demás. */
+const ORDER: Panel[] = ['map', 'friends', 'home', 'bag', 'music', 'settings'];
+/** El de música está solo adentro de la discoteca, y el de la casa, cuando uno tiene la suya. */
+export const menuOf = (room: UiState['place']['room'], home: boolean) => MENU.map((m, i) => ({ ...m, key: String(i + 1) })).filter((m) => (m.id !== 'music' || room === 'disco') && (m.id !== 'home' || home)).sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
+/** Abre o cierra lo de un botón. El de la casa muestra siempre la propia. */
+export function press(p: Panel, store: RoomStore) { const mine = store.myHome?.home, { panel, home } = ui.state; play('open'); if (p !== 'home') return ui.open(panel === p ? null : p); if (panel === 'home' && home === mine) ui.close(); else if (mine) ui.openHome(mine); }
 export const roll = (store: RoomStore) => { play('open'); store.act({ type: 'player.roll' }); };
 /** La primera vez abre el panel, que explica de qué se trata. */
 export const toggleMic = (voice: VoiceChat) => { if (voice.state.status !== 'on' || voice.state.deaf) ui.open('voice'); else { voice.mute(!voice.state.muted); play('click'); } };
@@ -96,7 +100,7 @@ function Invitation() {
 }
 
 export function Hud({ scene, onEmote, onUse }: { scene: Scene; onEmote: (e: Emote) => void; onUse: () => void }) {
-  const { panel, place, target, wheel } = useUi(), coins = useFrom((s) => s.profile?.coins ?? 0), invited = useFrom((s) => !!s.invite), { building } = useUi(), atHome = useAtHome();
+  const { panel, place, target, wheel, home: shown } = useUi(), store = useStore(), mine = useFrom((s) => s.myHome?.home), coins = useFrom((s) => s.profile?.coins ?? 0), invited = useFrom((s) => !!s.invite), { building } = useUi(), atHome = useAtHome();
   if (building) return <><PlaceSign /><BuildBar scene={scene} /></>;
   if (panel === 'map') return null;
   return <>
@@ -109,7 +113,7 @@ export function Hud({ scene, onEmote, onUse }: { scene: Scene; onEmote: (e: Emot
     <div className="corner">
       {atHome && <Button className="decorate" title="Mover, comprar y guardar muebles (C)" onClick={() => scene.current?.decor.start()}>Decorar</Button>}
       <div className="purse"><Coins n={coins} /></div>
-      <nav className="menu box" aria-label="Menú">{menuOf(place.room).map((m) => <button type="button" key={m.id} className={panel === m.id ? 'active' : ''} aria-label={m.label} title={`${m.label} (${m.key})`} onClick={() => toggle(m.id)}><Icon name={m.id} size={24} /><span>{m.label}</span></button>)}</nav>
+      <nav className="menu box" aria-label="Menú">{menuOf(place.room, !!mine).map((m) => <button type="button" key={m.id} className={panel === m.id && (m.id !== 'home' || shown === mine) ? 'active' : ''} aria-label={m.label} title={`${m.label} (${m.key})`} onClick={() => press(m.id, store)}><Icon name={m.id} size={24} /><span>{m.label}</span></button>)}</nav>
     </div>
   </>;
 }

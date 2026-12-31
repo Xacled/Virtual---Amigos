@@ -6,6 +6,7 @@ const K: Record<string, string> = { '.': '', k: C.ink, w: C.bone, y: C.gold, o: 
 const ART = {
   map: ['kkkkkkkkkkkk', 'kggkllkggGgk', 'kggkllkgggGk', 'kGgkllkkkkkk', 'kkkkllllllbk', 'kttttkkbllbk', 'ktTttkgkbllk', 'kttttkgGkbbk', 'kkkkkkggGkkk', 'kyyRykgggGgk', 'kyyyykGggggk', 'kkkkkkkkkkkk'],
   friends: ['....kkkk....', '...kTTTTk...', '..kTTTTTTk..', '..kTnnnnTk..', '..knknnknk..', '..knnnnnnk..', '...knrrnk...', '..kkkkkkkk..', '.kbbbwwbbbk.', '.kbbbwybbbk.', '.knbbbybbnk.', '..kkkkkkkk..'],
+  home: ['.....kk.....', '....krrk.kk.', '...krrrrkTk.', '..krrrrrrrk.', '.krrrrrrrrk.', 'krrrrrrrrrrk', 'kkkkkkkkkkkk', '.kwwwwwwwwk.', '.kwbbwwTTwk.', '.kwbbwwTTwk.', '.kwwwwwTywk.', '.kkkkkkkkkk.'],
   music: ['............', '....kkkkkkk.', '....kyyyyyk.', '....kykkkyk.', '....kyk.kyk.', '....kyk.kyk.', '....kyk.kyk.', '.kkkkyk.kykk', 'kyyyyykyyyyk', 'kyoyykkyoyyk', '.kkkk..kkkk.', '............'],
   voice: ['....kkkk....', '...kwwsSk...', '...kwssSk...', '...kwwsSk...', '...kwssSk...', '.kkkwwsSkkk.', '.kykwssSkyk.', '.kyykkkkyyk.', '..kyyyyyyk..', '...kkyykk...', '...kkyykk...', '..kkkkkkkk..'],
   bag: ['....kkkk....', '...kTkkTk...', '..kkrrrrkk..', '.krrrrrrrrk.', '.krRRRRRRrk.', '.krrryyrrrk.', '.krrrrrrrrk.', 'kkkkkkkkkkkk', 'kRkrrrrrrkRk', 'kRkryyyyrkRk', 'kRkrrrrrrkRk', '.kkkkkkkkkk.'],

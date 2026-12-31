@@ -7,7 +7,7 @@ import { settle } from '../carga';
 import { createGame } from '../game/createGame';
 import { setTextSize } from '../game/art/overlays';
 import { StoreContext, VoiceContext, useFrom, usePeople, useStore, useUi, useVoice } from './hooks';
-import { CityMap, Hud, menuOf, roll, toggleMic } from './hud';
+import { CityMap, Hud, menuOf, press, roll, toggleMic } from './hud';
 import { Button } from './kit';
 import { Entry } from './entry';
 import { HomePanel } from './home';
@@ -134,7 +134,7 @@ function Game() {
       else if (/^[7890]$/.test(e.key)) { if (!e.repeat) emote(REACTIONS['7890'.indexOf(e.key)].id); }
       else if (e.key === 'Enter' && el.tagName !== 'BUTTON') { e.preventDefault(); document.getElementById('say')?.focus(); }
       else if (key === 'i') { play('open'); ui.open(ui.state.panel === 'bag' ? null : 'bag'); }
-      else if (/^[1-5]$/.test(e.key)) { const p = menuOf(ui.state.place.room).find((m) => m.key === e.key)?.id; e.preventDefault(); if (!p) return; play('open'); ui.open(ui.state.panel === p ? null : p); }
+      else if (/^[1-6]$/.test(e.key)) { const p = menuOf(ui.state.place.room, !!store.myHome).find((m) => m.key === e.key)?.id; e.preventDefault(); if (p) press(p, store); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

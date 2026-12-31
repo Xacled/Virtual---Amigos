@@ -23,7 +23,7 @@ export function HomePanel({ go, decorate }: PanelProps) {
   const { home } = useUi(), store = useStore(), p = useProfile(), owner = useFrom((s) => s.owner), homes = useFrom((s) => s.state?.homes), inside = useFrom((s) => { const me = s.players.find((x) => x.id === s.me); return me ? homeAt(me.x)?.id ?? null : null; }), [sure, setSure] = useState(false);
   if (!home || !p || !homes) return null;
   const h = homeOf(home), claim = homes.find((x) => x.home === home), mine = claim?.owner === owner, other = !claim ? homes.find((x) => x.owner === owner) : undefined, look = MODELS[home].look!, here = inside === home;
-  const enter = !here && <Button onClick={() => go(h.inside)}>{claim ? 'Entrar' : 'Entrar a verla'}</Button>, back = store.code ? p.homes?.[store.code]?.paid ?? 0 : 0;
+  const enter = !here && <Button onClick={() => go(h.inside)}>{mine ? 'Ir a tu casa' : claim ? 'Entrar' : 'Entrar a verla'}</Button>, back = store.code ? p.homes?.[store.code]?.paid ?? 0 : 0;
   const footer = claim ? undefined : other ? <p className="grow">Ya tienes la {homeOf(other.home).name}. Véndela para mudarte.</p>
     : p.coins < h.price ? <Short n={h.price - p.coins} /> : <Button tone="main" onClick={() => { play('coin'); store.act({ type: 'work.home', home }); }}>Comprar por {h.price}</Button>;
   return <Window title={claim ? (mine ? 'Tu casa' : `Casa de ${claim.name}`) : h.name} shop={{ color: look.base, awning: look.roof }} footer={footer}>
