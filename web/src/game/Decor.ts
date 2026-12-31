@@ -75,7 +75,7 @@ export class Decor {
     if (d?.on === 'wall') { flat(name(kind), HUNG); return { imgs }; }
     if (kind.startsWith('silla')) {
       const [seat, north, south] = kind === 'silla' ? ['seatWood', 'woodNorth', 'woodSouth'] : ['seat', 'backNorth', 'backSouth'], mid = depthAt(x + 0.5, y + 0.5), back = turn === 1 || turn === 2;
-      if (!back) flat(side ? `${north}~3` : north, mid - 3); flat(seat, mid - 2); if (back) flat(side ? `${south}~1` : south, mid + 2); return { imgs };
+      flat(seat, mid - 2); if (!back) flat(side ? `${north}~3` : north, mid - 1); if (back) flat(side ? `${south}~1` : south, mid + 2); return { imgs };
     }
     // Los asientos largos van en capas: la persona queda entre el almohadón y lo de adelante.
     const back = !!d?.sit && (turn === 1 || turn === 2), layer = (k: string) => { const { all, key } = reg(side ? `${k}~${turn}` : k); return s.place(`${key}-0`, all[0], x, y).imgs; };

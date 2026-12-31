@@ -1,14 +1,16 @@
 /**
  * Muebles y objetos dibujados como los personajes: colores lisos en tres tonos (luz, medio y sombra), contorno
- * casi negro, línea oscura entre piezas y triple detalle. Medidas en píxeles de piso (16 por baldosa); el origen es la esquina del fondo.
+ * casi negro solo por fuera, sombra suave donde se juntan las piezas y triple detalle. Medidas en píxeles de piso (16 por baldosa); el origen es la esquina del fondo.
  */
-import { type Part, type V3, ball, box, column, contour, darken, dot, hit, inked, limb, norm, ready, strike, toRgb } from '../solid';
+import { type Part, type V3, ball, box, column, contour, darken, dot, hit, limb, norm, ready, strike, toRgb } from '../solid';
 import { drawText, textWidth } from '../font';
 import type { Px } from '../pixels';
 
 export const HD = 3;
 /** Línea, hueco, sombra, medio, luz y canto iluminado. */
 const FLAT = [0.42, 0.6, 0.76, 0.9, 1, 1.1];
+/** Cuánto se oscurece el borde entre dos piezas: apenas, para que se distingan sin que parezca una raya. */
+const FOLD = 0.8;
 const RAY: V3 = [1, 1, 1], LIGHT = norm([0.06, 0.5, 0.86]);
 /** Color en un punto de una cara, medido desde su esquina de arriba a la izquierda. Con «!» adelante, brilla: no recibe sombra. Vacío = agujero. */
 export type Face = (u: number, v: number) => string | null | undefined;
@@ -116,9 +118,9 @@ export function paintModel(m: Model, f = 0): Painted {
     const k = y * W + x, near = [x ? k - 1 : k, x < W - 1 ? k + 1 : k, y ? k - W : k, y < H - 1 ? k + W : k];
     if (id[k] >= 0) {
       if (all[id[k]].ghost) continue;
-      let t = tones[k]; const g = all[id[k]].p.group;
-      for (const m2 of near) if (id[m2] >= 0 && all[id[m2]].p.group !== g && depth[m2] - depth[k] > 0.8) { t = -1; break; }
-      put(k, t < 0 ? inked(toRgb(color[k])) : darken(toRgb(color[k]), FLAT[t]));
+      let fold = 1; const g = all[id[k]].p.group;
+      for (const m2 of near) if (id[m2] >= 0 && all[id[m2]].p.group !== g && depth[m2] - depth[k] > 0.8) { fold = FOLD; break; }
+      put(k, darken(toRgb(color[k]), FLAT[tones[k]] * fold));
     } else { const m2 = near.find((q) => id[q] >= 0); if (m2 !== undefined && !all[id[m2]].ghost) put(k, contour(toRgb(color[m2]))); }
   }
   return { W, H, px, ox, oy, w: mw, d: dp };

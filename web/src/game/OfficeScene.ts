@@ -366,7 +366,7 @@ export class OfficeScene extends Phaser.Scene {
   private chair(t: Tile, facing: Facing, ceo = false, wood = false) {
     const o = iso(t.x, t.y), mid = depthAt(t.x + 0.5, t.y + 0.5);
     const put = (kind: string, dz: number) => { const s = pieceFrames(kind)[0], k = this.register(`p-${kind}-0`, s); this.piece(k, 'all', o.x - s.ox, o.y - s.oy).setDepth(mid + dz); };
-    if (facing === 'down') put(ceo ? 'backCeo' : wood ? 'woodNorth' : 'backNorth', -3);
+    if (facing === 'down') put(ceo ? 'backCeo' : wood ? 'woodNorth' : 'backNorth', -1);
     put(ceo ? 'seatCeo' : wood ? 'seatWood' : 'seat', -2);
     if (facing === 'up') put(wood ? 'woodSouth' : 'backSouth', 2);
   }
