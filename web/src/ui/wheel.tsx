@@ -3,6 +3,7 @@ import { type AvatarLook, DANCES, type Dance, type Emote } from '@la-ofi/core';
 import { FRAME_H, FRAME_W, DENSITY, avatarKey, characterFrame, framesOf } from '../game/art/character';
 import { DANCE_POSE } from '../game/art/dances';
 import { useFrom, useStore, useUi } from './hooks';
+import { Button } from './kit';
 import { play } from './sound';
 import { ui } from './state';
 
@@ -23,7 +24,7 @@ const spot = (i: number, of: number) => { const a = (i / of) * Math.PI * 2; retu
 const high = (i: number, of: number) => Math.cos((i / of) * Math.PI * 2) > 0.3;
 
 /** Tu muñeco haciendo el baile: quieto, y se mueve cuando se lo señala. */
-function Dancer({ look, move, live }: { look: AvatarLook; move: Dance; live: boolean }) {
+export function Dancer({ look, move, live }: { look: AvatarLook; move: Dance; live: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null), id = avatarKey(look);
   useEffect(() => {
     const g = ref.current!.getContext('2d')!, n = framesOf(move), made = new Map<number, HTMLCanvasElement>(); let raf = 0, last = -1; const from = performance.now();
@@ -48,5 +49,6 @@ export function DanceWheel({ onEmote }: { onEmote: (e: Emote) => void }) {
       <span className={`dancer ${high(i, n) ? 'high' : ''} ${d.name.length > 7 ? 'long' : ''}`} style={spot(i, n)}><Dancer look={look} move={d.id} live={over === d.id} /><b>{now === d.id ? 'Parar' : d.name}</b></span>
     </button>)}
     <button type="button" className="any" aria-pressed={now === 'mix'} title="Un baile distinto cada vez (B)" onClick={() => pick('mix')}><b>{now === 'mix' ? 'Parar' : 'Al azar'}</b><kbd>B</kbd></button>
+    <Button className="all" onClick={() => ui.open('dances')}>Ver todos los bailes</Button>
   </div>;
 }

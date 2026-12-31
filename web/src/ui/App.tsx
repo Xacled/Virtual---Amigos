@@ -13,6 +13,7 @@ import { Entry } from './entry';
 import { HomePanel } from './home';
 import { BuildPanel } from './build';
 import { BagPanel, OrderCard } from './life';
+import { DancesPanel } from './dances';
 import { DeliveryPanel, FishPanel, JobsPanel, ShopPanel, StallPanel } from './shops';
 import { YoutubeTV } from './YoutubeTV';
 import { musicBox } from './music';
@@ -22,7 +23,7 @@ import { type Target, hearsMusic, ui } from './state';
 import { toggleWheel } from './wheel';
 import { FriendPanel } from './friend';
 
-const PANELS = { friends: FriendsPanel, desks: DesksPanel, desk: DeskPanel, music: MusicPanel, chat: ChatPanel, voice: VoicePanel, cine: CinePanel, settings: SettingsPanel, bag: BagPanel, delivery: DeliveryPanel, fish: FishPanel, jobs: JobsPanel, shop: ShopPanel, stall: StallPanel, home: HomePanel, friend: FriendPanel };
+const PANELS = { friends: FriendsPanel, desks: DesksPanel, desk: DeskPanel, music: MusicPanel, chat: ChatPanel, voice: VoicePanel, cine: CinePanel, settings: SettingsPanel, bag: BagPanel, dances: DancesPanel, delivery: DeliveryPanel, fish: FishPanel, jobs: JobsPanel, shop: ShopPanel, stall: StallPanel, home: HomePanel, friend: FriendPanel };
 /** Quien atiende un puesto muestra lo que vende. */
 const SELLERS: Record<string, string> = { 'npc-helado': 'helado', 'npc-kiosco': 'kiosco', 'npc-barra': 'playa', 'npc-mozo': 'resto', ...Object.fromEntries(['mercado', 'ramen', 'regalos', 'burger', 'paletas'].map((id) => [`npc-${id}`, id])) };
 
@@ -153,7 +154,7 @@ function Game() {
       <div className="hud skin">
       <Hud scene={scene} onEmote={emote} onUse={() => scene.current?.use()} />
       {u.panel === 'map' ? <CityMap scene={scene} go={go} /> : !u.building && <OrderCard onLook={lookOrder} />}
-      {PanelView && <PanelView key={`${u.panel}-${u.desk}-${u.stall}-${u.home}`} look={look} go={go} decorate={() => scene.current?.decor.start()} />}
+      {PanelView && <PanelView key={`${u.panel}-${u.desk}-${u.stall}-${u.home}`} look={look} go={go} decorate={() => scene.current?.decor.start()} emote={emote} />}
       {u.building && u.panel === 'build' && <BuildPanel scene={scene} />}
       {u.panel !== 'map' && u.place.room === 'cine' && !(cinema && u.music) && <section className="tv box" aria-label="Cine">
         <div className="bar-row"><b>{cinema ? 'Película en curso' : 'Cine Pixel'}</b><Button tone="main" onClick={() => (cinema ? ui.set({ music: true }) : ui.open('cine'))}>{cinema ? 'Ver' : 'Elegir película'}</Button></div>

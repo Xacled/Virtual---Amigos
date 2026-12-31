@@ -37,6 +37,7 @@ export function BagPanel({ go }: PanelProps) {
     <div className="sheet"><div className="stage"><Portrait key={avatarKey(p.look)} id={avatarKey(p.look)} scale={3} /></div>
       <div className="grow"><h4>{p.name}</h4><p><Coins n={p.coins} /></p><p className="dim">{desk?.title ?? 'Sin puesto'}</p></div></div>
     <div className="line pair"><Button onClick={() => ui.open('avatar')}>Cambiar aspecto</Button><Button onClick={() => ui.open('desks')}>{desk ? 'Mi puesto' : 'Elegir puesto'}</Button></div>
+    <Button className="wide" onClick={() => ui.open('dances')}>Catálogo de bailes</Button>
     <Bio bio={p.bio ?? ''} />
     <Button className="wide" onClick={() => go(home ? homeOf(home.home).door : HOME_LIST[5].door)}>{home ? 'Ir a mi casa' : 'Ver casas en venta'}</Button>
     <h3>Mochila <small>{bagSize(p)} de {BAG}</small></h3><Catches />

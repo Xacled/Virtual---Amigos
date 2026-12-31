@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
-import { DESKS, type Tile, MAX, MAX_PLAYERS, ROOMS, placeName, FREE_SKIP, TRACKS, roomOfDesk, youtubeId } from '@la-ofi/core';
+import { DESKS, type Emote, type Tile, MAX, MAX_PLAYERS, ROOMS, placeName, FREE_SKIP, TRACKS, roomOfDesk, youtubeId } from '@la-ofi/core';
 import { FPS, pace } from '../game/pace';
 import { useFrom, usePeople, useRoom, useStore, useUi, useVoice } from './hooks';
 import { Creator } from './creator';
@@ -10,7 +10,7 @@ import { play } from './sound';
 import { type LightMode, SIZES, hearsMusic, ui } from './state';
 import { isLocal, share } from './share';
 
-export interface PanelProps { /** Lleva la cámara hasta ahí. */ look: (at: { player: string } | { desk: string } | { spot: { x: number; y: number } }) => void; /** Manda a tu muñeco hasta ahí. */ go: (at: Tile) => void; /** Empieza a acomodar tu casa. */ decorate: () => void }
+export interface PanelProps { /** Lleva la cámara hasta ahí. */ look: (at: { player: string } | { desk: string } | { spot: { x: number; y: number } }) => void; /** Manda a tu muñeco hasta ahí. */ go: (at: Tile) => void; /** Empieza a acomodar tu casa. */ decorate: () => void; /** Hace un gesto o un baile; repetirlo lo corta. */ emote: (e: Emote) => void }
 
 export function FriendsPanel() {
   const people = usePeople(), where = (id: string) => { const p = store.players.find((x) => x.id === id); return p ? placeName(p.x, p.y) : ''; }, store = useStore(), room = useRoom(), me = useFrom((s) => s.me);
