@@ -1,6 +1,6 @@
 import { CITY, CITY_NPCS, FRONTS, type Npc } from './city';
 import { FACE, HOMES_END, HOME_X, HOME_Y } from './casas';
-import { PIECES, type RugColor, type Turn, rugKind, sizeOf } from './muebles';
+import { PIECES, type RugColor, type Turn, rugKind, sizeOf, snug } from './muebles';
 import type { Place, Prop, Seat, Thing } from './office';
 import type { AvatarLook, CityRoomId, Facing, Tile } from './types';
 
@@ -98,7 +98,7 @@ FRONTS.forEach((f, n) => {
   const plan = PLANS[f.id], x = HOMES_END + n * STEP, X = x + HOME_X, Y = HOME_Y, out = { x: Math.floor(CITY + f.x + f.door), y: f.y + f.h }, wide = (f.x + f.door) % 1 > 0, inside = { x: X + plan.door, y: Y + plan.h };
   const v: Venue = { id: f.id, name: f.name, x, wall: plan.wall, floor: { x: X, y: Y, w: plan.w, h: plan.h }, door: inside, out, wide, inside, dark: !!plan.dark, fittings: [], dividers: (plan.dividers ?? []).map(([a, b, w, h]) => ({ x: X + a, y: Y + b, w, h })) };
   for (const [kind, a, b, turn = 0] of plan.items) {
-    const d = PIECES[kind], [w, h] = SIZES[kind] ?? (d ? [sizeOf(kind, d.turns.includes(turn) ? turn : 0).w, sizeOf(kind, d.turns.includes(turn) ? turn : 0).h] : [1, 1]), at = { kind, x: X + a, y: Y + b, w, h };
+    const d = PIECES[kind], [w, h] = SIZES[kind] ?? (d ? [sizeOf(kind, d.turns.includes(turn) ? turn : 0).w, sizeOf(kind, d.turns.includes(turn) ? turn : 0).h] : [1, 1]), near = d?.pad ? snug(kind, d.turns.includes(turn) ? turn : 0, a, b, plan) : { x: a, y: b }, at = { kind, x: X + near.x, y: Y + near.y, w, h };
     // Los que se ven igual de todos lados se dibujan sin girar, aunque quien se sienta mire a otro lado.
     v.fittings.push({ ...at, turn: d && !d.turns.includes(turn) ? 0 : turn });
     if (d && d.on !== 'floor') continue;
@@ -119,6 +119,14 @@ export const TABLES = venueOf('resto').fittings.filter((f) => f.kind === 'mesa')
 export const VENUES_END = HOMES_END + VENUES.length * STEP;
 /** El local donde cae esa columna de la grilla, o null. */
 export const venueAt = (x: number): Venue | null => (x < HOMES_END - 50 ? null : VENUES[Math.floor((x - HOMES_END + 50) / STEP)] ?? null);
+
+const FULL = new Map<Venue, { x: number; y: number; w: number; h: number }[]>();
+/** Si ese punto de un local está libre, midiendo cada mueble por lo que ocupa y no por cuadros enteros. null = no es un local. */
+export function venueOpen(x: number, y: number): boolean | null {
+  const v = venueAt(x); if (!v) return null; const f = v.floor, i = v.inside, on = (b: { x: number; y: number; w: number; h: number }) => x >= b.x && y >= b.y && x < b.x + b.w && y < b.y + b.h;
+  let all = FULL.get(v); if (!all) FULL.set(v, (all = [...VENUE_PROPS, ...VENUE_SEATS.map((s) => ({ ...s.tile, w: 1, h: 1 })), ...VENUE_NPCS.map((n) => ({ x: n.x, y: n.y, w: 1, h: 1 })), ...v.dividers].filter((b) => venueAt(b.x) === v)));
+  return (on(f) || on({ ...i, w: 2, h: 1 })) && !all.some(on);
+}
 
 /** Todos los personajes fijos. */
 export const NPCS: Npc[] = [...CITY_NPCS, ...VENUE_NPCS];

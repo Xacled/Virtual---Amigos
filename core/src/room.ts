@@ -6,7 +6,7 @@ import { GROUNDS, PIECES, WALLS } from './muebles';
 import { ANCHOA, BAG, CATCHES, CLOTHES, COINS, DROPS, FISHING, INVITE, STALLS, TANO, TITO, TREATS, TREAT_MS, bagSize, dayOf, makeOrder, makeTray, nextPlate, pickCatch, wearable } from './life';
 import { People } from './people';
 import { CITY, CITY_THINGS } from './city';
-import { DISCO_FLOOR } from './locales';
+import { DISCO_FLOOR, venueOpen } from './locales';
 import type { Work, ClientMessage, Facing, HomeClaim, HomeId, Order, Placed, Player, Profile, Request, RoomCommand, RoomState, ServerMessage, WorkMessage } from './types';
 import { youtubeId } from './youtube';
 import { hearing } from './voice';
@@ -94,7 +94,7 @@ export class Room {
   profile(card: string): Profile | null { const p = this.people.get(card); return p ? structuredClone(p) : null; }
   private tell(p: Live, text: string, coins?: number) { this.mail.push({ to: p.id, m: { type: 'news', text, ...(coins !== undefined && { coins }) } }); }
 
-  private free(x: number, y: number) { const l = levelAt(x); if (l) return layoutOf(l.home, itemsOf(l.home, this.state.homes)).open(x, y); return y >= 0 && y < GRID_H && x >= 0 && !!this.walk[Math.floor(y)][Math.floor(x)]; }
+  private free(x: number, y: number) { const l = levelAt(x); if (l) return layoutOf(l.home, itemsOf(l.home, this.state.homes)).open(x, y); const local = venueOpen(x, y); if (local !== null) return local; return y >= 0 && y < GRID_H && x >= 0 && !!this.walk[Math.floor(y)][Math.floor(x)]; }
   /** Una casa cerrada con llave es solo de su dueño. */
   private shut(home: HomeId, owner: string) { return this.state.homes.some((h) => h.home === home && h.locked && h.owner !== owner); }
   /** Cambia algo de su casa. Si con eso alguien se queda sin asiento, se para al lado. */

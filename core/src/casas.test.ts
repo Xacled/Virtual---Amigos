@@ -23,3 +23,10 @@ test('lo que estaba donde ahora hay una pared vuelve al baúl, y lo demás no se
   const items: Placed[] = [{ id: 1, kind: 'plant', at: at(bw, by) }, { id: 2, kind: 'plant', at: at(bw + 2, by) }, { id: 3, kind: 'lamp' }], out = refit(h.id, items);
   assert.deepEqual(out, [{ id: 1, kind: 'plant' }, items[1], items[2]]); assert.equal(refit(h.id, out), out);
 });
+test('los muebles achicados se arriman a su pared al abrir una sala vieja, y lo demás no se mueve', () => {
+  const h = HOME_LIST[0], f = h.levels[0].floor, at = (x: number, y: number, turn: 0 | 1 | 2 | 3 = 0) => ({ level: 1 as const, x, y, turn });
+  const one = (kind: string, a: ReturnType<typeof at>) => refit(h.id, [{ id: 1, kind, at: a }])[0].at;
+  assert.deepEqual(one('heladera', at(f.w - 1, 3, 1)), at(f.w - 0.75, 3, 1)); assert.deepEqual(one('plant', at(f.w - 1, f.h - 1)), at(f.w - 0.75, f.h - 0.75));
+  assert.deepEqual(one('plant', at(f.w - 1.5, 3)), at(f.w - 1.5, 3)); assert.deepEqual(one('heladera', at(f.w - 1.5, 3, 1)), at(f.w - 1.5, 3, 1));
+  for (const { id } of HOME_LIST) { const once = refit(id, STOCK[id]); assert.equal(refit(id, once), once); assert.ok(once.every((i) => i.at)); }
+});

@@ -387,7 +387,7 @@ test('en la casa propia se construye: mover, girar, guardar, comprar, vender y p
   assert.equal(act('a', { type: 'work.store', id: sofa.id }), null); assert.equal(who('b').seat, null); assert.ok(layoutOf(h.id, items()).open(who('b').x, who('b').y)); assert.equal(seatBy(seat[0], r.state.homes), undefined);
   const to = roomFor(h.id, items(), 'sofaTeal', 1, { x: 5, y: 5 }, sofa.id, 3)!; assert.equal(act('a', { type: 'work.put', id: sofa.id, at: to }), null); assert.equal([...layoutOf(h.id, items()).seats.values()].find((s) => s.on === 'sofaTeal')!.facing, 'right');
   // De a medio cuadro, y ni un poco menos
-  const half = roomFor(h.id, items(), 'stool', 1, { x: 5, y: 5 }, undefined, 0, 0.5)!; assert.equal(parseMessage({ type: 'work.put', kind: 'stool', at: { ...half, x: 1.25 } }), null);
+  const half = roomFor(h.id, items(), 'stool', 1, { x: 5, y: 5 }, undefined, 0, 0.5)!; assert.equal(parseMessage({ type: 'work.put', kind: 'stool', at: { ...half, x: 1.1 } }), null);
   { const bare: typeof STOCK.kCasaa = [{ id: 1, kind: 'stool', at: { level: 1, x: 5.5, y: 3, turn: 0 } }], l = layoutOf(h.id, bare), x = f.x, y = f.y + 3.5; assert.equal(cantPut(h.id, [], 'stool', bare[0].at!), null);
     assert.ok(l.open(x + 5.2, y) && !l.open(x + 5.7, y) && !l.open(x + 6.2, y) && l.open(x + 6.7, y)); assert.ok(!l.clear(x + 5, f.y + 3) && !l.clear(x + 6, f.y + 3) && l.clear(x + 7, f.y + 3));
     assert.equal(cantPut(h.id, bare, 'stool', { level: 1, x: 6.5, y: 3, turn: 0 }), null); assert.match(cantPut(h.id, bare, 'stool', { level: 1, x: 6, y: 3, turn: 0 })!, /ya hay algo/); }

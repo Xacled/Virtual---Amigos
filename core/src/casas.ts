@@ -1,6 +1,6 @@
 import { CITY, HOUSES } from './city';
 import { NEW } from './nueva';
-import { PIECES, type RugColor, type Turn, rugKind, sizeOf } from './muebles';
+import { PIECES, type RugColor, type Turn, rugKind, sizeOf, snug } from './muebles';
 import type { Prop, Seat, Thing } from './office';
 import type { Facing, HomeClaim, HomeId, Placed, Spot, Tile } from './types';
 
@@ -99,7 +99,7 @@ for (const h of HOUSES) {
   const add = (level: 1 | 2, dx: number, w: number, d: number, items: Item[], chairs: Chair[]) => {
     const x = HOME0 + HOME_LEVELS.length * STEP, l: HomeLevel = { home: id, level, dx, exit, x, floor: { x: x + HOME_X, y: HOME_Y, w, h: d } };
     levels.push(l); HOME_LEVELS.push(l);
-    const put = (kind: string, px: number, py: number, turn: Turn = 0) => stock.push({ id: stock.length + 1, kind, free: true, at: { level, x: px, y: py, turn } });
+    const put = (kind: string, px: number, py: number, turn: Turn = 0) => stock.push({ id: stock.length + 1, kind, free: true, at: { level, ...(PIECES[kind].on === 'floor' ? snug(kind, turn, px, py, { w, h: d }) : { x: px, y: py }), turn } });
     for (const [kind, px, py] of items) if (kind.endsWith('Up')) put(kind.slice(0, -2), px, py, 2); else put(kind, px, py);
     for (const [px, py, facing] of chairs) put('silla', px, py, facing === 'up' ? 2 : 0);
     for (const [size, px, py, color] of plan.rugs[level - 1]) put(rugKind(size, color), px, py);
@@ -138,16 +138,16 @@ export const MAX_PIECES = 90;
 export const HOME_SEAT = 100_000;
 export const FACE: Facing[] = ['down', 'left', 'up', 'right'];
 /** Una casa amueblada, lista para usar: todo en la grilla. */
-export interface Layout { props: (Prop & { item: Placed })[]; seats: Map<number, Seat>; things: Thing[]; /** Adónde se llega desde la puerta. */ reach: Set<number>; /** Si ese punto está libre. Los muebles van de a medio cuadro. */ open(x: number, y: number): boolean; /** Si el cuadro entero está libre: por ahí pasan los caminos. */ clear(x: number, y: number): boolean }
-const key = (x: number, y: number) => y * 100_000 + x, plans = new WeakMap<Placed[], Layout>();
+export interface Layout { props: (Prop & { item: Placed })[]; seats: Map<number, Seat>; things: Thing[]; /** Adónde se llega desde la puerta. */ reach: Set<number>; /** Si ese punto está libre. Los muebles se miden en cuartos de cuadro. */ open(x: number, y: number): boolean; /** Si el cuadro entero está libre: por ahí pasan los caminos. */ clear(x: number, y: number): boolean }
+const QUARTERS = [0, 0.25, 0.5, 0.75], key = (x: number, y: number) => y * 100_000 + x, plans = new WeakMap<Placed[], Layout>();
 export const itemsOf = (home: HomeId, claims: HomeClaim[]) => { const c = claims.find((x) => x.home === home); return c ? c.items ?? STOCK[home] : BARE[home]; };
 /** Lo fijo de una planta: la escalera y la pared del baño. */
 export const structure = (l: HomeLevel) => [...HOME_PROPS, ...HOME_WALLS].filter((p) => levelAt(p.x) === l);
 
 export function layoutOf(home: HomeId, items: Placed[]): Layout {
   const old = plans.get(items); if (old) return old;
-  const h = homeOf(home), n = HOME_LIST.indexOf(h), full = new Set<number>(), out: Layout = { props: [], seats: new Map(), things: [], reach: new Set(), open: (x, y) => { const a = Math.floor(x), b = Math.floor(y), f = levelAt(a)?.floor; return !!f && ((a >= f.x && b >= f.y && a < f.x + f.w && b < f.y + f.h) || (a === h.inside.x && b === h.inside.y)) && !full.has(key(Math.floor(x * 2), Math.floor(y * 2))); }, clear: (x, y) => [0, 0.5].every((a) => [0, 0.5].every((b) => out.open(x + a, y + b))) };
-  const fill = (p: Prop) => { for (let y = p.y * 2; y < (p.y + p.h) * 2; y++) for (let x = p.x * 2; x < (p.x + p.w) * 2; x++) full.add(key(x, y)); };
+  const h = homeOf(home), n = HOME_LIST.indexOf(h), full = new Set<number>(), out: Layout = { props: [], seats: new Map(), things: [], reach: new Set(), open: (x, y) => { const a = Math.floor(x), b = Math.floor(y), f = levelAt(a)?.floor; return !!f && ((a >= f.x && b >= f.y && a < f.x + f.w && b < f.y + f.h) || (a === h.inside.x && b === h.inside.y)) && !full.has(key(Math.floor(x * 4), Math.floor(y * 4))); }, clear: (x, y) => QUARTERS.every((a) => QUARTERS.every((b) => out.open(x + a, y + b))) };
+  const fill = (p: Prop) => { for (let y = p.y * 4; y < (p.y + p.h) * 4; y++) for (let x = p.x * 4; x < (p.x + p.w) * 4; x++) full.add(key(x, y)); };
   for (const l of h.levels) structure(l).forEach(fill);
   for (const item of items) {
     const { kind, at } = item, d = PIECES[kind], f = at && h.levels[at.level - 1]?.floor; if (!at || !f || !d) continue;
@@ -194,16 +194,21 @@ export function cantPut(home: HomeId, items: Placed[], kind: string, at: Spot, i
   if (!KEEP[home].every((ts, i) => ts.every((t) => { const g = homeOf(home).levels[i].floor; return reach.has(key(g.x + t.x, g.y + t.y)); }))) return 'Taparía el paso';
   return KEEP[home].every((_t, i) => [...reach].filter((k) => levelAt(k % 100_000) === homeOf(home).levels[i]).length > 3) ? null : 'Taparía el paso';
 }
-/** Los muebles que quedaron donde ahora hay una pared, o que tapan una entrada, vuelven al baúl. */
+/** Los muebles que quedaron donde ahora hay una pared, o que tapan una entrada, vuelven al baúl. Los que se achicaron se arriman a su pared. */
 export function refit(home: HomeId, items: Placed[]): Placed[] {
   let out = items.map(({ at: _at, ...i }) => i as Placed), moved = false;
-  for (const i of items) if (i.at) { if (cantPut(home, out, i.kind, i.at, i.id)) moved = true; else out = out.map((o) => (o.id === i.id ? i : o)); }
+  for (const old of items) if (old.at) {
+    const l = homeOf(home).levels[old.at.level - 1], to = l && PIECES[old.kind]?.on === 'floor' && PIECES[old.kind].pad ? snug(old.kind, old.at.turn, old.at.x, old.at.y, l.floor) : old.at, i = to.x === old.at.x && to.y === old.at.y ? old : { ...old, at: { ...old.at, ...to } };
+    const fits = [i, old].find((o) => !cantPut(home, out, o.kind, o.at!, o.id)); if (fits !== old) moved = true; if (fits) out = out.map((o) => (o.id === old.id ? fits : o));
+  }
   return moved ? out : items;
 }
 /** El primer lugar donde entra, lo más cerca posible de un punto de la planta. step = de a cuánto se prueba, en cuadros. */
 export function roomFor(home: HomeId, items: Placed[], kind: string, level: 1 | 2, near: Tile, id?: number, turn?: Turn, step: 0.5 | 1 = 1): Spot | null {
   const { w, h } = homeOf(home).levels[level - 1].floor, tries: { s: Spot; d: number }[] = [];
-  for (const t of turn === undefined ? PIECES[kind].turns : [turn]) for (let y = 0; y < h; y += step) for (let x = 0; x < w; x += step) { const z = sizeOf(kind, t); tries.push({ s: { level, x, y, turn: t }, d: Math.hypot(x + z.w / 2 - near.x, y + z.h / 2 - near.y) + t * 0.01 }); }
+  for (const t of turn === undefined ? PIECES[kind].turns : [turn]) { const z = sizeOf(kind, t), along = (n: number, size: number) => { const out = []; for (let i = 0; i + size <= n; i += step) out.push(i); return out.at(-1) === n - size ? out : [...out, n - size]; };
+    for (const y of along(h, z.h)) for (const x of along(w, z.w)) tries.push({ s: { level, x, y, turn: t }, d: Math.hypot(x + z.w / 2 - near.x, y + z.h / 2 - near.y) + t * 0.01 }); }
+
   return tries.sort((a, b) => a.d - b.d).find(({ s }) => !cantPut(home, items, kind, s, id))?.s ?? null;
 }
 /** Marca en la grilla por dónde se puede caminar en las casas, según cómo las amuebló cada dueño. */

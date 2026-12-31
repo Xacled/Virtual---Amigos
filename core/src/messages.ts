@@ -55,7 +55,7 @@ const itemId = (v: unknown): v is number => Number.isInteger(v) && (v as number)
 function spot(raw: unknown): Spot | null {
   if (!raw || typeof raw !== 'object') return null;
   const { level, x, y, turn } = raw as Record<string, unknown>;
-  return (level === 1 || level === 2) && [x, y].every((n) => typeof n === 'number' && Number.isInteger(n * 2) && n >= 0 && (n as number) < 50) && [0, 1, 2, 3].includes(turn as number) ? { level, x: x as number, y: y as number, turn: turn as Turn } : null;
+  return (level === 1 || level === 2) && [x, y].every((n) => typeof n === 'number' && Number.isInteger(n * 4) && n >= 0 && (n as number) < 50) && [0, 1, 2, 3].includes(turn as number) ? { level, x: x as number, y: y as number, turn: turn as Turn } : null;
 }
 
 /** Valida un mensaje que llega de afuera. Devuelve null si no es válido. */

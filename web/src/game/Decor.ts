@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
-import { type FloorId, HOME_LEVELS, HOME_LINKS, type HomeClaim, type HomeId, type HomeLevel, PIECES, RUG_COLORS, type RugColor, type Spot, type Turn, canReach, cantPut, homeAt, itemsOf, layoutOf, levelAt, nearest, roomFor, structure, sizeOf, walkHomes } from '@la-ofi/core';
+import { type FloorId, HOME_LEVELS, HOME_LINKS, type HomeClaim, type HomeId, type HomeLevel, PIECES, RUG_COLORS, type RugColor, type Spot, type Turn, canReach, cantPut, homeAt, itemsOf, layoutOf, levelAt, nearest, roomFor, padOf, structure, sizeOf, walkHomes } from '@la-ofi/core';
 import type { OfficeScene, SceneBridge, Strips } from './OfficeScene';
 import { paintHome, paintRug } from './art/casas';
 import { K } from './art/texturas';
-import { atlasSprite, pieceFrames } from './art/furniture';
+import { type Sprite, atlasSprite, pieceFrames } from './art/furniture';
 import { T, depthAt, iso, isHome } from './iso';
 
 /** El mueble que se está acomodando. Sin id, es nuevo: todavía no se compró. why = por qué no puede quedar ahí. */
@@ -12,7 +12,9 @@ type Img = Phaser.GameObjects.Image;
 interface Bits { imgs: Img[]; anim?: Strips & { n: number } }
 interface View { level: HomeLevel; base: Img; style: string; fixed: Bits[]; bits: Map<number, Bits>; halos: { img: Img; power: number }[] }
 const GLOW: Record<string, [z: number, size: number, power: number, tone?: number]> = { lamp: [27, 1.3, 0.4], velador: [20, 0.9, 0.35], hogar: [14, 1.6, 0.5], arcade: [22, 1, 0.3, 0xb58aff], jukebox: [24, 1.1, 0.35], luces: [30, 1.1, 0.35], lamparaLava: [20, 1, 0.4, 0xff8fd0], lamparaPapel: [16, 1.3, 0.4], escritorioGamer: [18, 1.2, 0.3, 0xff7fc4], neonCorazon: [25, 1, 0.4, 0xff7fb4] };
-/** Los muebles van de a medio cuadro. */
+/** El dibujo se hace sobre cuadros enteros, pero el mueble mide menos: se cuenta desde la esquina de lo que ocupa, para pegarlo a la pared y ordenar bien qué tapa a qué. */
+const fitted = (s: Sprite, kind: string, turn: Turn): Sprite => { const [x, y] = padOf(kind, turn), { w, h } = sizeOf(kind, turn); return { ...s, ox: s.ox + Math.round((x - y) * T), oy: s.oy + Math.round(((x + y) * T) / 2), w: w * T, d: h * T }; };
+/** Los muebles se mueven de a medio cuadro. */
 const half = (n: number) => Math.round(n * 2) / 2;
 const BUILD_GRID = -4, MARK = -3.8, HUNG = -3.1;
 
@@ -63,7 +65,7 @@ export class Decor {
   piece(kind: string, turn: Turn, x: number, y: number): Bits {
     const { s } = this, d = PIECES[kind], o = iso(x, y), imgs: Img[] = [], side = turn % 2 === 1, name = (k: string) => (turn ? `${k}~${turn}` : k);
     // A mitad de cuadro las tiras se cortan en otro lado: ese dibujo se registra aparte.
-    const off = (x - y) % 1 ? 8 : 0, reg = (k: string) => { const all = pieceFrames(k), key = `p-${k}${off ? '+' : ''}`; all.forEach((c, i) => s.register(`${key}-${i}`, c, off)); return { all, key }; };
+    const off = ((Math.round(o.x) % T) + T) % T, fit = !!d?.pad, reg = (k: string) => { const all = pieceFrames(k).map((c) => (fit ? fitted(c, kind, turn) : c)), key = `${fit ? 'm' : 'p'}-${k}${off ? `+${off}` : ''}`; all.forEach((c, i) => s.register(`${key}-${i}`, c, off)); return { all, key }; };
     if (d?.on === 'rug') {
       const { w, h } = sizeOf(kind, turn), key = `mueble-${kind}-${turn}`; if (!s.textures.exists(key)) s.textures.addCanvas(key, paintRug(w, h, RUG_COLORS[kind.split('-')[2] as RugColor]));
       return { imgs: [s.add.image(o.x - h * T, o.y, key).setOrigin(0).setScale(1 / K).setDepth(-8 - (w * h) / 100)] };
@@ -171,7 +173,9 @@ export class Decor {
   sell() { const h = this.held; if (h?.id === undefined) return; const { id } = h; this.set(null); this.bridge.store.act({ type: 'work.resell', id }); }
   nudge(dx: number, dy: number) {
     const h = this.held, l = this.level; if (!h || !l) return; const z = sizeOf(h.kind, h.at.turn), wall = PIECES[h.kind].on === 'wall';
-    this.place(h, { ...h.at, x: wall && h.at.turn ? 0 : Phaser.Math.Clamp(h.at.x + dx, 0, l.floor.w - z.w), y: wall && !h.at.turn ? 0 : Phaser.Math.Clamp(h.at.y + dy, 0, l.floor.h - z.h) });
+    // Desde una pared, el primer paso puede ser de un cuarto: vuelve a la cuadrícula.
+    const step = (n: number, by: number) => (by ? (by > 0 ? Math.floor(n * 2 + 1) : Math.ceil(n * 2 - 1)) / 2 : n);
+    this.place(h, { ...h.at, x: wall && h.at.turn ? 0 : Phaser.Math.Clamp(step(h.at.x, dx), 0, l.floor.w - z.w), y: wall && !h.at.turn ? 0 : Phaser.Math.Clamp(step(h.at.y, dy), 0, l.floor.h - z.h) });
     if (h.id !== undefined && !this.stored) this.commit();
   }
   /** La planta de al lado, si la casa tiene dos. */

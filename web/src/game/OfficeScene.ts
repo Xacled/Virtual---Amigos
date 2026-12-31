@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { type AvatarLook, GUESTS, type HomeClaim, type HomeId, type Thing, HOME_LIST, HOUSES, homeAt, homeOf, ALL_ROOMS, CITY, CITY_BUS, DISCO_FLOOR, CITY_GATE, type CityRoomId, FRONTS, THEATRE, venueAt, venueOf, DANCE_FLOOR, DESKS, DROPS, type DeskClaim, type Emote, ENTRANCE, FLOORS, type Facing, type FloorId, LIFT, NEW_BACK, NEW_GATE, PROPS, type Portal, type Prop, REACTIONS, type RoomId, SCREENS, SEATS, type Seat, type Screen, THINGS, type Tile, buildWalkable, seatBy, findPath, floorAt, inDisco, isDance, npcLabel, portalFrom, placeName, roomAt, PLACES } from '@la-ofi/core';
+import { type AvatarLook, GUESTS, type HomeClaim, type HomeId, type Thing, HOME_LIST, HOUSES, homeAt, homeOf, ALL_ROOMS, CITY, CITY_BUS, DISCO_FLOOR, CITY_GATE, type CityRoomId, FRONTS, THEATRE, venueAt, venueOf, venueOpen, DANCE_FLOOR, DESKS, DROPS, type DeskClaim, type Emote, ENTRANCE, FLOORS, type Facing, type FloorId, LIFT, NEW_BACK, NEW_GATE, PROPS, type Portal, type Prop, REACTIONS, type RoomId, SCREENS, SEATS, type Seat, type Screen, THINGS, type Tile, buildWalkable, seatBy, findPath, floorAt, inDisco, isDance, npcLabel, portalFrom, placeName, roomAt, PLACES } from '@la-ofi/core';
 import { CityLife } from './CityLife';
 import { NewTown } from './NewTown';
 import { Pet } from './Pet';
@@ -47,6 +47,8 @@ const ARMREST = new Set(['sofaRed', 'sofaTeal', 'bench']);
 const BAR = 100;
 const middleOf = (f: FloorId) => { const { view: v } = siteOf(f); return { x: v.x + v.w / 2, y: v.y + v.h / 2 }; }, MIDDLE = middleOf(1);
 /** Lo que está dibujado en tiras, cada una con su profundidad, para que la gente pase por detrás y por delante. */
+/** Puntos del cuerpo que no pueden tocar nada, también en el medio de cada lado: hay muebles más angostos que una persona. */
+const BODY = [-0.3, 0, 0.3].flatMap((a) => [0, -0.3, -0.6].map((b) => [a, b] as const));
 const strips = (s: Sprite, originX: number): [x: number, w: number][] => {
   // Todos los cortes caen en las mismas columnas del mundo: así dos cosas pegadas se comparan siempre en el mismo punto.
   const out: [number, number][] = [], start = (((originX - s.ox) % STRIP) + STRIP) % STRIP;
@@ -553,7 +555,7 @@ export class OfficeScene extends Phaser.Scene {
 
   /* ───────── Muñecos ───────── */
   /** Si el cuerpo entra ahí. Los pies se dibujan 0.3 más atrás de y, así que el lugar que ocupa va centrado en ese punto. */
-  private free(x: number, y: number) { const lay = this.decor.layoutAt(x); return [[-0.3, 0], [0.3, 0], [-0.3, -0.6], [0.3, -0.6]].every(([a, b]) => (lay ? lay.open(x + a, y + b) : this.walk[Math.floor(y + b)]?.[Math.floor(x + a)])); }
+  private free(x: number, y: number) { const lay = this.decor.layoutAt(x); return BODY.every(([a, b]) => (lay ? lay.open(x + a, y + b) : venueOpen(x + a, y + b) ?? this.walk[Math.floor(y + b)]?.[Math.floor(x + a)])); }
   private get avatar() { return this.meId ? this.players.get(this.meId) : undefined; }
   private open(x: number, y: number) { return !!this.walk[Math.floor(y)]?.[Math.floor(x)]; }
 
