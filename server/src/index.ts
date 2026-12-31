@@ -19,8 +19,13 @@ app.http.on('error', (e: NodeJS.ErrnoException) => {
 });
 app.http.listen(Number(PORT), HOST, () => console.log(`LA OFI  http://${HOST === '127.0.0.1' ? 'localhost' : HOST}:${PORT}`));
 
+/** Cómo está el juego: hora, cuánto lleva prendido, cuánta gente hay y cuánta memoria usa. Sirve para saber por qué se cortó. */
+const note = (what: string) => console.log(`[${new Date().toISOString()}] ${what} · prendido ${Math.round(process.uptime() / 60)} min · ${app.online} conectados · ${Math.round(process.memoryUsage().rss / 1048576)} MB`);
+if (RENDER) { note('Prendido'); setInterval(() => { if (app.online) note('Sigue'); }, 10 * 60_000).unref(); }
+process.on('uncaughtExceptionMonitor', (e) => { note('Se cae por un error'); console.error(e); });
+
 let closing = false;
 for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, async () => {
-  if (closing) return; closing = true;
+  if (closing) return; closing = true; if (RENDER) note(`Pidieron apagarlo (${s})`);
   await app.close(); process.exit(0);
 });

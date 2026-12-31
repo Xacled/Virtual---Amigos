@@ -195,6 +195,8 @@ export async function createApp({ rooms, webDir, allowedOrigins = [], behindProx
 
   return {
     http,
+    /** Cuántas personas hay conectadas. */
+    get online() { return wss.clients.size; },
     async close() {
       clearInterval(ticker); clearInterval(saver); clearInterval(pinger);
       const open = [...live.keys()];
