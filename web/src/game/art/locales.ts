@@ -31,6 +31,13 @@ function arch(p: Px, x: number, y: number, w: number, h: number) {
 }
 /** Aplique de pared, con su luz. */
 const sconce = (p: Px, x: number, y: number, c: string = C.gold) => p.r(x - 7, y - 9, 14, 20, 'rgba(255,214,130,.10)').r(x - 5, y - 6, 10, 14, 'rgba(255,214,130,.14)').r(x - 2, y - 3, 4, 6, C.cream).r(x - 3, y + 3, 6, 1.4, c).r(x - 1, y + 4.4, 2, 3, dark(c, 0.3));
+/** El dibujo de un afiche, de 21 × 23: dorado = el espacio, coral = el monstruo, celeste = la de amor. */
+function film(p: Px, x: number, y: number, c: string) {
+  const ball = (a: number, b: number, r: number, d: string, ry = r) => { for (let j = -ry; j < ry; j += 1 / K) { const w = r * Math.sqrt(Math.max(0, 1 - (j / ry) ** 2)); p.r(x + a - w, y + b + j, w * 2, 0.4, d); } };
+  if (c === C.gold) { for (let i = 0; i < 16; i++) p.r(x + 1.5 + ((i * 7.3) % 18), y + 1.5 + ((i * 4.7) % 19), 0.7, 0.7, C.cream); ball(10.5, 11, 6, C.amber); ball(9.5, 9.8, 4.2, C.gold); p.r(x + 1.5, y + 11, 18, 1.2, C.cream).r(x + 3, y + 12.2, 15, 0.8, C.coral); }
+  else if (c === C.coral) { ball(10.5, 15, 8, '#6cba5e', 10); ball(10.5, 10.5, 3.6, C.cream); ball(10.5, 11, 1.8, C.ink); p.r(x + 5, y + 17, 11, 3, C.ink); for (let i = 0; i < 4; i++) p.r(x + 5.6 + i * 2.7, y + 17, 1.4, 1.4, C.cream); p.r(x + 4, y + 3.4, 1.4, 4, '#6cba5e').r(x + 15.6, y + 3.4, 1.4, 4, '#6cba5e'); }
+  else { p.r(x, y + 12, 21, 11, C.pink); ball(10.5, 13, 6.4, C.gold); p.r(x, y + 14, 21, 9, '#4b6fb8'); for (let i = 0; i < 4; i++) p.r(x + 6 + i, y + 15.6 + i * 1.8, 9 - i * 2, 0.7, C.cream); ball(8, 7, 2.8, C.coral); ball(13, 7, 2.8, C.coral); for (let j = 0; j < 5.4; j += 0.4) p.r(x + 5.3 + j, y + 8 + j, 10.4 - j * 2, 0.5, C.coral); }
+}
 /** Tubo de luz de colores. */
 const tube = (p: Px, x: number, y: number, w: number, h: number, c: string) => p.r(x - 2, y - 2, w + 4, h + 4, `${c}22`).r(x - 1, y - 1, w + 2, h + 2, `${c}44`).r(x, y, w, h, c).r(x + 0.4, y + 0.4, Math.max(0.4, w - 0.8), Math.max(0.4, h - 0.8), lite(c, 0.45));
 
@@ -56,7 +63,7 @@ const LOOKS: Record<CityRoomId, Look> = {
       for (let x = from; x < w; x += 24) p.r(x, 5, 24, 5, '#93304a').r(x, 10, 24, 1, C.gold).blob(x + 2, 6, 20, 9, '#93304a');
       // El hall: pared clara con molduras, afiches y apliques.
       p.r(0, 0, from, h, '#c98a5a').r(0, 0, from, 9, '#93304a').r(0, 9, from, 1.4, C.gold); dots2(p, from, h); p.r(0, h - 24, from, 24, '#6a2439').r(0, h - 25, from, 1.4, C.gold).r(from - 2, 0, 2, h, C.gold);
-      for (const [y, c, d] of [[17.3, C.navy, C.gold], [15, C.pine, C.coral], [12.9 + 0.3, C.plum, C.sky]] as const) { const x = u(y); if (x < 2 || x > from - 26) continue; p.r(x - 1, 30, 26, 38, C.ink).r(x, 31, 24, 36, C.gold).r(x + 1.4, 32.4, 21, 33, c).blob(x + 6, 38, 12, 12, d).r(x + 4, 55, 16, 2, C.cream).r(x + 6, 59, 12, 1, C.bone); }
+      for (const [y, c, d] of [[17.3, C.navy, C.gold], [15, C.pine, C.coral], [12.9 + 0.3, C.plum, C.sky]] as const) { const x = u(y); if (x < 2 || x > from - 26) continue; p.r(x - 1, 30, 26, 38, C.ink).r(x, 31, 24, 36, C.gold).r(x + 1.4, 32.4, 21, 33, c); film(p, x + 1.4, 32.4, d); p.r(x + 4, 57, 16, 2, C.cream).r(x + 6, 61, 12, 1, C.bone); }
     },
   },
   disco: {
