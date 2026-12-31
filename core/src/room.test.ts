@@ -439,3 +439,16 @@ test('mesero: una bandeja de tres platos, cada uno a su mesa, con tope por día'
 test('a la puerta del restaurante se llega derecho, sin rodear mesas', () => {
   const walk = buildWalkable(), { out } = venueOf('resto'); for (let y = out.y; y < out.y + 9; y++) for (const x of [out.x, out.x + 1]) assert.ok(walk[y][x], `tapado en ${x - CITY},${y}`);
 });
+test('en la cama grande se acuestan dos, no tres; si la guardan, se paran al lado', () => {
+  const people = new People(), r = Room.fresh('ABC234', 'Prueba', people), h = homeOf('kCasah'), at = { x: h.door.x + 0.5, y: h.door.y + 0.5 }, ids = ['a', 'b', 'c'];
+  for (const id of ids) enter(r, id, at); people.get('o-a')!.coins = 1000;
+  const act = (id: string, m: unknown) => r.handle(id, parseMessage(m) as Parameters<Room['handle']>[1], 0, 0), who = (id: string) => r.list().find((q) => q.id === id)!, items = () => r.state.homes[0].items!;
+  act('a', { type: 'work.home', home: h.id }); for (const id of ids) act(id, { type: 'player.move', x: h.inside.x + 0.5, y: h.inside.y + 0.5, facing: 'up', moving: false });
+  const spot = roomFor(h.id, items(), 'camaA', 1, { x: 4, y: 3 }, undefined, 0)!; assert.equal(act('a', { type: 'work.put', kind: 'camaA', at: spot }), null);
+  const seats = [...layoutOf(h.id, items()).seats].filter(([, s]) => s.bed); assert.equal(seats.length, 2);
+  const by = nearest(h.id, items(), seats[0][1].tile.x + 0.5, seats[0][1].tile.y + 0.8); for (const id of ids) for (const t of findPath(buildWalkable(r.state.homes), h.inside, by)!) act(id, { type: 'player.move', x: t.x + 0.5, y: t.y + 0.8, facing: 'up', moving: false });
+  assert.equal(act('a', { type: 'player.sit', seat: seats[0][0] }), null); assert.equal(act('b', { type: 'player.sit', seat: seats[1][0] }), null); assert.equal(who('a').seat, seats[0][0]); assert.equal(who('b').seat, seats[1][0]);
+  assert.match(act('c', { type: 'player.sit', seat: seats[1][0] })!, /ocupado/); assert.equal(who('c').seat, null);
+  assert.equal(act('a', { type: 'work.store', id: items().find((i) => i.kind === 'camaA')!.id }), null);
+  for (const id of ['a', 'b']) { assert.equal(who(id).seat, null); assert.ok(layoutOf(h.id, items()).open(who(id).x, who(id).y)); }
+});

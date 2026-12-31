@@ -1,21 +1,22 @@
 import Phaser from 'phaser';
 import { type AvatarLook, type Emote, type Facing, type Player, type Seat, TREATS, danceAt, isDance } from '@la-ofi/core';
-import { DENSITY, FOOT, FRAME_H, type Move, avatarKey, characterFrame, framesOf, tallness } from './art/character';
+import { MATTRESS, PILLOW } from './art/camas';
+import { BED_FOOT, BED_W, DENSITY, FOOT, FRAME_H, type Move, avatarKey, bedFrame, characterFrame, framesOf, tallness } from './art/character';
 import { type VoiceMark, bubbleCanvas, emojiCanvas, tagCanvas, textSize } from './art/overlays';
 import { settle } from './seating';
-import { feet } from './iso';
+import { T, depthAt, feet, iso } from './iso';
 
 /** Cuánto se lleva dibujado en este instante del juego: pasado el tope, lo que falta queda para el siguiente. */
 const spent = { tick: -1, ms: 0 }, BUDGET = 6;
 /** Los gestos que también se hacen sentado. */
 const SITTING: Partial<Record<Emote, [Move, number]>> = { laptop: ['sitLaptop', 14], happy: ['sitHappy', 5], laugh: ['sitLaugh', 7], love: ['sitHappy', 5], think: ['sitThink', 3], wow: ['sitWow', 6], angry: ['sitAngry', 3], sad: ['sitSad', 3] };
 /** Cada cuadro de un movimiento se dibuja la primera vez que hace falta. `now` = lo que se ve mientras tanto. */
-function ensureFrame(scene: Phaser.Scene, id: string, facing: Facing, move: Move, frame: number, now?: string) {
+function ensureFrame(scene: Phaser.Scene, id: string, facing: Facing, move: string, frame: number, now?: string, draw = () => characterFrame(id, facing, move as Move, frame)) {
   const key = `char-${id}-${facing}-${move}-${frame}`;
   if (scene.textures.exists(key)) return key;
   const tick = scene.game.loop.frame; if (spent.tick !== tick) { spent.tick = tick; spent.ms = 0; }
   if (now && spent.ms > BUDGET) return now;
-  const from = performance.now(), t = scene.textures.addCanvas(key, characterFrame(id, facing, move, frame))!;
+  const from = performance.now(), t = scene.textures.addCanvas(key, draw())!;
   // El muñeco tiene más detalle que el mapa: con suavizado se ve bien en cualquier acercamiento.
   if (scene.cameras.main.zoom % DENSITY) t.setFilter(Phaser.Textures.FilterMode.LINEAR);
   spent.ms += performance.now() - from;
@@ -69,6 +70,8 @@ export class PlayerActor {
   /** Lo que tiene en la mano: el paquete o la caña. */
   private gear: Phaser.GameObjects.Image;
   private t = Math.random() * 10;
+  /** Acostado se dibuja en tiras, igual que la cama: así lo que hay al lado lo tapa donde corresponde. */
+  private lying: { strips: Phaser.GameObjects.Sprite[]; zzz: Phaser.GameObjects.Image } | null = null;
 
   constructor(private scene: Phaser.Scene, public data: Player) {
     this.x = data.x; this.y = data.y; this.facing = data.facing;
@@ -89,6 +92,7 @@ export class PlayerActor {
   sit(seat: number) { const s = PlayerActor.seatOf(seat); if (!s) return; this.x = s.tile.x + 0.5; this.y = s.tile.y + 0.8; this.facing = s.facing; this.moving = false; this.seated = true; }
   render(dt: number, mark: VoiceMark, mine = false) {
     this.t += dt;
+    const bed = this.seated && this.data.seat !== null ? PlayerActor.seatOf(this.data.seat) : undefined; if (bed?.bed) return this.sleep(bed, mark, mine); if (this.lying) this.rise();
     const { emote, name, job, treat } = this.data, bubble = job === 'bite' ? '❗' : this.data.bubble, at = feet(this.x, this.y - 0.3), { depth } = at;
     // Sentado, cada mueble tiene su altura y su lugar donde apoyarse.
     const chair = this.seated && this.data.seat !== null ? PlayerActor.seatOf(this.data.seat) : undefined, on = chair && settle(chair), side = chair && (chair.facing === 'left' || chair.facing === 'right') ? -1 : 1;
@@ -127,8 +131,31 @@ export class PlayerActor {
     this.tag.img.setScale(px).setPosition(x, above).setDepth(9550 + y);
     this.topY = above - this.tag.img.height * px;
   }
+  /** En la cama: tapado hasta los hombros. Si habla o hace un gesto, abre los ojos. */
+  private sleep({ bed, on, spot, facing }: Seat, mark: VoiceMark, mine: boolean) {
+    const { x: bx, y: by, w, h } = bed!, lane = spot![0] + 0.5, k = PILLOW / T, at = facing === 'down' ? iso(bx + lane, by + k) : facing === 'up' ? iso(bx + lane, by + h - k) : facing === 'right' ? iso(bx + k, by + lane) : iso(bx + w - k, by + lane);
+    const x = (this.sx = Math.round(at.x)), y = (this.sy = Math.round(at.y - MATTRESS)), { bubble, emote, name } = this.data, awake = !!(bubble || emote), frame = Math.floor(this.t * 2.5) % 8;
+    if (!this.lying) {
+      if (!this.scene.textures.exists('label-zzz')) this.scene.textures.addCanvas('label-zzz', emojiCanvas('💤'));
+      this.lying = { strips: Array.from({ length: Math.ceil(BED_W / T) + 1 }, () => this.scene.add.sprite(0, 0, 'shadow').setOrigin(0.5, 1 - BED_FOOT / FRAME_H).setScale(1 / DENSITY)), zzz: this.scene.add.image(0, 0, 'label-zzz') };
+      for (const o of [this.body, this.shadow, this.cast, this.mirror, this.gear]) o.setVisible(false);
+    }
+    const { strips, zzz } = this.lying, tint = PlayerActor.light(this.x, this.y)?.tint ?? 0xffffff, key = ensureFrame(this.scene, this.look, facing, `${on}-${awake ? 'awake' : 'sleep'}`, frame, strips[0].texture.key === 'shadow' ? undefined : strips[0].texture.key, () => bedFrame(this.look, facing, on!, awake, frame));
+    // Cada tira cae en las mismas columnas que las de la cama, y va justo encima de ella.
+    const left = x - BED_W / 2, first = Math.floor(left / T) * T, o = iso(bx, by), base = depthAt(bx, by), W = w * T, D = h * T;
+    strips.forEach((s, i) => {
+      const from = Math.max(left, first + i * T), to = Math.min(left + BED_W, first + (i + 1) * T); s.setVisible(to > from && !this.hidden); if (to <= from) return;
+      const col = first + i * T + T / 2 - o.x, front = (W + D - Math.abs(Math.max(-D, Math.min(W, col)) - (W - D))) / 2;
+      s.setTexture(key).setPosition(x, y).setTint(tint).setCrop((from - left) * DENSITY, 0, (to - from) * DENSITY, FRAME_H * DENSITY).setDepth(base + front - 2.6 + spot![0] * 0.1);
+    });
+    const px = 1 / this.scene.cameras.main.zoom, rise = (this.t * 0.45) % 1, top = y - 13;
+    zzz.setVisible(!awake && !this.hidden).setScale(0.26 + rise * 0.12).setPosition(x + 7 + rise * 3, y - 11 - rise * 9).setAlpha(Math.min(1, (1 - rise) * 2.2, rise * 5)).setDepth(9500 + y);
+    this.tag.set(name && !PlayerActor.bare ? `${mark}${mine ? '+' : ''}|${name}` : ''); this.bubble.set((!PlayerActor.bare && bubble) || ''); this.bubble.img.setScale(px).setPosition(x, top).setDepth(9600 + y);
+    const above = top - (bubble ? (this.bubble.img.height + 2) * px : 1); this.tag.img.setScale(px).setPosition(x, above).setDepth(9550 + y); this.topY = above - this.tag.img.height * px;
+  }
+  private rise() { if (!this.lying) return; for (const s of this.lying.strips) s.destroy(); this.lying.zzz.destroy(); this.lying = null; }
   /** Lo que se dibuja de esta persona y puede quedar delante de una ventana encendida. */
   get parts() { return [this.body, this.gear]; }
   hit(wx: number, wy: number) { return Math.abs(wx - this.sx) <= 10 && wy <= this.sy + 2 && wy >= this.sy - 34; }
-  destroy() { for (const o of [this.body, this.shadow, this.cast, this.mirror, this.gear, this.tag, this.bubble]) o.destroy(); }
+  destroy() { this.rise(); for (const o of [this.body, this.shadow, this.cast, this.mirror, this.gear, this.tag, this.bubble]) o.destroy(); }
 }

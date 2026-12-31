@@ -1,4 +1,5 @@
 import { AVATAR_DEFAULTS, type AvatarLook, type Facing } from '@la-ofi/core';
+import { BEDDING, PILLOW } from './camas';
 import { DANCE_MOVES } from './dances';
 import { C } from './palette';
 import { type Paint, type Part, type Stamp, type V3, ball, box, column, limb, render, turn } from './solid';
@@ -167,6 +168,29 @@ export function characterView(id: string, yaw: number, move: Move, frame: number
   render(c.getContext('2d', { willReadFrequently: true })!, 0, VIEW, parts, yaw + (pose.spin ?? 0), stamps);
   return c;
 }
+
+/** Ancho del dibujo de quien duerme: acostado entra más de costado que de alto. */
+export const BED_W = 60;
+/** Acostado y tapado, con la cabeza en la almohada. `facing` = hacia dónde van los pies; el medio de la almohada cae en el lugar de los pies de siempre. */
+export function bedFrame(id: string, facing: Facing, kind: string, awake: boolean, frame: number): HTMLCanvasElement {
+  const look = LOOKS[id], { c, fold, white, dot, board } = BEDDING[kind], canvas = document.createElement('canvas'), breath = wave(frame / 8) * 0.25, beard = look.extra === 'beard' || look.extra === 'mustache'; canvas.width = BED_W * DENSITY; canvas.height = FRAME_H * DENSITY;
+  // Para dormir se saca el gorro y lo que lleva encima.
+  const k: Look = { ...look, extra: beard ? look.extra : 'none', more: 'none', outfit: look.outfit === 'space' || look.outfit === 'dino' ? 'pajama' : look.outfit }, body = build(k, awake ? { mouth: 'smile', face: 'happy', hands: REST } : { blink: true, face: 'calm', hands: REST });
+  const head = ANKLE + (HEAD - ANKLE) * k.tall - (HEAD - SHOULDER) * (k.tall - 1), start = fold * Math.SQRT2, end = head + 1, r = 7.2 * Math.max(1, k.wide * 0.96), tall = 7.4 * Math.max(1, k.deep * 0.9) + breath, over = 1.6;
+  /** La almohada levanta la cabeza. */
+  const rest = (y: number) => 3.4 + 3 * Math.max(0, Math.min(1, (8.5 - y) / 4)), lie = ([x, y, z]: V3): V3 => [x, head - z, y];
+  const parts = body.parts.filter((p) => p.group !== G.legL && p.group !== G.legR).map((p): Part => { const q = turn(p, [0, 0, 0], 0, -Math.PI / 2), y = q.c[1] + head, own = p.paint, up = rest(y); return { ...q, c: [q.c[0], y, q.c[2] + up], paint: (u, v, w) => (y + q.axes[0][1] * u + q.axes[1][1] * v + q.axes[2][1] * w > start + 0.6 ? null : typeof own === 'string' ? own : own(u, v, w)) }; });
+  // El bulto de la manta: el doblez blanco y el color de esa cama, con unos pliegues.
+  const long = (end - start - 3) / 2, mid = start + long, quilt = (x: number, h: number, y: number) => (h * tall < over ? null : y - start < white * Math.SQRT2 ? '#f4efe6' : dot && (Math.floor(x * 2.4 + 20) * 3 + Math.floor(y * 0.45)) % 5 === 0 && Math.hypot(((x * 2.4 + 20) % 1) - 0.5, ((y * 0.45) % 1) - 0.5) < 0.24 ? dot : c), crease = (x: number, h: number, y: number) => (h > 0.2 && Math.abs(Math.abs(x) - 0.35 - Math.sin(y * 0.4) * 0.12) < 0.035 && y > start + 9 ? -1 : 0);
+  parts.push({ kind: 'tube', c: [0, mid, 0], axes: [[r, 0, 0], [0, 0, tall], [0, long, 0]], taper: 0.86, group: 90, paint: (x, h, y) => (y < -0.995 ? (h * tall < over ? null : '#e4dccf') : quilt(x, h, mid + y * long)), fold: (x, h, y) => crease(x, h, mid + y * long) }, ball([0, mid + long, 0], [r * 0.86, 4.4, tall * 0.86], (x, y, h) => (h * 0.86 * tall < over ? null : quilt(x, h, mid + long + y)), 90));
+  const stamps = body.stamps.map((s): Stamp => { const at = lie(s.at); return { ...s, at: [at[0], at[1], at[2] + rest(at[1])], n: [s.n[0], -s.n[2], s.n[1]] }; });
+  render(canvas.getContext('2d', { willReadFrequently: true })!, 0, { ...VIEW, w: BED_W, foot: BED_FOOT }, parts, { down: -1, right: 1, up: 3, left: -3 }[facing] * (Math.PI / 4), stamps, Math.PI / 6);
+  // Con la cabecera del lado de la cámara, lo que queda detrás de ella no se ve.
+  if (facing === 'up' || facing === 'left') { const g = canvas.getContext('2d')!, near = PILLOW - 2.4; for (let i = 0; i < canvas.width; i++) { const u = (i + 0.5) / DENSITY - BED_W / 2, s = near + (facing === 'up' ? u : -u), y = FRAME_H - BED_FOOT + near / 2 + s / 2 - board; g.clearRect(i, Math.round(y * DENSITY), 1, canvas.height); } }
+  return canvas;
+}
+/** Lugar debajo de la almohada, para los pies que vienen hacia la cámara. */
+export const BED_FOOT = 22;
 
 /** Una cosa sola, sin el muñeco: para elegirla o para la tienda. Devuelve el dibujo recortado a su tamaño. */
 export type Item = 'style' | 'outfit' | 'pants' | 'shoes' | 'extra' | 'more';

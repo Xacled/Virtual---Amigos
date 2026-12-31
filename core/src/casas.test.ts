@@ -30,3 +30,14 @@ test('los muebles achicados se arriman a su pared al abrir una sala vieja, y lo 
   assert.deepEqual(one('plant', at(f.w - 1.5, 3)), at(f.w - 1.5, 3)); assert.deepEqual(one('heladera', at(f.w - 1.5, 3, 1)), at(f.w - 1.5, 3, 1));
   for (const { id } of HOME_LIST) { const once = refit(id, STOCK[id]); assert.equal(refit(id, once), once); assert.ok(once.every((i) => i.at)); }
 });
+test('en cada cama hay un lugar por cuadro de ancho, en su lado, y siempre se llega desde el piso', () => {
+  const h = HOME_LIST[0], f = h.levels[0].floor;
+  for (const [kind, w] of [['camaA', 2], ['camaB', 2], ['camaC', 2], ['camaEstrellas', 1], ['camaFlores', 1]] as const) for (const turn of [0, 1, 2, 3] as const) {
+    const at = { level: 1 as const, x: 5, y: 3, turn }; assert.equal(cantPut(h.id, [], kind, at), null, `${kind} ${turn}`);
+    const { seats, open } = layoutOf(h.id, [{ id: 1, kind, at }]), all = [...seats.values()]; assert.equal(all.length, w); assert.equal(new Set(all.map((s) => `${s.tile.x},${s.tile.y}`)).size, w);
+    for (const { tile, bed, facing } of all) {
+      assert.equal(facing, (['down', 'left', 'up', 'right'] as const)[turn]); assert.deepEqual(bed, { x: f.x + 5, y: f.y + 3, w: turn % 2 ? 3 : w, h: turn % 2 ? w : 3 });
+      assert.ok(tile.x >= bed!.x && tile.x < bed!.x + bed!.w && tile.y >= bed!.y && tile.y < bed!.y + bed!.h); assert.ok(!open(tile.x + 0.5, tile.y + 0.5), 'no se camina por encima');
+    }
+  }
+});

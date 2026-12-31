@@ -1,4 +1,5 @@
 import { C } from '../palette';
+import { BEDDING } from '../camas';
 import { type Cloth, type M, book, couch, couchBack, couchFront, glass, leaves, monitor, mug, plate, pot, table } from './indoor';
 import { type Art, type Kit, type Model, art, dk, wood } from './kit';
 
@@ -62,8 +63,8 @@ export const HOGAR: M = {
   } },
 
   /* Dormitorio */
-  camaEstrellas: single('#3f4f94', (a) => { for (let i = 0; i < 15; i++) { const x = 1.4 + ((i * 5.3) % 11.6), y = 5 + i * 1.7; a.r(x, y + 0.5, 1.5, 0.5, '#ffe08a').r(x + 0.5, y, 0.5, 1.5, '#ffe08a'); } a.o(9.6, 15, 2.5, 2.5, '#fff3c4').o(10.8, 14.2, 2.1, 2.1, '#3f4f94'); }),
-  camaFlores: single('#e79ab4', (a) => { for (let i = 0; i < 9; i++) { const x = 2.6 + ((i * 4.7) % 9.6), y = 6 + i * 2.7; for (const [u, v] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) a.o(x + u, y + v, 0.8, 0.8, '#fff4f0'); a.o(x, y, 0.7, 0.7, C.gold); } }),
+  camaEstrellas: single(BEDDING.camaEstrellas.c, (a) => { for (let i = 0; i < 15; i++) { const x = 1.4 + ((i * 5.3) % 11.6), y = 5 + i * 1.7; a.r(x, y + 0.5, 1.5, 0.5, '#ffe08a').r(x + 0.5, y, 0.5, 1.5, '#ffe08a'); } a.o(9.6, 15, 2.5, 2.5, '#fff3c4').o(10.8, 14.2, 2.1, 2.1, '#3f4f94'); }),
+  camaFlores: single(BEDDING.camaFlores.c, (a) => { for (let i = 0; i < 9; i++) { const x = 2.6 + ((i * 4.7) % 9.6), y = 6 + i * 2.7; for (const [u, v] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) a.o(x + u, y + v, 0.8, 0.8, '#fff4f0'); a.o(x, y, 0.7, 0.7, C.gold); } }),
   tocador: { w: 32, h: 42, draw: (k) => {
     k.legs(2, 2.6, 28, 10, 5, '#d8c2c8', 1.8).box(1.4, 2, 4.6, 29.2, 11, 8, '#f3e6ea', { s: art(29.2, 8, '#f3e6ea', (a) => { for (const x of [1, 10.2, 19.4]) drawers(a, x, 1, 8.6, 6.8, '#fff6f8'); }) }).soft(0.8, 1.4, 12.6, 30.4, 12.4, 1.4, '#e9d3da', 0.5);
     k.box(8, 2, 14, 16, 1.6, 21, C.gold, { s: art(16, 21, C.gold, (a) => a.r(1.4, 1.4, 13.2, 18.2, '#a9dcea').line(3, 12, 9, 3, '#eefaff', 0.9).line(3, 15, 6.4, 9.8, '#eefaff', 0.5).r(1.4, 14.6, 13.2, 5, '#8fc4da')) }).soft(12, 1.8, 34.4, 8, 2, 2.4, C.gold, 0.9);

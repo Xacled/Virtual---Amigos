@@ -16,12 +16,14 @@ export interface Piece {
   sit?: boolean;
   /** Dónde empieza ese lugar dentro del dibujo, que siempre se hace sobre cuadros enteros. */
   pad?: [x: number, y: number];
+  /** Una cama: se acuesta una persona por cuadro de ancho. */
+  bed?: true;
   /** Para qué sirve, además de verse bien. */
   use?: { kind: 'coffee' | 'water' | 'snack' | 'bar' | 'home'; label: string };
 }
 const ALL: Turn[] = [0, 1, 2, 3], TWO: Turn[] = [0, 3], ONE: Turn[] = [0];
 const p = (shelf: Shelf, name: string, price: number, w = 1, h = 1, turns = ALL, more: Partial<Piece> = {}): Piece => ({ name, price, shelf, w, h, turns, on: 'floor', ...more });
-const seat = { sit: true }, wall = (name: string, price: number, w = 1): Piece => ({ name, price, shelf: 'pared', w, h: 1, turns: TWO, on: 'wall' });
+const seat = { sit: true }, bed = { bed: true as const }, wall = (name: string, price: number, w = 1): Piece => ({ name, price, shelf: 'pared', w, h: 1, turns: TWO, on: 'wall' });
 
 export const RUG_COLORS = { rojo: ['#c4554f', '#f6dcb8'], azul: ['#3f6f9c', '#cfe0f0'], verde: ['#37917a', '#c9efd9'], violeta: ['#6a4a9c', '#d9c8f2'], dorado: ['#d99a34', '#fff0d2'], vino: ['#8f2f38', '#e8c890'], gris: ['#5d5468', '#e8c890'], salvia: ['#6e8f7c', '#f6ecd6'] } as const;
 export type RugColor = keyof typeof RUG_COLORS;
@@ -37,9 +39,9 @@ export const PIECES: Record<string, Piece> = {
   ratona: p('mesas', 'Mesa baja', 35, 2, 1, TWO), mesa: p('mesas', 'Mesa con mantel', 40, 2, 1, TWO), reading: p('mesas', 'Mesa de lectura', 70, 4, 1, TWO),
   mesaRedonda: p('mesas', 'Mesa redonda', 30, 1, 1, ONE), mesaGrande: p('mesas', 'Mesa familiar', 110, 3, 2, TWO), escritorio: p('mesas', 'Escritorio', 95, 2), escritorioGamer: p('mesas', 'Escritorio gamer', 220, 2),
   consola: p('mesas', 'Mesita de entrada', 30, 1, 1, ALL, { use: { kind: 'home', label: 'Opciones de tu casa' } }), trophy: p('mesas', 'Mueble con trofeo', 60, 2), bar: p('mesas', 'Barra de bar', 260, 5, 1, ALL, { use: { kind: 'bar', label: 'Tomar una bebida' } }),
-  camaA: p('dormitorio', 'Cama azul', 120, 2, 3), camaB: p('dormitorio', 'Cama roja', 120, 2, 3), camaC: p('dormitorio', 'Cama verde', 120, 2, 3),
+  camaA: p('dormitorio', 'Cama azul', 120, 2, 3, ALL, bed), camaB: p('dormitorio', 'Cama roja', 120, 2, 3, ALL, bed), camaC: p('dormitorio', 'Cama verde', 120, 2, 3, ALL, bed),
   velador: p('dormitorio', 'Mesita de noche', 30), ropero: p('dormitorio', 'Armario', 110, 2), comoda: p('dormitorio', 'Cómoda', 90, 2),
-  camaEstrellas: p('dormitorio', 'Cama de estrellas', 80, 1, 3), camaFlores: p('dormitorio', 'Cama de flores', 80, 1, 3), tocador: p('dormitorio', 'Tocador', 100, 2), perchero: p('dormitorio', 'Perchero', 30, 1, 1, ONE),
+  camaEstrellas: p('dormitorio', 'Cama de estrellas', 80, 1, 3, ALL, bed), camaFlores: p('dormitorio', 'Cama de flores', 80, 1, 3, ALL, bed), tocador: p('dormitorio', 'Tocador', 100, 2), perchero: p('dormitorio', 'Perchero', 30, 1, 1, ONE),
   heladera: p('cocina', 'Refrigerador', 110, 1, 1, ALL, { use: { kind: 'water', label: 'Tomar algo fresco' } }), mesada: p('cocina', 'Lavaplatos y cafetera', 100, 2, 1, ALL, { use: { kind: 'coffee', label: 'Tomar un café' } }), horno: p('cocina', 'Horno', 90), isla: p('cocina', 'Isla de cocina', 120, 2), alacena: p('cocina', 'Alacena', 95, 2), lavadora: p('cocina', 'Lavadora', 85), microondas: p('cocina', 'Mueble con microondas', 65),
   water: p('cocina', 'Dispensador de agua', 40, 1, 1, ALL, { use: { kind: 'water', label: 'Tomar agua' } }), popcorn: p('cocina', 'Máquina de palomitas', 90, 1, 1, ALL, { use: { kind: 'snack', label: 'Comer palomitas' } }),
   banera: p('bano', 'Bañera', 130, 2), inodoro: p('bano', 'Inodoro', 45), lavabo: p('bano', 'Lavabo con espejo', 60),

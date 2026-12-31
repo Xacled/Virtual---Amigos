@@ -604,11 +604,13 @@ export class OfficeScene extends Phaser.Scene {
     const store = this.storeAt(front); if (store >= 0) { const t = THINGS[store], to = this.beside(t); if (to) this.go(to, { type: 'thing', index: store, label: t.label }); return; }
     const house = this.houseAt(at, front); if (house) { const i = THINGS.findIndex((t) => t.home === house); this.go(homeOf(house).door, { type: 'thing', index: i, label: THINGS[i].label }); return; }
     const desk = DESKS.find((d) => hit((p) => p.x >= d.x && p.x < d.x + 3 && p.y >= d.y && p.y < d.y + 1));
-    const chair = this.seatsAt(at.x).find(([, s]) => (desk ? s.desk === desk.id : hit((p) => p.x >= s.tile.x && p.x < s.tile.x + 1 && p.y >= s.tile.y && p.y < s.tile.y + 1)));
+    // En una cama vale tocar cualquier parte: va al lado libre que quede más cerca.
+    const busy = new Set(this.bridge.store.players.map((p) => p.seat)), lanes = this.seatsAt(at.x).filter(([, { bed: b }]) => b && hit((p) => p.x >= b.x && p.x < b.x + b.w && p.y >= b.y && p.y < b.y + b.h)).sort(([a, p], [b, q]) => +busy.has(a) - +busy.has(b) || Math.hypot(p.tile.x + 0.5 - at.x, p.tile.y + 0.5 - at.y) - Math.hypot(q.tile.x + 0.5 - at.x, q.tile.y + 0.5 - at.y));
+    const chair = lanes[0] ?? this.seatsAt(at.x).find(([, s]) => (desk ? s.desk === desk.id : hit((p) => p.x >= s.tile.x && p.x < s.tile.x + 1 && p.y >= s.tile.y && p.y < s.tile.y + 1)));
     if (chair) {
       const [id, { tile: c }] = chair; if (id === this.seat || GUESTS.has(id)) return; if (!homeAt(c.x) && Number.isInteger(c.x) && Number.isInteger(c.y)) return this.go(c, this.seatTarget(id));
       // Se acerca por el lado que le quede más a mano.
-      const me = this.avatar, by = this.around(c.x + 0.5, c.y + 0.5), next = by.filter((q) => q.d < 1.2), steps = (q: Tile) => findPath(this.walk, { x: Math.floor(me.x), y: Math.floor(me.y) }, q)?.length ?? Infinity;
+      const me = this.avatar, by = this.around(c.x + 0.5, c.y + 0.5, chair[1].bed ? 2.7 : 1.6), next = by.filter((q) => q.d < 1.2), steps = (q: Tile) => findPath(this.walk, { x: Math.floor(me.x), y: Math.floor(me.y) }, q)?.length ?? Infinity;
       const to = (next.length ? next : by).map((q) => ({ q, n: steps(q) })).sort((a, b) => a.n - b.n)[0]; if (to && to.n < Infinity) this.go(to.q, this.seatTarget(id)); return;
     }
     if (this.open(at.x, at.y)) return this.go({ x: Math.floor(at.x), y: Math.floor(at.y) }, null);
@@ -640,7 +642,7 @@ export class OfficeScene extends Phaser.Scene {
   /* ───────── Asientos ───────── */
   private seatTarget(index: number): Target {
     const desk = this.seatOf(index)?.desk, { state, owner } = this.bridge.store, claim = desk && state?.desks.find((d) => d.desk === desk);
-    return claim && claim.owner !== owner ? { type: 'desk', desk: claim.desk, label: `Ver el puesto de ${claim.name}` } : { type: 'seat', index, label: claim ? 'Sentarte en tu puesto' : 'Sentarte' };
+    return claim && claim.owner !== owner ? { type: 'desk', desk: claim.desk, label: `Ver el puesto de ${claim.name}` } : { type: 'seat', index, label: claim ? 'Sentarte en tu puesto' : this.seatOf(index)?.bed ? 'Acostarte' : 'Sentarte' };
   }
   private leaveSeat() { if (this.seat === null) return; this.seat = null; this.seatAt = performance.now(); if (this.avatar) this.avatar.seated = false; }
   /** Se levanta hacia el lado libre que mejor coincide con la dirección pedida. */
@@ -649,7 +651,7 @@ export class OfficeScene extends Phaser.Scene {
     // Ya está en un tile libre, pero rozando el mueble: alcanza con ir al centro.
     if (this.open(x, y)) { this.leaveSeat(); this.route = [{ x, y }]; this.arrival = null; return; }
     if (homeAt(me.x)) {
-      const cy = me.y - 0.3, to = this.around(me.x, cy).map((q) => ({ q, s: ((q.x + 0.5 - me.x) * dx + (q.y + 0.5 - cy) * dy) / q.d - q.d })).sort((a, b) => b.s - a.s)[0]; if (!to) return;
+      const cy = me.y - 0.3, to = this.around(me.x, cy, this.seatOf(this.seat ?? -1)?.bed ? 2.7 : 1.6).map((q) => ({ q, s: ((q.x + 0.5 - me.x) * dx + (q.y + 0.5 - cy) * dy) / q.d - q.d })).sort((a, b) => b.s - a.s)[0]; if (!to) return;
       this.leaveSeat(); this.route = [to.q]; this.arrival = null; return;
     }
     const side = [[0, 1], [1, 0], [-1, 0], [0, -1]].filter(([a, b]) => this.open(x + a, y + b)).sort((p, q) => q[0] * dx + q[1] * dy - (p[0] * dx + p[1] * dy))[0];
@@ -861,8 +863,9 @@ export class OfficeScene extends Phaser.Scene {
       const d = Math.hypot(t.x + 0.5 - me.x, t.y + 0.8 - me.y) + 0.2, label = d < near && t.home ? this.homeLabel(t) : t.label;
       if (d < near && label) { near = d; best = { type: 'thing', index, own, label }; at = iso(t.x + 0.5, t.y + 0.5, 34); }
     });
-    this.seatsAt(me.x).forEach(([index, { tile: t }]) => {
-      const d = Math.hypot(t.x + 0.5 - me.x, t.y + 0.8 - me.y) + 0.3;
+    this.seatsAt(me.x).forEach(([index, { tile: t, bed: b, spot }]) => {
+      // De una cama cuenta el borde más cercano; y de dos lados libres, el que se tiene al lado.
+      const d = b ? Math.hypot(Math.max(b.x - me.x, 0, me.x - b.x - b.w), Math.max(b.y - me.y + 0.3, 0, me.y - 0.3 - b.y - b.h)) + 0.8 + Math.hypot(t.x + 0.5 - me.x, t.y + 0.8 - me.y) * 0.02 + spot![0] * 0.001 : Math.hypot(t.x + 0.5 - me.x, t.y + 0.8 - me.y) + 0.3;
       if (d < near && !taken.has(index)) { near = d; best = this.seatTarget(index); at = iso(t.x + 0.5, t.y + 0.5, 26); }
     });
     const d = this.drop; if (d && Math.hypot(d.x + 0.5 - me.x, d.y + 0.8 - me.y) < (d.table ? 2.2 : 2.6)) { best = { type: 'drop', label: d.table ? `Servir ${d.name}` : 'Entregar el pedido' }; at = iso(d.x + 0.5, d.y + 0.5, 34); }

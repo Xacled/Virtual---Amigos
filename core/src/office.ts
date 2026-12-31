@@ -138,7 +138,7 @@ export const PROPS: Prop[] = [
 ];
 
 /** Dónde se puede sentar alguien. desk = es la silla de un puesto. */
-export interface Seat { tile: Tile; facing: Facing; desk?: string; /** Es parte de un mueble: no lleva silla. */ on?: string; /** Qué lugar es, de cuántos tiene el mueble. */ spot?: [i: number, of: number]; /** Silla de madera en vez de la de oficina. */ chair?: 'wood' }
+export interface Seat { tile: Tile; facing: Facing; desk?: string; /** Es parte de un mueble: no lleva silla. */ on?: string; /** Qué lugar es, de cuántos tiene el mueble. */ spot?: [i: number, of: number]; /** Silla de madera en vez de la de oficina. */ chair?: 'wood'; /** Una cama, y todo lo que ocupa: ahí uno se acuesta. */ bed?: { x: number; y: number; w: number; h: number } }
 /** Muebles donde uno se puede sentar, y hacia dónde mira. */
 const SOFT: Record<string, 'up' | 'down'> = { sofaRed: 'down', sofaTeal: 'down', sofaRedUp: 'up', sofaTealUp: 'up', bench: 'down', cineUp: 'up', beanbagA: 'down', beanbagB: 'down', banco: 'down', bancoUp: 'up', grada: 'down', manta: 'down', picnic: 'down', reposeraA: 'down', reposeraB: 'down', lonaA: 'down', lonaB: 'down' };
 const softFacing = (f: Prop) => (f.kind === 'stool' ? (f.x > F2 - 50 ? 'up' : 'down') : SOFT[f.kind]);

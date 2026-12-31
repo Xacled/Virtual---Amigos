@@ -1,4 +1,5 @@
 import { C } from '../palette';
+import { BEDDING } from '../camas';
 import { type M, book, mug } from './indoor';
 import { type Kit, type Model, art, dk, wood } from './kit';
 
@@ -26,7 +27,7 @@ export const HOME: M = {
     for (let x = 1; x < 48; x += 6.4) k.box(x, 14.4, 0.5, 1, 1, 11, '#efe3cf'); for (const y of [1, 7.4]) k.box(46.2, y, 0.5, 1, 1, 11, '#efe3cf');
     k.box(0, 14, 11, 48, 1.8, 1.4, WALNUT).box(45.8, 0.4, 11, 1.8, 14, 1.4, WALNUT).box(0, 13.8, 0.4, 2, 2, 13, WALNUT);
   } },
-  camaA: bed('#4f86c8', '#f2c45a'), camaB: bed('#c4554f', '#f6dcb8'), camaC: bed('#4a9a72', '#f1e6d2'),
+  camaA: bed(BEDDING.camaA.c, '#f2c45a'), camaB: bed(BEDDING.camaB.c, '#f6dcb8'), camaC: bed(BEDDING.camaC.c, '#f1e6d2'),
   ropero: { w: 32, h: 42, draw: (k) => { k.legs(1.4, 1.4, 29, 11.4, 2, DARK).box(0.8, 1, 2, 30.4, 11.6, 36, OAK, wood(OAK)); door(k, 1.4, 14.4, 35, OAK, 12.6); door(k, 16.2, 14.4, 35, OAK, 1.8); k.soft(0, 0.4, 38, 32, 13.4, 1.8, WALNUT, 0.6).box(5, 3, 39.8, 13, 8, 4.4, '#d9a35e', { s: (_u, v) => (v > 1 && v < 1.6 ? '#a8743c' : null) }); } },
   velador: { w: 16, h: 28, draw: (k) => { k.legs(2.4, 2.4, 11.2, 10, 3, DARK).box(2, 2, 3, 12, 11, 8, WALNUT, { s: art(12, 8, WALNUT, (a) => { for (const y of [0.8, 4.4]) a.p(1, y, 10, 2.9, dk(WALNUT, 1.14)).o(6, y + 1.4, 0.6, 0.6, C.gold); }) }).soft(1.4, 1.4, 11, 13.2, 12.2, 1.2, OAK, 0.5); k.cyl(6.6, 7, 12.2, 1, 2.4, DARK).cyl(6.6, 7, 13, 5, 0.6, C.gold).cyl(6.6, 7, 17, 7, 4.4, '#ffe08a', 0.62, (_a, _z, top) => (top ? '!#fff3c4' : null)); book(k, 9.4, 8, 12.2, C.coral, 4, 4.6); } },
   heladera: { w: 16, h: 42, draw: (k) => { k.box(1.6, 2, 0, 12.8, 11, 1.4, '#4b4d63').soft(1, 1.4, 1.4, 14, 12.4, 38, WHITE, 1.4, { s: art(14, 38, null, (a) => { a.r(0.4, 13, 13.2, 0.7, '#a9afc0').r(1.8, 5, 0.9, 6.4, '#8a90a8').r(1.8, 15.4, 0.9, 8, '#8a90a8').r(6, 17, 3.4, 3.4, C.gold).r(9.4, 21.6, 2.6, 3.2, C.sky).o(5.6, 23.6, 1, 1, C.coral).r(7, 5, 4, 2.6, '#a9dcb0'); }) }); } },

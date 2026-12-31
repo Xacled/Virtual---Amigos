@@ -9,7 +9,7 @@ export type Paint = string | ((x: number, y: number, z: number) => string | null
 export interface Part { kind: 'ball' | 'tube' | 'box'; c: V3; /** Ejes de la pieza, ya escalados. */ axes: [V3, V3, V3]; paint: Paint; /** Tubo: ancho de arriba respecto del de abajo. */ taper?: number; /** Piezas del mismo grupo no se separan con una línea. */ group: number; shiny?: boolean; /** Sin sombra propia: ya viene pintada en el color. */ flat?: boolean; /** Se sombrea como una bola lisa con el centro corrido esto hacia arriba: así varias piezas parecen una sola. */ soft?: number; /** Pliegues de la tela: cuántos tonos sube o baja en ese punto. */ fold?: (x: number, y: number, z: number) => number }
 
 /** Inclinación de la cámara: menos que la del piso, para que la cara se vea bien. */
-const TILT = (24 * Math.PI) / 180, CE = Math.cos(TILT), SE = Math.sin(TILT);
+const TILT = (24 * Math.PI) / 180;
 /** La luz viene de arriba a la izquierda, igual que en los edificios. */
 export const norm = (v: V3): V3 => { const n = Math.hypot(...v) || 1; return [v[0] / n, v[1] / n, v[2] / n]; };
 const LIGHT = norm([-0.62, 0.55, 0.72]);
@@ -80,7 +80,8 @@ export interface Stamp { at: V3; /** Hacia dónde mira: si no apunta a la cámar
 export interface View { w: number; h: number; /** Píxeles de dibujo por píxel del mapa. */ density: number; /** Alto de los pies desde abajo. */ foot: number }
 
 /** Dibuja las piezas en (x0) del lienzo. `yaw` es hacia dónde mira: 0 = a cámara. */
-export function render(ctx: CanvasRenderingContext2D, x0: number, v: View, parts: Part[], yaw: number, stamps: Stamp[] = []) {
+export function render(ctx: CanvasRenderingContext2D, x0: number, v: View, parts: Part[], yaw: number, stamps: Stamp[] = [], tilt = TILT) {
+  const CE = Math.cos(tilt), SE = Math.sin(tilt);
   const { w, h, density: D } = v, W = w * D, H = h * D, depth = new Float32Array(W * H).fill(-1e9), id = new Int16Array(W * H).fill(-1), tones = new Uint8Array(W * H), folds = new Int8Array(W * H), color: (string | null)[] = new Array(W * H).fill(null), all = parts.map((p) => ready(turn(p, [0, 0, 0], yaw)));
   const RAY: V3 = [0, CE, SE], normals = new Float32Array(W * H * 3);
   const screen = (c: V3) => [(c[0] + w / 2) * D, (h - v.foot - (c[2] * CE - c[1] * SE)) * D];
