@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { type Emote, type Facing, type Player, type Seat, TREATS, danceAt, isDance } from '@la-ofi/core';
+import { type AvatarLook, type Emote, type Facing, type Player, type Seat, TREATS, danceAt, isDance } from '@la-ofi/core';
 import { DENSITY, FOOT, FRAME_H, type Move, avatarKey, characterFrame, framesOf, tallness } from './art/character';
 import { type VoiceMark, bubbleCanvas, emojiCanvas, tagCanvas, textSize } from './art/overlays';
 import { settle } from './seating';
@@ -21,6 +21,8 @@ function ensureFrame(scene: Phaser.Scene, id: string, facing: Facing, move: Move
   spent.ms += performance.now() - from;
   return key;
 }
+/** Dibuja de antemano un cuadro de alguien. */
+export const rehearse = (scene: Phaser.Scene, look: AvatarLook, facing: Facing, move: Move, frame: number) => { ensureFrame(scene, avatarKey(look), facing, move, frame); };
 /** La luz que recibe alguien: x, y = hacia dónde cae su sombra en pantalla. */
 export interface Lit { x: number; y: number; long: number; dark: number; shine: number; tint: number }
 

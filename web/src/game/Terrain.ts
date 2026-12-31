@@ -39,6 +39,8 @@ export class Terrain {
       this.bands.set(id, put); this.lost.push(here); this.worker.postMessage({ id, site, k: 1, x: 0, y, w: g.w, h } satisfies LandJob);
     }
   }
+  /** Ya se ve el suelo entero. */
+  get done() { return !this.bands.size; }
   /** Dónde hay árboles: su sombra va pintada en el suelo. */
   shade(site: Site, plants: Plant[]) { this.trees.set(site, plants.filter((p) => p[2] !== 'bush')); }
 

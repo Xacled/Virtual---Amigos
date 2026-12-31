@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
-import { GUESTS, type HomeClaim, type HomeId, type Thing, HOME_LIST, HOUSES, homeAt, homeOf, ALL_ROOMS, CITY, CITY_BUS, DISCO_FLOOR, CITY_GATE, type CityRoomId, FRONTS, THEATRE, venueAt, venueOf, DANCE_FLOOR, DESKS, DROPS, type DeskClaim, type Emote, ENTRANCE, FLOORS, type Facing, type FloorId, LIFT, NEW_BACK, NEW_GATE, PROPS, type Portal, type Prop, REACTIONS, type RoomId, SCREENS, SEATS, type Seat, type Screen, THINGS, type Tile, buildWalkable, seatBy, findPath, floorAt, inDisco, isDance, npcLabel, portalFrom, placeName, roomAt, PLACES } from '@la-ofi/core';
+import { type AvatarLook, GUESTS, type HomeClaim, type HomeId, type Thing, HOME_LIST, HOUSES, homeAt, homeOf, ALL_ROOMS, CITY, CITY_BUS, DISCO_FLOOR, CITY_GATE, type CityRoomId, FRONTS, THEATRE, venueAt, venueOf, DANCE_FLOOR, DESKS, DROPS, type DeskClaim, type Emote, ENTRANCE, FLOORS, type Facing, type FloorId, LIFT, NEW_BACK, NEW_GATE, PROPS, type Portal, type Prop, REACTIONS, type RoomId, SCREENS, SEATS, type Seat, type Screen, THINGS, type Tile, buildWalkable, seatBy, findPath, floorAt, inDisco, isDance, npcLabel, portalFrom, placeName, roomAt, PLACES } from '@la-ofi/core';
 import { CityLife } from './CityLife';
 import { NewTown } from './NewTown';
 import { Pet } from './Pet';
 import { Party } from './Party';
-import { PlayerActor, type Lit } from './PlayerActor';
+import { art } from '../carga';
+import { PlayerActor, type Lit, rehearse } from './PlayerActor';
 import { beat } from './beat';
 import type { Target } from '../ui/state';
 import { paintCity } from './art/city';
@@ -21,7 +22,7 @@ import nuevaUrl from '../assets/nueva.png';
 import { paintNew } from './art/nueva';
 import { Decor, type Held } from './Decor';
 import { CELL, Lighting } from './art/lighting';
-import { DENSITY } from './art/character';
+import { DENSITY, framesOf } from './art/character';
 import { type VoiceMark, arrowCanvas, deskCanvas, emojiCanvas, parcelCanvas, trayCanvas, rodCanvas, shadowCanvas, tagCanvas } from './art/overlays';
 import { type Plant, LIFT_STEPS, THEMES, SCREEN_EDGE, danceFloorFrames, liftDoors, lowWalls, haloCanvas, spotCanvas, paintFloor, paintGround, partyScreenFrames, scanlines, screenHole } from './art/world';
 import { GROUND, LOW, T, WALL, depthAt, indoors, isHome, iso, venueIn, pick, shift, siteOf } from './iso';
@@ -150,7 +151,7 @@ export class OfficeScene extends Phaser.Scene {
 
   constructor(private bridge: SceneBridge) { super('office'); this.decor = new Decor(this, bridge); this.venues = new Venues(this, this.decor); }
 
-  preload() { this.load.image(ATLAS, atlasUrl); this.load.image(CASAS, casasUrl); if (TRIPS) this.load.image(NUEVA, nuevaUrl); }
+  preload() { this.load.image(ATLAS, art.get(atlasUrl) ?? atlasUrl); this.load.image(CASAS, art.get(casasUrl) ?? casasUrl); if (TRIPS) this.load.image(NUEVA, nuevaUrl); }
 
   create() {
     const tex = this.textures;
@@ -196,6 +197,20 @@ export class OfficeScene extends Phaser.Scene {
     this.cameras.main.setRoundPixels(true);
     this.overview();
     this.controls();
+  }
+
+  /** La ciudad está armada y se puede mostrar. */
+  get ready() { return !!this.city && this.terrain.done; }
+  /** Deja dibujados los pasos de alguien, de a ratitos para no trabar, y como mucho por unos segundos. */
+  async rehearse(look: AvatarLook, step: (part: number) => void) {
+    const all: [Facing, 'walk' | 'idle', number][] = [];
+    for (const f of ['down', 'right', 'left', 'up'] as const) for (let i = 0; i < framesOf('walk'); i++) all.push([f, 'walk', i]);
+    for (let i = 0; i < framesOf('idle'); i++) all.push(['down', 'idle', i]);
+    const from = performance.now(); let rest = from;
+    for (const [n, [f, move, i]] of all.entries()) {
+      rehearse(this, look, f, move, i);
+      const now = performance.now(); if (now - from > 3000) return; if (now - rest > 30) { step(n / all.length); await new Promise((r) => setTimeout(r)); rest = performance.now(); }
+    }
   }
 
   private shadeFloor(f: (typeof FLOORS)[number]) {

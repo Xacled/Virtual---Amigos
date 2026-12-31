@@ -3,6 +3,7 @@ import { DANCES, DESKS, DROPS, type Emote, REACTIONS, THINGS, floorAt } from '@l
 import type { RoomStore } from '../net/store';
 import type { VoiceChat } from '../net/voice';
 import type { OfficeScene } from '../game/OfficeScene';
+import { settle } from '../carga';
 import { createGame } from '../game/createGame';
 import { setTextSize } from '../game/art/overlays';
 import { StoreContext, VoiceContext, useFrom, usePeople, useStore, useUi, useVoice } from './hooks';
@@ -71,7 +72,7 @@ function Game() {
       onBuild: (building) => ui.set({ building, held: null, wheel: false, tab: store.myHome?.items?.every((i) => !i.at) ? 'chest' : 'buy', panel: building && window.innerWidth > 760 ? 'build' : null }),
       onHeld: (held) => ui.set({ held }),
     }, () => ui.state.fps);
-    scene.current = g.scene;
+    scene.current = g.scene; void settle(g.scene, store);
     if (import.meta.env.DEV) Object.assign(window, { __store: store, __voice: voice, __scene: g.scene, __ui: ui });
     store.onDuo = (at) => { ui.close(); play('start'); g.scene.duo(at); };
     return () => { store.onDuo = null; g.destroy(); };
