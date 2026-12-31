@@ -15,7 +15,7 @@ export type Face = (u: number, v: number) => string | null | undefined;
 /** n = la espalda: se ve solo en los muebles girados. */
 export interface Faces { s?: Face; e?: Face; t?: Face; n?: Face }
 interface Soft { c: V3; r: V3; k: number }
-interface Item { p: Part; soft?: Soft; bevel: number }
+interface Item { p: Part; soft?: Soft; bevel: number; ghost?: boolean }
 
 export const dk = (c: string, k: number) => { const f = (s: number) => Math.max(0, Math.min(255, Math.round(((parseInt(c.slice(1), 16) >> s) & 255) * k))); return `#${[16, 8, 0].map((s) => f(s).toString(16).padStart(2, '0')).join('')}`; };
 export const rnd = (a: number, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -47,10 +47,12 @@ export const speck = (c: string, d: string, amount = 0.08): Face => (u, v) => (r
 
 export class Kit {
   readonly items: Item[] = [];
-  private g = 1; private held = false;
-  private put(p: Part, bevel = 0, soft?: Soft) { p.group = this.g; if (!this.held) this.g++; this.items.push({ p, bevel, soft }); return this; }
+  private g = 1; private held = false; private far = false;
+  private put(p: Part, bevel = 0, soft?: Soft) { p.group = this.g; if (!this.held) this.g++; this.items.push({ p, bevel, soft, ghost: this.far }); return this; }
   /** Lo que se agrega adentro se lee como una sola pieza, sin líneas entre partes. */
   join(f: () => void) { this.held = true; f(); this.held = false; this.g++; return this; }
+  /** Lo que se agrega adentro ya está dibujado en otro objeto pegado a este: no se pinta, pero evita que quede un borde entre los dos. */
+  beside(f: () => void) { this.far = true; f(); this.far = false; return this; }
   private paint(w: number, d: number, h: number, c: string, f?: Faces) { return !f ? c : (x: number, y: number, z: number) => { const a = Math.abs(x), b = Math.abs(y), e = Math.abs(z), U = ((x + 1) / 2) * w, V = ((y + 1) / 2) * d, Z = ((1 - z) / 2) * h; return (e >= a && e >= b ? f.t?.(U, V) : b >= a ? (y > 0 ? f.s : f.n)?.(U, Z) : f.e?.(d - V, Z)) ?? c; }; }
   box(x: number, y: number, z: number, w: number, d: number, h: number, c: string, f?: Faces) { return this.put(box([x + w / 2, y + d / 2, z + h / 2], [w / 2, d / 2, h / 2], this.paint(w, d, h, c, f), 0), 1); }
   /** Caja de bordes redondos: almohadones, plásticos. k = radio. */
@@ -113,10 +115,11 @@ export function paintModel(m: Model, f = 0): Painted {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const k = y * W + x, near = [x ? k - 1 : k, x < W - 1 ? k + 1 : k, y ? k - W : k, y < H - 1 ? k + W : k];
     if (id[k] >= 0) {
+      if (all[id[k]].ghost) continue;
       let t = tones[k]; const g = all[id[k]].p.group;
       for (const m2 of near) if (id[m2] >= 0 && all[id[m2]].p.group !== g && depth[m2] - depth[k] > 0.8) { t = -1; break; }
       put(k, t < 0 ? inked(toRgb(color[k])) : darken(toRgb(color[k]), FLAT[t]));
-    } else { const m2 = near.find((q) => id[q] >= 0); if (m2 !== undefined) put(k, contour(toRgb(color[m2]))); }
+    } else { const m2 = near.find((q) => id[q] >= 0); if (m2 !== undefined && !all[id[m2]].ghost) put(k, contour(toRgb(color[m2]))); }
   }
   return { W, H, px, ox, oy, w: mw, d: dp };
 }

@@ -30,12 +30,15 @@ const cat = (k: Kit, x: number, y: number, z: number, c: string) => { const eye 
   k.join(() => k.ball(x, y, z + 2.8, 2.9, 2.7, 3.2, c, (_u, _v, w) => (Math.abs((w * 2.4 + 9) % 1) < 0.24 ? dk(c, 0.8) : undefined)).rod([x - 2.4, y + 1.4, z + 0.8], [x - 3.6, y + 3, z + 3.6], 0.7, dk(c, 0.8), 0.7)).ball(x + 1.6, y + 1.6, z + 2.2, 1.2, 1.2, 2, '#fff0dc');
   k.join(() => k.ball(x + 0.8, y + 0.8, z + 7.4, 2.9, 2.9, 2.5, c).rod([x - 0.8, y + 2.4, z + 9], [x - 1.2, y + 2.8, z + 11.6], 1.1, c, 0.2).rod([x + 2.4, y - 0.8, z + 9], [x + 2.8, y - 1.2, z + 11.6], 1.1, c, 0.2)).ball(x + 2.7, y + 2.7, z + 6.6, 0.9, 0.9, 0.8, '#fff0dc').ball(x + 3.3, y + 3.3, z + 7, 0.4, 0.4, 0.35, '#d9607a').ball(x + 1.8, y + 3.4, z + 8, 0.45, 0.45, 0.6, eye).ball(x + 3.4, y + 1.8, z + 8, 0.45, 0.45, 0.6, eye); };
 
-/** Pared del baño recortada casi al ras, para ver lo que hay del otro lado: azulejos adentro, revoque afuera y el corte de madera. */
-const partition = (w: number, d: number, side: boolean): Model => { const tiled = (u: number) => (u % 4 < 0.34 ? '#8db6c8' : Math.floor(u / 4) % 2 ? '#cfe6ef' : '#e6f2f6');
-  return { w, d, h: 6, draw: (k) => { k.box(0, 0, 0, w, d, 3.4, '#efe6d6', { s: side ? undefined : (u) => (u < w - d ? tiled(u) : null) }).box(0, 0, 3.4, w, d, 1.2, OAK, wood(OAK)); } }; };
+/** Pared del baño recortada casi al ras, para ver lo que hay del otro lado: azulejos adentro, revoque afuera y el corte de madera. Son dos tramos, por quien pasa entre uno y otro, que se ven como uno solo. */
+const partition = (long: number, side: boolean): Model => {
+  const thin = 4, deep = 40, tiled = (u: number) => (u >= long - thin ? null : u % 4 < 0.34 ? '#8db6c8' : Math.floor(u / 4) % 2 ? '#cfe6ef' : '#e6f2f6');
+  const wall = (k: Kit, x: number, y: number, w: number, d: number, s?: (u: number) => string | null) => { k.box(x, y, 0, w, d, 3.4, '#efe6d6', { s }).box(x, y, 3.4, w, d, 1.2, OAK, wood(OAK)); };
+  return side ? { w: thin, d: deep, h: 6, draw: (k) => { k.beside(() => wall(k, thin - long, -thin, long, thin)); wall(k, 0, 0, thin, deep); } } : { w: long, d: thin, h: 6, draw: (k) => { wall(k, 0, 0, long, thin, tiled); k.beside(() => wall(k, long - thin, thin, thin, deep)); } };
+};
 
 export const HOGAR: M = {
-  tabique2: partition(36, 4, false), tabique3: partition(52, 4, false), tabiqueLado: partition(4, 40, true),
+  tabique2: partition(36, false), tabique3: partition(52, false), tabiqueLado: partition(52, true),
 
   /* Asientos */
   ...seats('sofaRosa', 48, ROSE, ['#fbe3ea', C.gold]), ...seats('sofaGris', 48, GREY, [C.gold, '#6fb9a6']),
