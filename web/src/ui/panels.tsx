@@ -3,7 +3,7 @@ import { DESKS, type Emote, type Tile, MAX, MAX_PLAYERS, ROOMS, placeName, FREE_
 import { FPS, pace } from '../game/pace';
 import { useFrom, usePeople, useRoom, useStore, useUi, useVoice } from './hooks';
 import { Creator } from './creator';
-import { Button, Face, Tag, Window } from './kit';
+import { Button, Face, Tag, Window, Toggle } from './kit';
 import { MyCode } from './life';
 import { CINE } from './shops';
 import { play } from './sound';
@@ -163,9 +163,6 @@ export function VoicePanel() {
 
 export const AvatarPanel = () => <div className="title over skin"><Creator title="Tu personaje" action="Guardar" onClose={() => ui.close()} onDone={() => { ui.close(); play('start'); }} /></div>;
 
-const Toggle = ({ label, on, set }: { label: string; on: boolean; set: (v: boolean) => void }) => (
-  <button type="button" role="switch" aria-checked={on} className="slot toggle" onClick={() => { play('click'); set(!on); }}><span className="grow">{label}</span><i className={on ? 'on' : ''}>{on ? 'Sí' : 'No'}</i></button>
-);
 /** A cuánto va de verdad ahora. */
 function Pace() { const [n, set] = useState(pace.now); useEffect(() => { const t = setInterval(() => set(pace.now), 1000); return () => clearInterval(t); }, []); return n ? <small>Ahora va a {n}. Con 30 se ve menos suave, pero gasta menos batería.</small> : null; }
 export function SettingsPanel() {
@@ -183,6 +180,7 @@ export function SettingsPanel() {
       <label htmlFor="c-name">Nombre de la sala</label>
       <div className="line"><input id="c-name" className="grow" value={name} maxLength={MAX.room} onChange={(e) => setName(e.target.value)} /><Button type="submit" disabled={!name.trim() || name.trim() === room.name}>Guardar</Button></div>
     </form>
+    <Toggle label="Mostrar en la lista de salas" on={!!room.open} set={(open) => store.act({ type: 'room.open', open })} />
     <h3>Sonido</h3>
     <Toggle label="Música y videos" on={u.music} set={(music) => ui.set({ music })} />
     <Toggle label="Sonidos" on={u.sound} set={(sound) => ui.set({ sound })} />

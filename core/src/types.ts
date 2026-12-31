@@ -48,9 +48,13 @@ export interface Placed { id: number; kind: string; free?: true; at?: Spot }
 export interface ChatLine { id: number; name: string; text: string; at: number }
 
 /** Todo lo que comparten los que están en una sala, salvo dónde está cada uno. */
+/** Una sala de la lista que ve cualquiera al entrar al juego. */
+export interface OpenRoom { code: string; name: string; people: number; full: boolean }
 export interface RoomState {
   code: string;
   name: string;
+  /** Sale en la lista de salas disponibles. Si no, se entra solo con el código. */
+  open?: boolean;
   desks: DeskClaim[];
   homes: HomeClaim[];
   lounge: Lounge;
@@ -171,7 +175,7 @@ export type WorkMessage =
   /** Darle a un amigo que esté cerca algo de la mochila, o monedas. */
   | { type: 'work.gift'; to: string; item: string } | { type: 'work.gift'; to: string; coins: number };
 export type RoomCommand =
-  | { type: 'room.rename'; name: string }
+  | { type: 'room.rename'; name: string } | { type: 'room.open'; open: boolean }
   | { type: 'desk.claim'; desk: string; title: string }
   | { type: 'desk.leave' }
   | { type: 'playlist.add'; url: string }

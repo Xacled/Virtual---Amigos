@@ -71,16 +71,17 @@ export async function createApp({ rooms, webDir, allowedOrigins = [], behindProx
   async function handle(req: IncomingMessage, res: ServerResponse) {
     const path = new URL(req.url ?? '/', 'http://x').pathname;
     if (path === '/api/health') return json(res, 200, { ok: true });
+    if (path === '/api/rooms' && req.method === 'GET') { const here = new Map([...live.keys()].map((r) => [r.state.code, r.size])); return json(res, 200, { rooms: rooms.list((code) => here.get(code) ?? 0, MAX_PLAYERS) }); }
     if ((path === '/api/rooms' || path === '/api/me') && req.method === 'POST') {
       if (!trusted(req) || !req.headers['content-type']?.startsWith('application/json')) return json(res, 403, { error: 'Origen no permitido' });
       let body = '';
       for await (const c of req) { body += c; if (body.length > 1000) return json(res, 413, { error: 'Demasiado grande' }); }
-      let raw: { name?: unknown } | null; try { raw = JSON.parse(body); } catch { raw = null; }
+      let raw: { name?: unknown; open?: unknown } | null; try { raw = JSON.parse(body); } catch { raw = null; }
       if (path === '/api/me') return me(raw, req, res);
       const name = cleanText(raw?.name, MAX.room);
       if (!name) return json(res, 400, { error: 'Escribe un nombre para la sala' });
       if (!mayCreate(visitor(req), created, ROOMS_PER_HOUR)) return json(res, 429, { error: 'Creaste muchas salas seguidas. Prueba en un rato' });
-      const room = await rooms.create(name);
+      const room = await rooms.create(name, raw?.open === true);
       return room ? json(res, 201, { code: room.state.code }) : json(res, 503, { error: 'No entran más salas por ahora' });
     }
     if (!webDir || path.startsWith('/api')) return json(res, 404, { error: 'No existe' });

@@ -1,4 +1,4 @@
-import { type Card, type AvatarLook, type BallState, CODE_CHARS, type ChatLine, type ClientMessage, type Facing, type FloorId, type Order, type Player, type Profile, type RoomState, type ServerMessage, type VoiceMode, type VoiceSignal, cleanCode, floorAt } from '@la-ofi/core';
+import { type Card, type AvatarLook, type BallState, CODE_CHARS, type ChatLine, type ClientMessage, type Facing, type FloorId, type OpenRoom, type Order, type Player, type Profile, type RoomState, type ServerMessage, type VoiceMode, type VoiceSignal, cleanCode, floorAt } from '@la-ofi/core';
 
 /** idle = todavía no elegiste sala. missing y full no se reintentan. */
 export type Connection = 'idle' | 'connecting' | 'online' | 'offline' | 'missing' | 'full' | 'moved';
@@ -200,10 +200,14 @@ async function askMe(body: object): Promise<{ profile: Profile | null; error?: s
   return { profile: r.profile ?? null, error: r.error };
 }
 
+/** Las salas que cualquiera puede ver, o null si no se pudo preguntar. */
+export async function openRooms(): Promise<OpenRoom[] | null> {
+  try { const res = await fetch('/api/rooms', { cache: 'no-store' }); return res.ok ? ((await res.json()) as { rooms: OpenRoom[] }).rooms : null; } catch { return null; }
+}
 /** Pide una sala nueva y devuelve su código. */
-export async function createRoom(name: string): Promise<string> {
+export async function createRoom(name: string, open: boolean): Promise<string> {
   let res: Response;
-  try { res = await fetch('/api/rooms', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }) }); } catch { throw new Error('No hay conexión con el juego. Revisa que esté encendido.'); }
+  try { res = await fetch('/api/rooms', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, open }) }); } catch { throw new Error('No hay conexión con el juego. Revisa que esté encendido.'); }
   const body = (await res.json().catch(() => ({}))) as { code?: string; error?: string };
   if (!body.code) throw new Error(body.error ?? 'No se pudo crear la sala. Prueba de nuevo.');
   return body.code;

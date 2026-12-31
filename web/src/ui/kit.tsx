@@ -8,6 +8,9 @@ import { ui } from './state';
 export function Button({ tone = 'plain', onClick, className = '', ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: 'plain' | 'main' | 'bad' }) {
   return <button type="button" className={`btn ${tone} ${className}`} onClick={(e) => { play('click'); onClick?.(e); }} {...rest} />;
 }
+export const Toggle = ({ label, on, set }: { label: string; on: boolean; set: (v: boolean) => void }) => (
+  <button type="button" role="switch" aria-checked={on} className="slot toggle" onClick={() => { play('click'); set(!on); }}><span className="grow">{label}</span><i className={on ? 'on' : ''}>{on ? 'Sí' : 'No'}</i></button>
+);
 export const Tag = ({ tone, children }: { tone: string; children: ReactNode }) => <span className={`tag ${tone}`}>{children}</span>;
 export const Face = ({ look, scale }: { look: AvatarLook; scale?: number }) => { const k = avatarKey(look); return <Portrait key={k} id={k} face scale={scale} />; };
 

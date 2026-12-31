@@ -107,6 +107,7 @@ export function parseMessage(raw: unknown): ClientMessage | null {
     case 'work.gift': return !playerId(m.to) ? null : CATCHES.some((c) => c.id === m.item) ? { type: 'work.gift', to: m.to, item: m.item as string } : GIFTS.includes(m.coins as number) ? { type: 'work.gift', to: m.to, coins: m.coins as number } : null;
     case 'player.voice': return m.voice === null || m.voice === 'open' || m.voice === 'muted' ? { type: 'player.voice', voice: m.voice as VoiceMode | null } : null;
     case 'voice.signal': { const data = signal(m.data); return data && playerId(m.to) ? { type: 'voice.signal', to: m.to, data } : null; }
+    case 'room.open': return typeof m.open === 'boolean' ? { type: 'room.open', open: m.open } : null;
     case 'room.rename': { const name = cleanText(m.name, MAX.room); return name ? { type: 'room.rename', name } : null; }
     case 'desk.claim': return DESKS.some((d) => d.id === m.desk) ? { type: 'desk.claim', desk: m.desk as string, title: cleanText(m.title, MAX.title) } : null;
     case 'desk.leave': return { type: 'desk.leave' };

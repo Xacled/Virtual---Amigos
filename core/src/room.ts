@@ -29,7 +29,7 @@ const CHAT_BURST = 5, CHAT_MS = 1500;
 const bubbleMs = (text: string) => 3500 + text.length * 60;
 type Live = Player & { bubbleUntil: number; emoteUntil: number; /** Cuándo pica, o hasta cuándo se puede tirar. */ biteAt: number; treatUntil: number; /** Clave de su ficha: secreta. */ card: string; /** Hasta qué cambio de su ficha sabe. */ rev: number };
 /** Las salas guardadas antes de que existiera el cine no traen `films`. */
-export type SavedRoom = Pick<RoomState, 'code' | 'name' | 'desks' | 'playlist'> & Partial<Pick<RoomState, 'films' | 'record' | 'homes'>>;
+export type SavedRoom = Pick<RoomState, 'code' | 'name' | 'desks' | 'playlist'> & Partial<Pick<RoomState, 'open' | 'films' | 'record' | 'homes'>>;
 const TOO_FAST = 'Espera un poco para volver a escribir';
 type Action = Exclude<ClientMessage, { type: 'player.join' | 'player.recall' | 'voice.signal' }>;
 
@@ -61,8 +61,8 @@ export class Room {
   random = Math.random;
 
   constructor(saved: SavedRoom, private people = new People()) { this.state = { films: [], homes: [], record: null, ...structuredClone(saved), lounge: { track: null, video: null, by: null, queue: [], votes: [], need: 1 }, cinema: null }; for (const h of this.state.homes) if (h.items) h.items = refit(h.home, h.items.filter((i) => PIECES[i.kind])); }
-  static fresh(code: string, name: string, people?: People): Room { return new Room({ code, name, desks: [], playlist: [] }, people); }
-  save(): SavedRoom { const { code, name, desks, homes, playlist, films, record } = this.state; return structuredClone({ code, name, desks, homes, playlist, films, record }); }
+  static fresh(code: string, name: string, people?: People, open = false): Room { return new Room({ code, name, open, desks: [], playlist: [] }, people); }
+  save(): SavedRoom { const { code, name, open = false, desks, homes, playlist, films, record } = this.state; return structuredClone({ code, name, open, desks, homes, playlist, films, record }); }
 
   get size() { return this.players.size; }
   has(id: string) { return this.players.has(id); }
@@ -423,6 +423,7 @@ export class Room {
     if ((c.type === 'music.set' || c.type === 'music.request' || c.type === 'music.cancel' || c.type === 'music.skip') && !this.hearsMusic(p)) return 'Entra a la discoteca o al Salón de Fiestas para manejar la música';
     switch (c.type) {
       case 'room.rename': s.name = c.name; break;
+      case 'room.open': s.open = c.open; break;
       case 'desk.claim': {
         const taken = s.desks.find((d) => d.desk === c.desk);
         if (taken && taken.owner !== p.owner) return `Ese es el puesto de ${taken.name}`;

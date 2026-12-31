@@ -1,9 +1,9 @@
 import { mkdir, readFile, readdir, rename, stat, unlink, utimes, writeFile } from 'node:fs/promises';
 import { createHash, randomInt } from 'node:crypto';
 import { join } from 'node:path';
-import { CODE_CHARS, CODE_LENGTH, People, type Profile, Room, type SavedRoom, isCode } from '@la-ofi/core';
+import { CODE_CHARS, CODE_LENGTH, type OpenRoom, People, type Profile, Room, type SavedRoom, isCode } from '@la-ofi/core';
 
-const DAY = 86_400_000, KEEP_DAYS = 60, KEEP_PEOPLE_DAYS = 365, MAX_ROOMS = 1000, OLD = 'sala:';
+const DAY = 86_400_000, KEEP_DAYS = 60, KEEP_PEOPLE_DAYS = 365, MAX_ROOMS = 1000, /** Cuánto sigue en la lista una sala vacía, y cuántas se muestran. */ LISTED_DAYS = 7, MAX_LISTED = 40, OLD = 'sala:';
 const hash = (text: string, n: number) => createHash('sha256').update(text).digest('hex').slice(0, n);
 /** Cómo se reconoce a alguien en una sala, sin que sirva para seguirlo en otra. */
 export const ownerIn = (code: string, token: string) => hash(`${code}:${token}`, 16);
@@ -12,6 +12,8 @@ export const ownerIn = (code: string, token: string) => hash(`${code}:${token}`,
 export class Rooms {
   private open = new Map<string, Promise<Room | null>>();
   private known = new Set<string>();
+  /** Las que se muestran a cualquiera, con la última vez que se usaron. */
+  private listed = new Map<string, { name: string; at: number }>();
   private saving = new Map<string, Promise<void>>();
   people = new People();
   private savingPeople = Promise.resolve();
@@ -24,7 +26,7 @@ export class Rooms {
     for (const f of await readdir(this.dir)) {
       const code = f.replace(/\.json$/, '');
       if (!f.endsWith('.json') || !isCode(code)) continue;
-      if (now - (await stat(this.file(code))).mtimeMs > KEEP_DAYS * DAY) await unlink(this.file(code)); else { this.known.add(code); await this.moveOut(code); }
+      if (now - (await stat(this.file(code))).mtimeMs > KEEP_DAYS * DAY) await unlink(this.file(code)); else { this.known.add(code); await this.moveOut(code); await this.note(code); }
     }
     this.people.refund((code) => this.known.has(code));
     this.people.prune(now, KEEP_DAYS, KEEP_PEOPLE_DAYS); await this.savePeople();
@@ -56,13 +58,22 @@ export class Rooms {
     for (const k of this.people.keys()) if (k.startsWith(OLD)) { const [, code, owner] = k.split(':'); if (ownerIn(code, token) === owner) this.people.move(k, key); }
     return key;
   }
+  /** Al arrancar, mira si esa sala guardada va en la lista. */
+  private async note(code: string) {
+    try { const { name, open } = JSON.parse(await readFile(this.file(code), 'utf8')) as SavedRoom; if (open) this.listed.set(code, { name, at: (await stat(this.file(code))).mtimeMs }); } catch { /* Dañada: se avisa cuando alguien la abra. */ }
+  }
+  /** Las salas de la lista: primero donde hay gente, después las usadas hace menos. */
+  list(count: (code: string) => number, max: number, now = Date.now()): OpenRoom[] {
+    return [...this.listed].map(([code, { name, at }]) => ({ code, name, at, people: count(code) })).filter((r) => r.people || now - r.at < LISTED_DAYS * DAY)
+      .sort((a, b) => b.people - a.people || b.at - a.at).slice(0, MAX_LISTED).map(({ code, name, people }) => ({ code, name, people, full: people >= max }));
+  }
   private file(code: string) { return join(this.dir, `${code}.json`); }
 
-  async create(name: string): Promise<Room | null> {
+  async create(name: string, open = false): Promise<Room | null> {
     if (this.known.size >= MAX_ROOMS) return null;
     let code: string;
     do code = Array.from({ length: CODE_LENGTH }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join(''); while (this.known.has(code));
-    const room = Room.fresh(code, name, this.people);
+    const room = Room.fresh(code, name, this.people, open);
     this.known.add(code); this.open.set(code, Promise.resolve(room));
     await this.save(room);
     return room;
@@ -79,7 +90,8 @@ export class Rooms {
   }
   /** Escribe aparte y después reemplaza: un corte a la mitad no arruina la sala. */
   save(room: Room): Promise<void> {
-    const { code } = room.state, data = JSON.stringify(room.save()), tmp = `${this.file(code)}.tmp`;
+    const { code, name, open } = room.state; if (open) this.listed.set(code, { name, at: Date.now() }); else this.listed.delete(code);
+    const data = JSON.stringify(room.save()), tmp = `${this.file(code)}.tmp`;
     const job = (this.saving.get(code) ?? Promise.resolve()).then(async () => { await writeFile(tmp, data); await rename(tmp, this.file(code)); })
       .catch((e) => console.error(`[sala ${code}] no se pudo guardar:`, e.message));
     this.saving.set(code, job);

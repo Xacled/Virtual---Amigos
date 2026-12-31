@@ -65,6 +65,22 @@ test('dos amigos en una sala, otra sala aparte, y todo sigue después de reinici
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
+test('la lista muestra solo las salas abiertas, con su gente, y se acuerda al reiniciar', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'ofi-')); let { app, base } = await up(dir);
+  const make = async (name: string, open: unknown) => ((await (await fetch(`http://${base}/api/rooms`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, open }) })).json()) as { code: string }).code;
+  const list = async () => ((await (await fetch(`http://${base}/api/rooms`)).json()) as { rooms: { code: string; name: string; people: number; full: boolean }[] }).rooms;
+  try {
+    const plaza = await make('Plaza', true), secret = await make('Secreta', false), odd = await make('Rara', 'sí'), last = await make('Vacía', true);
+    assert.deepEqual((await list()).map((r) => r.code).sort(), [plaza, last].sort(), 'las privadas no salen'); assert.ok(odd);
+    const a = connect(base, plaza); await a.until(() => a.last('hello')); a.send({ type: 'player.join', name: 'Ana', look, token: 'token-secreto-de-ana' }); await a.until(() => a.last('joined'));
+    assert.deepEqual((await list())[0], { code: plaza, name: 'Plaza', people: 1, full: false }); assert.ok(!JSON.stringify(await list()).includes('Ana'));
+    const s = connect(base, secret); await s.until(() => s.last('hello')); s.send({ type: 'player.join', name: 'Beto', look, token: 'token-secreto-de-beto' }); await s.until(() => s.last('joined')); assert.equal((await list()).length, 2);
+    a.send({ type: 'room.open', open: false }); await a.until(() => a.last('state')?.state.open === false); s.send({ type: 'room.open', open: true }); await s.until(() => s.last('state')?.state.open === true);
+    await app.close(); ({ app, base } = await up(dir));
+    assert.deepEqual((await list()).map((r) => r.name).sort(), ['Secreta', 'Vacía']);
+  } finally { await app.close(); await rm(dir, { recursive: true, force: true }); }
+});
+
 test('rechaza salas que no existen, sitios ajenos y abusos', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'ofi-')), { app, base } = await up(dir);
   try {
