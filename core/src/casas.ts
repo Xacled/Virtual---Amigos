@@ -82,7 +82,9 @@ export const HOME_LIST: Home[] = [];
 export const HOME_LEVELS: HomeLevel[] = [];
 /** Lo que es parte de la casa y no se mueve: la escalera. Los muebles están en cada sala, en `HomeClaim.items`. */
 export const HOME_PROPS: Prop[] = [];
-/** La pared baja que separa el baño, con su entrada. Mide medio cuadro de grueso, así que va aparte de lo que ocupa cuadros enteros. */
+/** Lo que mide de grueso la pared del baño, en cuadros: lo mínimo con que se puede chocar. */
+const THIN = 0.25;
+/** La pared recortada que separa el baño, con su entrada. Va aparte de lo que ocupa cuadros enteros. */
 export const HOME_WALLS: Prop[] = [];
 export const HOME_THINGS: Thing[] = [];
 /** Pasos: la puerta de calle y la escalera. */
@@ -115,7 +117,7 @@ for (const h of HOUSES) {
     HOME_THINGS.push({ kind: 'stairs', x: s + 2, y: low.y, label: 'Subir' }, { kind: 'stairs', x: up.x + HOLE, y: up.y, label: 'Bajar' });
   }
   const [bx, by, bw] = plan.bath, { floor: bf } = levels[levels.length - 1];
-  HOME_WALLS.push({ kind: `tabique${bw}`, x: bf.x + bx, y: bf.y + by - 0.5, w: bw + 0.5, h: 0.5, solid: true }, { kind: 'tabiqueLado', x: bf.x + bw, y: bf.y + by, w: 0.5, h: 2.5, solid: true });
+  HOME_WALLS.push({ kind: `tabique${bw}`, x: bf.x + bx, y: bf.y + by - THIN, w: bw + THIN, h: THIN, solid: true }, { kind: 'tabiqueLado', x: bf.x + bw, y: bf.y + by, w: THIN, h: 2.5, solid: true });
   KEEP[id][levels.length - 1].push({ x: bw, y: by + 3 }, { x: bw - 1, y: by + 3 });
   HOME_THINGS.push({ kind: 'home', home: id, x: door.x, y: door.y - 0.5, label: plan.name }, { kind: 'exit', x: inside.x, y: inside.y - 0.5, label: 'Salir' });
   BARE[id] = stock.map(({ at: _at, ...i }) => i);
