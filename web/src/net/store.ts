@@ -25,6 +25,8 @@ function savedChat(code: string): ChatLine[] {
 }
 
 /** La sala vista desde este navegador. La usan por igual React y Phaser. */
+/** Cada cuánto avisa que sigue ahí. */
+const HERE_MS = 4 * 60_000;
 export class RoomStore {
   state: RoomState | null = null;
   /** Lo que se habló desde que entraste. Lo guarda esta pestaña, para no perderlo al recargar. */
@@ -123,7 +125,9 @@ export class RoomStore {
       if (typeof e.data === 'string') this.receive(JSON.parse(e.data));
       else { const b = new Uint8Array(e.data as ArrayBuffer); this.onVoice?.(String.fromCharCode(...b.subarray(0, 8)), b.slice(8)); }
     };
-    ws.onclose = (e) => { if (this.ws === ws) this.ended(e.code); };
+    // Estar quieto no manda nada, y el alojamiento gratis se duerme a los 15 minutos sin pedidos: mientras haya alguien en la sala, se le avisa.
+    const here = window.setInterval(() => { if (ws.readyState === WebSocket.OPEN) void fetch('/api/health', { cache: 'no-store' }).catch(() => {}); }, HERE_MS);
+    ws.onclose = (e) => { clearInterval(here); if (this.ws === ws) this.ended(e.code); };
   }
   private ended(code: number) {
     this.connection = code === 4404 ? 'missing' : code === 4429 ? 'full' : code === 4409 ? 'moved' : 'offline'; if (this.connection === 'moved') this.me = null;
