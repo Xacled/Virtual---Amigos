@@ -9,8 +9,8 @@ export const COINS = { start: 50, daily: 40, /** Tope por trabajo y por día: qu
 export const BAG = 30;
 
 /** De la ropa y los accesorios, desde acá empieza lo que se compra en La Moda. Lo que se sumó después, y no está en CLOTHES, es para todos. */
-export const FREE = { outfit: 12, extra: 11 } as const;
-export interface Cloth { id: string; part: 'outfit' | 'extra'; index: number; name: string; price: number }
+export const FREE = { outfit: 12, extra: 11, pants: 35, shoes: 34 } as const;
+export interface Cloth { id: string; part: keyof typeof FREE; index: number; name: string; price: number }
 const cloth = (part: Cloth['part'], index: number, name: string, price: number): Cloth => ({ id: `${part}-${index}`, part, index: FREE[part] + index, name, price });
 /** Los de las tandas siguientes: su número es directamente el del dibujo. */
 const later = (part: Cloth['part'], index: number, name: string, price: number): Cloth => ({ id: `${part}-${index}`, part, index, name, price });
@@ -21,13 +21,20 @@ export const CLOTHES: Cloth[] = [
   later('outfit', 23, 'Pijama', 90), later('outfit', 24, 'Delantal', 70), later('outfit', 25, 'Marinero', 150), later('outfit', 26, 'Karateka', 180), later('outfit', 27, 'Traje navideño', 220), later('outfit', 28, 'Pirata', 240), later('outfit', 29, 'Ninja', 300), later('outfit', 30, 'Mariachi', 340), later('outfit', 31, 'Vestido de gala', 380), later('outfit', 32, 'Superhéroe', 500), later('outfit', 33, 'Disfraz de dinosaurio', 650),
   later('extra', 23, 'Sombrero de mago', 190), later('extra', 24, 'Sombrero de copa', 210), later('extra', 25, 'Orejas de conejo', 160), later('extra', 26, 'Sombrero charro', 240), later('extra', 27, 'Gorro navideño', 90), later('extra', 28, 'Sombrero pirata', 200), later('extra', 29, 'Cuernos de diablito', 150), later('extra', 30, 'Casco vikingo', 260), later('extra', 31, 'Corona de flores', 120), later('extra', 32, 'Gorro de rana', 170),
   later('outfit', 45, 'Porrista', 200), later('outfit', 46, 'Bruja', 240), later('outfit', 47, 'Bailarina', 260), later('outfit', 48, 'Vestido flamenco', 320), later('outfit', 49, 'Vestido de noche', 360), later('outfit', 50, 'Vestido de princesa', 420), later('outfit', 51, 'Hada', 460), later('extra', 43, 'Tiara', 220),
+  later('outfit', 68, 'Esmoquin blanco', 440), later('outfit', 69, 'Vaquero', 210), later('outfit', 70, 'Caballero', 520), later('outfit', 71, 'Príncipe', 460), later('outfit', 72, 'Bombero', 260), later('outfit', 73, 'Uniforme médico', 130), later('outfit', 74, 'Piloto de carreras', 280), later('outfit', 75, 'Gabardina', 230), later('outfit', 76, 'Abeja', 250), later('outfit', 77, 'Samurái', 560), later('outfit', 78, 'Guayabera', 110),
+  later('outfit', 79, 'Sirena', 480), later('outfit', 80, 'Vestido de novia', 620), later('outfit', 81, 'Vestido chino', 300), later('outfit', 82, 'Diosa griega', 390), later('outfit', 83, 'Vestido bordado', 280), later('outfit', 84, 'Vestido gótico', 310), later('outfit', 85, 'Vestido de lentejuelas', 270), later('outfit', 86, 'Vestido de quinceañera', 580), later('outfit', 87, 'Sari', 330),
+  later('extra', 47, 'Orejas de oso', 140), later('extra', 48, 'Sombrero vaquero', 170), later('extra', 49, 'Casco de bombero', 180), later('extra', 50, 'Casco de caballero', 280), later('extra', 51, 'Antenas de abeja', 90), later('extra', 52, 'Velo de novia', 240), later('extra', 53, 'Laureles dorados', 260), later('extra', 54, 'Sombrero de detective', 150),
+  later('pants', 35, 'Pantalón de cuero', 160), later('pants', 36, 'Falda de tul', 170), later('pants', 37, 'Falda larga floreada', 180), later('pants', 38, 'Pantalón dorado', 260), later('pants', 39, 'Deportivo rojo', 90), later('pants', 40, 'Pantalón a rayas', 110),
+  later('shoes', 34, 'Botines dorados', 190), later('shoes', 35, 'Tacones de cristal', 280), later('shoes', 36, 'Botas plateadas', 170), later('shoes', 37, 'Botas de peluche', 150), later('shoes', 38, 'Patines dorados', 240), later('shoes', 39, 'Zapatos de dos colores', 140), later('shoes', 40, 'Pantuflas verdes', 60),
 ];
 /** Lo puede usar: es para todos, o lo compró. */
 export const allowed = (part: Cloth['part'], n: number, wardrobe: string[]) => { const c = CLOTHES.find((x) => x.part === part && x.index === n); return !c || wardrobe.includes(c.id); };
 /** Saca lo que se vende y esta persona no compró. */
 export function wearable(look: AvatarLook, wardrobe: string[]): AvatarLook {
   const has = (part: Cloth['part'], n = 0) => allowed(part, n, wardrobe);
-  return { ...look, outfit: has('outfit', look.outfit) ? look.outfit : 0, ...(look.extra !== undefined && { extra: has('extra', look.extra) ? look.extra : 0 }) };
+  const out = { ...look, outfit: has('outfit', look.outfit) ? look.outfit : 0 };
+  for (const part of ['extra', 'pants', 'shoes'] as const) if (look[part] !== undefined && !has(part, look[part])) out[part] = 0;
+  return out;
 }
 
 /** Lo que puede salir del agua. weight = qué tan seguido. */

@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 import { ANCHOA, type AvatarLook, CATCHES, CLOTHES, COINS, type Cloth, DROPS, INVITE, NPCS, STALLS, TANO, TITO, TREATS, wearable } from '@la-ofi/core';
-import { avatarKey } from '../game/art/character';
+import { avatarKey, coversLegs } from '../game/art/character';
 import { Doll, Glyph, Thing } from './creatorArt';
 import { useFrom, useStore, useUi } from './hooks';
 import { Button, Face, type ShopLook, Tag, Window } from './kit';
@@ -112,10 +112,11 @@ export function FishPanel() {
   </Window>;
 }
 
+const RACKS: Record<Cloth['part'], string> = { outfit: 'Ropa', pants: 'Pantalones y faldas', shoes: 'Calzado', extra: 'Accesorios' };
 export function ShopPanel() {
   const store = useStore(), p = useProfile(), [pick, setPick] = useState<Cloth>(CLOTHES[0]), [turn, setTurn] = useState(0);
   if (!p) return null;
-  const base = wearable(p.look, p.wardrobe), worn = (c: Cloth) => (base[c.part] ?? 0) === c.index, on = { ...base, [pick.part]: pick.index }, mine = p.wardrobe.includes(pick.id);
+  const base = wearable(p.look, p.wardrobe), worn = (c: Cloth) => (base[c.part] ?? 0) === c.index, /** Con un vestido no se vería el pantalón: para probarlo, una camiseta. */ on = { ...base, ...(pick.part === 'pants' && coversLegs(base.outfit) && { outfit: 6 }), [pick.part]: pick.index }, mine = p.wardrobe.includes(pick.id);
   const wear = () => { const look = { ...base, [pick.part]: worn(pick) ? 0 : pick.index }; ui.set({ avatar: { name: p.name, look } }); store.join(p.name, look); };
   const footer = mine ? <><p className="grow">{worn(pick) ? 'Lo llevas puesto' : 'Ya es tuyo'}</p><Button tone="main" onClick={wear}>{worn(pick) ? 'Quitármelo' : 'Ponérmelo'}</Button></>
     : p.coins < pick.price ? <Short n={pick.price - p.coins} /> : <><p className="grow">{pick.name}</p><Button tone="main" onClick={() => { play('coin'); store.act({ type: 'work.buy', item: pick.id }); }}>Comprar por {pick.price}</Button></>;
@@ -123,7 +124,7 @@ export function ShopPanel() {
     <div className="fitting">
       <div className="mirror"><div className="box"><Doll id={avatarKey(on)} yaw={(turn * Math.PI) / 2} live /><button type="button" className="at br" aria-label="Girar" title="Girar" onClick={() => { play('click'); setTurn(turn + 1); }}><Glyph name="right" /></button></div>
         <h3>{pick.name}</h3><Have n={p.coins} />{base.gender !== undefined && base.gender < 2 && <p className="hint">Ves la ropa {base.gender ? 'femenina' : 'masculina'} y la de todos. En Personalizado aparece toda.</p>}</div>
-      <div className="goods" role="group" aria-label="Ropa y accesorios">{(['outfit', 'extra'] as const).map((part) => <Fragment key={part}><h3 className="rack">{part === 'outfit' ? 'Ropa' : 'Accesorios'}</h3>{CLOTHES.filter((c) => c.part === part && (fits(c.part, c.index, base.gender) || p.wardrobe.includes(c.id))).map((c) => <button key={c.id} type="button" className="box" aria-pressed={pick === c} onClick={() => { play('click'); setPick(c); }}><span className="shelf"><Thing what={c.part} id={avatarKey({ ...base, [c.part]: c.index })} /></span><span>{c.name}</span>{p.wardrobe.includes(c.id) ? <Tag tone={worn(c) ? 'gold' : 'good'}>{worn(c) ? 'Puesto' : 'Tuyo'}</Tag> : <Coins n={c.price} />}</button>)}</Fragment>)}</div>
+      <div className="goods" role="group" aria-label="Ropa, calzado y accesorios">{(['outfit', 'pants', 'shoes', 'extra'] as const).map((part) => <Fragment key={part}><h3 className="rack">{RACKS[part]}</h3>{CLOTHES.filter((c) => c.part === part && (fits(c.part, c.index, base.gender) || p.wardrobe.includes(c.id))).map((c) => <button key={c.id} type="button" className="box" aria-pressed={pick === c} onClick={() => { play('click'); setPick(c); }}><span className="shelf"><Thing what={c.part} id={avatarKey({ ...base, ...(c.part === 'pants' && { outfit: 6 }), [c.part]: c.index })} /></span><span>{c.name}</span>{p.wardrobe.includes(c.id) ? <Tag tone={worn(c) ? 'gold' : 'good'}>{worn(c) ? 'Puesto' : 'Tuyo'}</Tag> : <Coins n={c.price} />}</button>)}</Fragment>)}</div>
     </div>
   </Window>;
 }
