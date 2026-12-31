@@ -7,7 +7,7 @@ const NONE: Settle = { u: 0, v: 0, z: 0 };
 const CHAIR: Settle = { u: 0, v: 0, z: 1.6 }, CHAIR_UP: Settle = { u: 0, v: 0.5, z: 1.6 };
 const SOFA: Settle = { u: 0, v: 3, z: 2 }, SOFA_UP: Settle = { u: 0, v: -2, z: 4 }, DECK: Settle = { u: 0, v: -1, z: 5.5, low: true }, TOWEL: Settle = { u: 0, v: -11, z: -1, low: true };
 const AT: Record<string, Settle> = {
-  sofaRed: SOFA, sofaTeal: SOFA, bench: SOFA, sofaRedUp: SOFA_UP, sofaTealUp: SOFA_UP, benchUp: SOFA_UP, cineUp: SOFA_UP,
+  sofaRed: SOFA, sofaTeal: SOFA, bench: SOFA, sofaRedUp: SOFA_UP, sofaTealUp: SOFA_UP, benchUp: SOFA_UP, cineUp: SOFA_UP, asientoDirector: { u: 0, v: 1, z: 1.4 },
   sofaRosa: SOFA, sofaGris: SOFA, sofaRosaUp: SOFA_UP, sofaGrisUp: SOFA_UP, sillonMiel: SOFA, sillonMenta: SOFA, sillonMielUp: SOFA_UP, sillonMentaUp: SOFA_UP,
   sofaPista: SOFA, sofaNoche: SOFA, sofaPistaUp: SOFA_UP, sofaNocheUp: SOFA_UP, cuboRosa: { u: 0, v: 2.5, z: 5 }, cuboCeleste: { u: 0, v: 2.5, z: 5 }, banquetaPista: { u: 0, v: 1, z: 5 },
   banco: { u: 0, v: 1, z: 3 }, bancoUp: { u: 0, v: -0.5, z: 3 }, picnicA: { u: 0, v: 2, z: 2 }, picnicB: { u: 0, v: -1, z: 2 }, grada: { u: 0, v: 3, z: 3.5 },

@@ -55,11 +55,13 @@ const PLANS: Record<CityRoomId, Plan> = {
   cine: { w: 20, h: 18, wall: 124, door: 9, dark: true, dividers: [[0, 12, 9, 1], [11, 12, 9, 1]],
     items: [
       ...[4, 6, 8, 10].flatMap((y) => [1, 5, 11, 15].map((x): Item => ['cineUp', x, y])), ['plant', 0, 0], ['plant', 19, 0], ['speaker', 2, 0], ['speaker', 17, 0],
-      ['reception', 1, 15], ['popcorn', 5, 15], ['cabinet', 0, 13], ['vendingB', 4, 13], ['poster', 7, 13], ['poster', 12, 13], ['sofaRed', 14, 13], ['ratona', 14, 15], ['arcade', 18, 13], ['arcade', 19, 13], ['plant', 0, 17], ['plant', 19, 17], ['bench', 16, 17, 2], ['lamp', 13, 17],
-      rug('4x3', 'vino', 14, 14), ['cuadroLuna', 0, 14, 3],
+      // Hall: boletería y dulcería a la izquierda, la alfombra roja al medio, y a la derecha los sillones, el telón de fotos y los juegos.
+      ['taquilla', 1, 15], ['plant', 0, 13], ['cartelera', 3, 13], ['palomitera', 4, 13], ['dulceria', 5, 13], ['refrescos', 8, 13], ['cordon', 8, 15, 3], ['cordon', 11, 15, 3], ['estatuilla', 8, 17], ['estatuilla', 11, 17], ['robotCarton', 5, 17], ['proyector', 6, 17], ['carretes', 0, 16], ['plant', 0, 17],
+      ['gafas', 11, 13], ['sofaRed', 12, 13], ['ratona', 12, 15], ['fondoFotos', 15, 13], ['asientoDirector', 15, 14], ['claqueta', 17, 14], ['arcade', 18, 13], ['arcade', 19, 13], ['bench', 12, 17, 2], ['lamp', 14, 17], ['plant', 19, 17],
+      rug('4x2', 'rojo', 9, 13, 3), rug('3x2', 'vino', 12, 15),
     ],
     folk: [['cine', 'Rulo', 2, 14, 'down', [2, 2, 4, 9, 1, 0, 4], { does: 'Elegir la película' }]],
-    things: [['stall', 5, 15, 'Comprar palomitas', 'cine'], ['film', 7, 13, 'Elegir la película'], ['film', 12, 13, 'Elegir la película'], ['stall', 18.5, 13, 'Jugar una ficha', 'juegos']] },
+    things: [['stall', 6, 13, 'Comprar palomitas', 'cine'], ['film', 3, 13, 'Elegir la película'], ['stall', 18.5, 13, 'Jugar una ficha', 'juegos']] },
   // La pista al medio, la barra a la izquierda, los sillones a la derecha y el reservado detrás de la baranda.
   disco: { w: 24, h: 18, wall: 96, door: 11, dark: true, dividers: [[17, 11, 7, 1], [16, 11, 1, 3]],
     items: [
