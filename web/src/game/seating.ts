@@ -12,12 +12,15 @@ const AT: Record<string, Settle> = {
   sofaPista: SOFA, sofaNoche: SOFA, sofaPistaUp: SOFA_UP, sofaNocheUp: SOFA_UP, cuboRosa: { u: 0, v: 2.5, z: 5 }, cuboCeleste: { u: 0, v: 2.5, z: 5 }, banquetaPista: { u: 0, v: 1, z: 5 },
   banco: { u: 0, v: 1, z: 3 }, bancoUp: { u: 0, v: -0.5, z: 3 }, picnicA: { u: 0, v: 2, z: 2 }, picnicB: { u: 0, v: -1, z: 2 }, grada: { u: 0, v: 3, z: 3.5 },
   manta: { u: 0, v: -3, z: -1, low: true }, reposeraA: DECK, reposeraB: DECK, lonaA: TOWEL, lonaB: TOWEL,
-  beanbagA: { u: 0, v: 2, z: 3 }, beanbagB: { u: 0, v: 2, z: 3 }, stool: { u: 0, v: 1, z: 5 },
+  beanbagA: { u: 0, v: -1.5, z: 3.5 }, beanbagB: { u: 0, v: -1.5, z: 3.5 }, stool: { u: 0, v: 1, z: 5 },
 };
+/** Banquetas redondas: de frente, el cuerpo va más atrás que de espaldas para quedar en el medio. */
+const ROUND = new Set(['stool', 'banquetaPista']);
 /** Donde los de las puntas van más adentro: los que tienen apoyabrazos, y las bancas, para que nadie quede con medio cuerpo afuera. */
 const ARMS = new Set(['banco', 'bancoUp', 'picnicA', 'picnicB', 'grada', 'sofaRosa', 'sofaGris', 'sofaRosaUp', 'sofaGrisUp', 'sofaPista', 'sofaNoche', 'sofaPistaUp', 'sofaNocheUp', 'sofaRed', 'sofaTeal', 'bench', 'sofaRedUp', 'sofaTealUp', 'benchUp']);
 export function settle({ on, spot, facing }: Seat): Settle {
   if (!on) return facing === 'up' || facing === 'left' ? CHAIR_UP : CHAIR;
   const at = AT[on]; if (!at) return NONE;
+  if (ROUND.has(on) && (facing === 'down' || facing === 'right')) return { ...at, v: -1 };
   return ARMS.has(on) && spot ? { ...at, u: 4 - (8 * (spot[0] + 0.5)) / spot[1] } : at;
 }
