@@ -145,7 +145,6 @@ export function VoicePanel() {
     {status !== 'on' ? <>
       <p>Se escucha a los que están cerca.</p>
       <Button tone="main" className="wide" disabled={status === 'asking'} onClick={() => void voice.join()}>{status === 'asking' ? 'Esperando el permiso...' : 'Entrar a la voz'}</Button>
-      <p className="dim">La voz pasa por el servidor del juego y no se graba. Nadie en la sala ve tu dirección de internet (IP).</p>
     </> : <>
       {error && <p className="note">{error}</p>}
       <div className="slot form">{deaf ? <Button tone="main" onClick={() => { voice.leave(); void voice.join(); }}>Probar el micrófono otra vez</Button> : <Button tone={muted ? 'main' : 'plain'} onClick={() => voice.mute(!muted)}>{muted ? 'Encender el micrófono' : 'Apagar el micrófono'}</Button>}<Button tone="bad" onClick={() => voice.leave()}>Salir de la voz</Button></div>
