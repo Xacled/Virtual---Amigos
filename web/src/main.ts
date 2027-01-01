@@ -1,8 +1,12 @@
+import '@fontsource/pixelify-sans/latin-600.css';
+import '@fontsource/jersey-15/latin-400.css';
+import '@fontsource/jersey-25/latin-400.css';
 import atlas from './assets/atlas.png';
 import casas from './assets/casas.png';
 import { art, failed, show } from './carga';
+import { invited, welcome } from './portada';
 
-/* Lo primero que corre, y pesa muy poco: baja lo demás mostrando cuánto falta. La pantalla ya está escrita en index.html. */
+/* Lo primero que corre, y pesa muy poco: baja lo demás mientras se mira la página de inicio, y al tocar Jugar muestra cuánto falta. Las dos pantallas ya están escritas en index.html. */
 
 /** Los dibujos, con su peso aproximado por si el servidor no lo dice. */
 const ART: [string, number][] = [[atlas, 1_225_000], [casas, 109_000]];
@@ -27,5 +31,7 @@ let code = 0;
 const tell = () => { const drawn = ART.reduce((n, [, size], i) => n + size * parts[i], 0); show(((drawn + CODE * (code || 0.9 * (drawn / (all - CODE)))) / all) * 0.75, 'Descargando la ciudad'); };
 
 show(0, 'Descargando la ciudad');
-Promise.all([import('./start').then((m) => { code = 1; tell(); return m; }), ...ART.map(([url, size], i) => download(url, size, (p) => { parts[i] = p; tell(); }))])
-  .then(([m]) => m.start()).catch((e) => { console.error(e); failed(); });
+const game = Promise.all([import('./start').then((m) => { code = 1; tell(); return m; }), ...ART.map(([url, size], i) => download(url, size, (p) => { parts[i] = p; tell(); }))])
+  .then(([m]) => m);
+const play = () => game.then((m) => m.start()).catch((e) => { console.error(e); failed(); });
+if (invited) play(); else { game.catch(() => {}); welcome(play); }

@@ -1,0 +1,58 @@
+/* La página de inicio: lo primero que se ve al llegar sin enlace de sala. El HTML está en index.html y la maneja portada.ts.
+   Todo cuelga de #portada porque los estilos del juego llegan después y no la tienen que mover. */
+html.juego #portada, html:not(.juego) #carga { display: none; }
+#portada { --tinta: #1b1a33; --claro: #f6f8f1; --suave: #c3c6dc; --sol: #f8c63f; --ambar: #cf8a1e; --coral: #e8685a; --rojo: #b8323f; --azul: #23478c;
+  position: fixed; inset: 0; z-index: 8; overflow: hidden auto; scrollbar-color: #4a4a70 transparent; background: #1c1523; color: var(--claro); font: 22px/1.35 'Jersey 15', ui-monospace, monospace; text-align: left; -webkit-font-smoothing: none; transition: background .6s steps(6); }
+#portada.noche { background: #0b0912; }
+#portada * { box-sizing: border-box; } #portada img { display: block; height: auto; }
+#portada h1, #portada h2, #portada h3, #portada p, #portada ol { margin: 0; padding: 0; font-weight: 400; }
+#portada h2 { font: 400 clamp(38px, 4.4vw, 60px)/1 'Jersey 25', monospace; color: var(--claro); text-wrap: balance; }
+#portada button { display: inline-block; margin: 0; border: 0; padding: 0; font: inherit; color: inherit; background: none; cursor: pointer; }
+#portada button:focus-visible { outline: 3px solid var(--claro); outline-offset: 5px; }
+
+/* El borde oscuro no llega a las esquinas, como en los botones del juego. */
+#portada .p-jugar { min-width: 190px; padding: 12px 34px 17px; font: 400 34px/1 'Jersey 25', monospace; text-align: center; color: var(--tinta); background: var(--sol); box-shadow: inset 0 -6px 0 var(--ambar), 0 -4px 0 #0f0e22, 0 4px 0 #0f0e22, -4px 0 0 #0f0e22, 4px 0 0 #0f0e22; }
+#portada .p-jugar:hover { background: #fbd066; } #portada .p-jugar:active { padding: 15px 34px 14px; box-shadow: inset 0 5px 0 var(--ambar), 0 -4px 0 #0f0e22, 0 4px 0 #0f0e22, -4px 0 0 #0f0e22, 4px 0 0 #0f0e22; }
+
+/* Arriba: la ciudad entera, y el nombre en la esquina que deja libre. */
+#portada .p-alto { position: relative; display: grid; max-width: 1800px; margin: 0 auto; padding: clamp(28px, 5.5vh, 64px) clamp(20px, 5vw, 88px) 0; }
+#portada .p-nombre { position: relative; z-index: 1; grid-area: 1 / 1; align-self: start; width: min(430px, 30vw); }
+#portada h1 { font: 600 clamp(76px, 8.6vw, 150px)/.82 'Pixelify Sans', monospace; color: var(--sol); text-shadow: 0 6px 0 var(--ambar), 0 12px 0 #0f0e22; }
+#portada h1 span { display: block; color: var(--coral); text-shadow: 0 6px 0 var(--rojo), 0 12px 0 #0f0e22; }
+#portada .p-nombre p { margin: 32px 0 24px; max-width: 26ch; font-size: clamp(22px, 1.9vw, 28px); line-height: 1.2; text-wrap: pretty; }
+#portada .p-nombre .p-ahora { margin: 22px 0 0; font-size: 22px; color: var(--suave); } #portada .p-ahora:empty { display: none; }
+#portada .p-ciudad { position: relative; grid-area: 1 / 1; justify-self: end; width: 94%; margin: clamp(40px, 8vw, 150px) -6% 0 0; aspect-ratio: 1897 / 1001; }
+#portada .p-ciudad img { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 1; transition: opacity .6s steps(6); }
+#portada .p-ciudad .p-de-noche { opacity: 0; } #portada.noche .p-ciudad .p-de-noche { opacity: 1; } #portada.noche .p-ciudad .p-de-dia { opacity: 0; }
+#portada .p-luz { position: absolute; z-index: 1; right: clamp(20px, 5vw, 88px); bottom: 3%; display: flex; align-items: center; gap: 14px; min-height: 48px; }
+#portada .p-luz i { position: relative; width: 62px; height: 34px; background: var(--sol); box-shadow: 0 -3px 0 #0f0e22, 0 3px 0 #0f0e22, -3px 0 0 #0f0e22, 3px 0 0 #0f0e22, inset 0 0 0 3px var(--claro); transition: background .3s steps(3); }
+#portada .p-luz i::after { content: ''; position: absolute; top: 7px; left: 7px; width: 20px; height: 20px; background: var(--claro); transition: translate .2s steps(4); }
+#portada .p-luz[aria-checked='true'] i { background: var(--azul); } #portada .p-luz[aria-checked='true'] i::after { translate: 28px 0; }
+
+/* Los lugares encajan entre sí en diagonal, como las manzanas de la ciudad. */
+#portada .p-lugares { max-width: 1480px; margin: clamp(60px, 9vw, 130px) auto 0; padding: 0 clamp(20px, 5vw, 88px); }
+#portada .p-lugar { display: grid; grid-template-columns: minmax(0, 62fr) minmax(0, 38fr); align-items: center; gap: clamp(20px, 4vw, 64px); }
+#portada .p-lugar + .p-lugar { margin-top: clamp(-70px, -4vw, -20px); } #portada .p-lugar img { width: 100%; }
+#portada .p-lugar:nth-child(even) { grid-template-columns: minmax(0, 38fr) minmax(0, 62fr); } #portada .p-lugar:nth-child(even) img { order: 2; }
+#portada .p-lugar p { margin-top: 16px; max-width: 34ch; font-size: 24px; color: var(--suave); text-wrap: pretty; }
+
+/* Los personajes están parados sobre la franja de abajo. */
+#portada .p-gente { margin-top: clamp(70px, 9vw, 130px); } #portada .p-gente > div { max-width: 1480px; margin: 0 auto; padding: 0 clamp(20px, 5vw, 88px); }
+#portada .p-gente p { margin-top: 14px; max-width: 52ch; font-size: 24px; color: var(--suave); }
+#portada .p-gente img { width: 100%; max-width: 1500px; margin: 20px auto -14px; image-rendering: pixelated; }
+#portada .p-final { background: var(--azul); box-shadow: inset 0 6px 0 var(--azul), inset 0 10px 0 var(--claro); }
+#portada .p-final > div { max-width: 1480px; margin: 0 auto; padding: 64px clamp(20px, 5vw, 88px) 76px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 40px 64px; align-items: end; }
+#portada .p-final ol { display: grid; gap: 10px; margin-top: 24px; padding-left: 1.3em; font-size: 26px; line-height: 1.25; } #portada .p-final li::marker { color: var(--sol); }
+#portada .p-final .p-jugar { min-width: 240px; } #portada .p-final small { display: block; margin-top: 18px; font-size: 20px; color: #cfe0ff; text-align: center; }
+
+@media (max-width: 760px) {
+  #portada .p-alto { display: block; padding-top: 34px; } #portada .p-nombre { width: auto; } #portada h1 { font-size: clamp(78px, 25vw, 120px); } #portada h1 span { display: inline; }
+  #portada .p-nombre p { margin: 28px 0 22px; } #portada .p-jugar { width: 100%; }
+  /* En el teléfono la ciudad se ve más de cerca: se asoma por los dos lados. */
+  #portada .p-ciudad { justify-self: auto; width: 190vw; margin: 6px 0 0 calc(50% - 98vw); } #portada .p-luz { position: relative; right: auto; bottom: auto; margin-top: 12px; }
+  #portada .p-lugar, #portada .p-lugar:nth-child(even) { grid-template-columns: minmax(0, 1fr); gap: 14px; } #portada .p-lugar + .p-lugar { margin-top: 56px; } #portada .p-lugar:nth-child(even) img { order: 0; }
+  #portada .p-lugar p, #portada .p-gente p { margin-top: 10px; font-size: 22px; }
+  #portada .p-gente { overflow: hidden; } #portada .p-gente img { width: 1000px; max-width: none; margin-left: calc(50% - 500px); }
+  #portada .p-final > div { grid-template-columns: minmax(0, 1fr); padding: 48px 20px 56px; }
+}
+@media (prefers-reduced-motion: reduce) { #portada, #portada * { transition: none !important; } }

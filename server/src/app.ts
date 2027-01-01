@@ -9,7 +9,7 @@ import { type Rooms, ownerIn } from './rooms';
 import { findTempo } from './tempo';
 
 const TICK_MS = 80, HOUR = 3_600_000, ROOMS_PER_HOUR = 12, PEOPLE_PER_HOUR = 120, SOCKETS_PER_ROOM = MAX_PLAYERS * 2, /** Largo de los ids. */ ID = 8;
-const MIME: Record<string, string> = {
+const MIME: Record<string, string> = { '.webp': 'image/webp',
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2',
   '.woff': 'font/woff', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json',
 };

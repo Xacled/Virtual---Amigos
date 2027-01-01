@@ -28,6 +28,7 @@ Con `localhost` solo entrás vos. Para que entren tus amigos desde su casa:
 
 ## Qué hay
 
+- **La página de inicio:** lo primero que se ve al llegar sin enlace de sala (`web/src/portada.*`). El juego se va descargando mientras se mira.
 - **La oficina:** dos pisos con escritorios propios, comedor, terraza y Salón de Fiestas.
 - **La ciudad:** ahí se empieza, en la Plaza Central. A la oficina se va en taxi, desde la parada. Tiene avenidas, una rotonda, tránsito y varias zonas: barrio, plaza, terminal de autobuses, municipalidad, restaurante, cine y disco, centro comercial, paseo costanera con canchita, zona industrial, playa, biblioteca y una cancha con pelota y marcador compartidos.
 - **Tu personaje:** se arma eligiendo silueta, complexión, estatura, expresión, piel, pelo, ropa, calzado, un accesorio y un extra. Se crea una sola vez y es el mismo en todas las salas, con sus monedas, su mochila y su ropa. Se empieza con 250 monedas y, desde el día siguiente, hay un premio de 40 la primera vez que entras cada día.
