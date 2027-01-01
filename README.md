@@ -2,7 +2,7 @@
 
 Una oficina pixel art para pasar el rato con amigos. Cada uno entra con su muñeco, elige un escritorio, le pone nombre a su puesto y anda por el edificio o sale a la ciudad: charlar por texto o por voz, bailar, sentarse, jugar a la pelota y ver videos de YouTube juntos.
 
-![Captura del juego](docs/captura.jpg)
+![La plaza de la ciudad, con varios personajes junto a la fuente](web/src/assets/portada/trailer.webp)
 
 Hecho con React, TypeScript, Vite, Phaser 3, Node y WebSockets. Sin base de datos y con el arte dibujado con código (salvo unas pocas imágenes sueltas de `arte/gemini` y los modelos de Kenney de las casas y de la ciudad de prueba).
 
