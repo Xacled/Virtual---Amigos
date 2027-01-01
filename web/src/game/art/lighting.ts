@@ -1,6 +1,6 @@
 import { CITY, FRONTS, HOME_X, HOME_Y, NEW_H, NEW_W, ALL_ROOMS, CITY_H, CITY_W, CORRIDOR, DESKS, ENTRANCE, type Floor, MAP_H, MAP_W, PROPS, type Prop, floorAt, roomAt } from '@la-ofi/core';
 import { deskFrames, pieceFrames } from './furniture';
-import { EDGE, type Rect, T, WALL, RISE, indoors, insideOf, venueIn, iso, pick, shift, siteOf } from '../iso';
+import { EDGE, T, WALL, enclosed, indoors, insideOf, venueIn, iso, pick, shift, siteOf } from '../iso';
 
 /** Luz y sombra se calculan en celdas de 4 px y se muestran suavizadas: así los bordes salen parejos, sin escalones. */
 export const CELL = 4;
@@ -145,8 +145,6 @@ export class Lighting {
   /** Qué celda del plano ilumina cada celda de la vista, o -1 si es afuera. */
   private source: Int32Array;
   private open: Uint8Array;
-  private glow: Float32Array;
-  private ground: Rect;
   private size: [number, number];
   /** Cuán de noche es, de 0 a 1. */
   night = 0;
@@ -165,8 +163,8 @@ export class Lighting {
   /** Cambiaron los muebles: la próxima vez se calcula todo de nuevo. */
   relight(props: Solid[]) { this.sources = []; this.blocks = blocksOf(this.floor, props); this.lamps = lampsOf(this.floor, this.blocks, this.sources, props); this.last = -1; }
   constructor(private floor: Floor, props: Solid[] = PROPS) {
-    const GROUND = (this.ground = siteOf(floor.id).ground), GW = GROUND.w / CELL, GH = GROUND.h / CELL, [W] = sizeOf(floor);
-    this.size = [GW, GH]; this.source = new Int32Array(GW * GH).fill(-1); this.open = new Uint8Array(GW * GH); this.glow = new Float32Array(GW * GH);
+    const GROUND = siteOf(floor.id).ground, GW = GROUND.w / CELL, GH = GROUND.h / CELL, [W] = sizeOf(floor);
+    this.size = [GW, GH]; this.source = new Int32Array(GW * GH).fill(-1); this.open = new Uint8Array(GW * GH);
     this.blocks = blocksOf(floor, props); this.lamps = lampsOf(floor, this.blocks, this.sources, props); this.flat = new Uint8Array(GW * GH);
     this.canvas.width = this.ground2.width = GW; this.canvas.height = this.ground2.height = GH;
     for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
@@ -177,13 +175,6 @@ export class Lighting {
       this.source[j * GW + i] = Math.floor(at.y * C) * W + Math.floor(x * C);
       this.open[j * GW + i] = indoors(floor.id) ? 0 : floor.id >= 3 ? (roomAt(at.x, at.y) ? 0 : 1) : floor.id === 2 && x > 25.5 && at.y > 18.5 ? 1 : 0;
     }
-    if (floor.id >= 3) return;
-    // Ventanas encendidas de la fachada y farol de la entrada
-    if (floor.id === 2) {
-      for (let x = 6.4; x < 42; x += 3.5) this.halo(iso(floor.x + x, EDGE.y2, -24), 34, 0.8);
-      for (let y = 8; y < 25; y += 3.5) this.halo(iso(floor.x + EDGE.x2, y, -24), 34, 0.8);
-    }
-    this.halo(iso(floor.x + EDGE.x2 + 1.5, ENTRANCE.y + 1.5, floor.id === 2 ? -RISE : 0), 80, 0.9);
   }
   /** Las paredes del fondo toman la luz del piso que tienen al pie. */
   private wallAt(px: number, py: number) {
@@ -192,22 +183,18 @@ export class Lighting {
       const { floor: r, wall: WALL } = insideOf(f.id), x = u + HOME_Y, y = HOME_X - u;
       if (x >= HOME_X && x < HOME_X + r.w && py > base(x + HOME_Y) - WALL - 6 && py <= base(x + HOME_Y) + 4) return { x: f.x + x, y: HOME_Y + 0.1 };
       if (y >= HOME_Y && y < HOME_Y + r.h && py > base(HOME_X + y) - WALL - 6 && py <= base(HOME_X + y) + 4) return { x: r.x + 0.1, y };
-      // Los frentes recortados y lo que se ve más abajo.
-      const X = HOME_X + r.w, Y = HOME_Y + r.h, foot = o.y + ((u + Y < X ? u + Y + Y : X + X - u) * T) / 2;
-      return u > HOME_X - Y - 1 && u < X - HOME_Y + 1 && py > foot - 20 && py < foot + 56 ? { x: f.x + Math.max(HOME_X, Math.min(X - 0.1, u + Y)), y: Math.max(HOME_Y, Math.min(Y - 0.1, X - u)) } : null;
+      return this.front(u, py, o.y, { x: HOME_X, y: HOME_Y }, { x: HOME_X + r.w, y: HOME_Y + r.h }, 56);
     }
     if (f.id >= 3) return null;
     const x = u + 7, y = 5 - u;
     if (x >= 5 && x < EDGE.x2 && py > base(x + 7) - WALL - 6 && py <= base(x + 7) + 4) return { x: f.x + x, y: 7.1 };
     if (y >= 6.8 && y < EDGE.y2 && py > base(5 + y) - WALL - 6 && py <= base(5 + y) + 4) return { x: f.x + 5.1, y };
-    return null;
+    return this.front(u, py, o.y, { x: EDGE.x1, y: EDGE.y1 }, { x: EDGE.x2, y: EDGE.y2 }, 5);
   }
-  private halo(p: { x: number; y: number }, r: number, power: number) {
-    const { ground: GROUND, size: [GW] } = this, cx = (p.x - shift(this.floor.id) - GROUND.x) / CELL, cy = (p.y - GROUND.y) / CELL, n = r / CELL;
-    for (let y = Math.floor(cy - n); y < cy + n; y++) for (let x = Math.floor(cx - n); x < cx + n; x++) {
-      const v = 1 - Math.hypot(x + 0.5 - cx, y + 0.5 - cy) / n, i = y * GW + x;
-      if (v > 0 && this.source[i] < 0) this.glow[i] += v * power;
-    }
+  /** Los frentes recortados y lo que se ve más abajo: toman la luz del borde del piso. from y to son sus esquinas; deep, cuánto baja. */
+  private front(u: number, py: number, top: number, from: { x: number; y: number }, to: { x: number; y: number }, deep: number) {
+    const { x: X, y: Y } = to, foot = top + ((u + Y < X ? u + Y + Y : X + X - u) * T) / 2;
+    return u > from.x - Y - 1 && u < X - from.y + 1 && py > foot - 20 && py < foot + deep ? { x: this.floor.x + Math.max(from.x, Math.min(X - 0.1, u + Y)), y: Math.max(from.y, Math.min(Y - 0.1, X - u)) } : null;
   }
 
   /** Devuelve true si hubo que redibujar. minutes: 0..1439 */
@@ -228,8 +215,8 @@ export class Lighting {
     const lamp = 0.62 * (1 - day), tone = new Float32Array(GW * GH * 3);
     const ctx = this.canvas.getContext('2d')!, im = ctx.createImageData(GW, GH), a = im.data;
     for (let i = 0; i < GW * GH; i++) {
-      const src = this.source[i], b: RGB = src >= 0 ? (this.open[i] ? out : ins) : indoors(this.floor.id) ? [1, 1, 1] : out;
-      for (let k = 0; k < 3; k++) tone[i * 3 + k] = Math.min(1, b[k] + (src >= 0 ? this.lamps[src * 3 + k] : this.glow[i] * WARM[k]) * lamp);
+      const src = this.source[i], b: RGB = src >= 0 ? (this.open[i] ? out : ins) : enclosed(this.floor.id) ? [1, 1, 1] : out;
+      for (let k = 0; k < 3; k++) tone[i * 3 + k] = Math.min(1, b[k] + (src >= 0 ? this.lamps[src * 3 + k] * lamp : 0));
     }
     blur(tone, GW, GH, 3, 2);
     for (let i = 0; i < GW * GH; i++) { for (let k = 0; k < 3; k++) a[i * 4 + k] = tone[i * 3 + k] * 255; a[i * 4 + 3] = 255; }

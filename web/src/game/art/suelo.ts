@@ -1,12 +1,11 @@
-import { AVENUES, CITY, CITY_H, CITY_W, CIVIC, COAST, ENTRANCE, FIELD, HOMES, HOUSES, MALL, NIGHT, PARKING, PASEO, PITCH, PLAZA, RING, ROAD_W, STATION, STREETS, TAXI, YARD, ZEBRAS, onRoad } from '@la-ofi/core';
-import { EDGE, siteOf } from '../iso';
+import { AVENUES, CITY, CITY_H, CITY_W, CIVIC, COAST, FIELD, HOMES, HOUSES, MALL, NIGHT, PARKING, PASEO, PITCH, PLAZA, RING, ROAD_W, STATION, STREETS, TAXI, YARD, ZEBRAS, onRoad } from '@la-ofi/core';
+import { siteOf } from '../iso';
 import { cloud, dark, lite, mod, num, rnd } from './texturas';
 
 /**
  * El suelo de afuera. Cada lugar se escribe una sola vez y sale en dos definiciones: k = 1 para verlo de lejos,
  * y k = K para verlo de cerca, con el detalle de los muebles. No usa lienzos, así también corre en segundo plano.
  */
-export type Site = 'city' | 'office';
 /** u, v = punto del plano; i, j = el mismo punto en la pantalla. Todo en píxeles de esa definición. */
 type Ground = (u: number, v: number, i: number, j: number) => number;
 
@@ -93,7 +92,7 @@ function materials(k: number) {
   const curbs = (c: string): Ground => { const base = num(c), [hi, low] = tone(c, 0.2, -0.32); return (u, v) => (fine && (mod(u, 36) === 0 || mod(v, 36) === 0) ? low : fine && rnd(u, v, 112) < 0.06 ? hi : base); };
   return {
     S, fine,
-    grass: lawnOf('#6fae55', '#80c060', '#5b9a4c', 0), meadow: lawnOf('#6fae55', '#80c060', '#5b9a4c', 1), garden: lawnOf('#74b85a', '#84c668', '#68ab50', 6),
+    grass: lawnOf('#6fae55', '#80c060', '#5b9a4c', 0), garden: lawnOf('#74b85a', '#84c668', '#68ab50', 6),
     road: tarOf('#4b4a5e', '#535267'), lot: tarOf('#5d5b6c', '#686678'), yard: tarOf('#6a6678', '#726e81'),
     walk: slabs('#b9b0b4', '#c6bdbf', '#9f96a0', 16, 0.07), tiles: slabs('#e3cfa8', '#d6bf97', '#c4a987', 8, 0), big: slabs('#e3cfa8', '#d6bf97', '#c4a987', 16, 0.05), step: slabs('#e3cfa8', '#dcc69e', '#c4a987', 12, 0.08), deck: slabs('#8b8794', '#94909c', '#6a6678', 48, 0.5),
     bricks: bricks('#c98f74', '#a97059'), rock: stones('#8d8893', '#5f5b69', 13), sand: sandOf('#f0d79a', '#e4c784'), wet: sandOf('#d3b375', '#c4a266'), dirt: sandOf('#c9a878', '#b8966a'),
@@ -193,26 +192,11 @@ function city(k: number): Ground {
 }
 const fan = [...rgb('d6bf97 e3cfa8 c4a987 c4a987'), ...tone('#d6bf97', 0.3), ...tone('#e3cfa8', 0.35)];
 
-/** El terreno de la oficina: pasto con flores y el camino de lajas hasta la entrada. */
-function office(k: number): Ground {
-  const m = materials(k), set = ['#d8c39a', '#cbb389'].map((c) => ({ c: num(c), hi: tone(c, 0.35)[0], low: tone(c, -0.2)[0], spot: tone(c, -0.07)[0] }));
-  return (u, v, i, j) => {
-    // El terreno está cinco píxeles más abajo que la planta baja.
-    const p = (u + 0.5) / k - 5 - EDGE.x2 * 16, q = (v + 0.5) / k - 5 - ENTRANCE.y * 16;
-    if (p >= 0 && q >= 0 && p < 60 * 16 && q < ENTRANCE.h * 16) {
-      const r = Math.floor(q / 16), P = p - (r & 1) * 8, n = Math.floor(P / 16), a = P - n * 16, b = q - r * 16 - 1, e = Math.min(a, 15 - a), f = Math.min(b, 14 - b), t = set[(n + r) & 1];
-      if (e > 0 && f > 0 && e + f > 2) return m.fine ? (Math.min(a, b) < 0.7 ? t.hi : e < 0.7 || f < 0.7 ? t.low : cloud(u, v, 9, 140) > 0.72 ? t.spot : t.c) : t.c;
-    }
-    return m.meadow(u, v, i, j);
-  };
-}
-
-const MAKE = { city, office }, ready = new Map<string, Ground>();
-const HOME = { city: siteOf(3).ground, office: siteOf(1).ground };
+const ready = new Map<number, Ground>(), HOME = siteOf(3).ground;
 /** Pinta un pedazo del terreno: la esquina y el tamaño van en píxeles del mapa; sale a k píxeles por cada uno. */
-export function paintLand(site: Site, k: number, x: number, y: number, w: number, h: number): Uint32Array<ArrayBuffer> {
-  const key = `${site}${k}`; let at = ready.get(key); if (!at) ready.set(key, (at = MAKE[site](k)));
-  const W = w * k, H = h * k, out = new Uint32Array(W * H), X = (HOME[site].x + x) * k, Y = (HOME[site].y + y) * k;
+export function paintLand(k: number, x: number, y: number, w: number, h: number): Uint32Array<ArrayBuffer> {
+  let at = ready.get(k); if (!at) ready.set(k, (at = city(k)));
+  const W = w * k, H = h * k, out = new Uint32Array(W * H), X = (HOME.x + x) * k, Y = (HOME.y + y) * k;
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const a = X + i + 0.5, b = (Y + j + 0.5) * 2; out[j * W + i] = at(Math.floor((a + b) / 2), Math.floor((b - a) / 2), X + i, Y + j); }
   return out;
 }

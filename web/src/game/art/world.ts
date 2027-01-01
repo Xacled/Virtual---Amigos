@@ -1,11 +1,10 @@
 import { ALL_ROOMS, CORRIDOR, DANCE_FLOOR, ENTRANCE, type Floor, LIFT, MAP_H, MAP_W, type Screen, type RoomId, floorAt } from '@la-ofi/core';
-import { EDGE, GROUND, LOW, RISE, T, WALL, iso } from '../iso';
+import { EDGE, LOW, T, WALL } from '../iso';
 import { type Own, type Sprite, boxSprite, own } from './furniture';
 import { Iso, cut, lay, lean, shade } from './isopx';
 import { type Fill, K, TILE, carpet, checker, chevron, dark, dots, fill, glass, lite, mix, paper, planks, rug as weave, siding, skirt } from './texturas';
-import { paintLand } from './suelo';
 import { C } from './palette';
-import { Px, seeded } from './pixels';
+import { Px } from './pixels';
 import { drawText } from './font';
 
 interface Theme { floor: Fill; wall: string; wallDark: string; wallLight: string; dado?: string; color: string }
@@ -133,10 +132,9 @@ function flatFloor(floor: Floor): HTMLCanvasElement {
   return p.canvas;
 }
 
-const brick = (w: number, h: number, windows: boolean) => {
+const brick = (w: number, h: number) => {
   const p = new Px(w, h, K); fill(p, (f, W, H) => siding(f, W, H, BRICK, true), 0, 0, w, h);
   p.r(0, 0, w, 3, '#7a3a3c').r(0, 0, w, 0.7, '#9a5450').r(0, 3, w, 0.4, '#5a2a30').r(0, h - 3, w, 3, C.slate).r(0, h - 3, w, 0.7, C.grey);
-  if (windows) for (let i = 22; i < w - 34; i += 56) windowOn(p, i, 9, 28);
   return p.canvas;
 };
 /** Cara de un tabique recortado: canto con luz, rayitas y zócalo. */
@@ -145,20 +143,10 @@ export function lowFace(color: string, w: number, h: number): HTMLCanvasElement 
 export function mat(p: Px, x: number, y: number, w: number, h: number, color: string) { p.r(x, y, w, h, C.wood).r(x, y, w, 0.4, lite(C.wood, 0.25)).r(x, y + h / 2, w, 0.4, dark(C.wood, 0.3)); const a = x + 3, b = y + 2.4, W = w - 6, H = h - 4.8; p.r(a, b, W, H, dark(color, 0.45)).r(a + 0.4, b + 0.4, W - 0.8, H - 0.8, color).r(a + 1.7, b + 1.7, W - 3.4, H - 3.4, lite(color, 0.3)).r(a + 2, b + 2, W - 4, H - 4, dark(color, 0.12)); for (let i = 1; i < W - 1; i += 1) p.r(a + i, b + 0.4, 0.34, H - 0.8, 'rgba(26,20,35,.08)'); }
 
 /** Losa, fachada y paredes del fondo de un piso. El origen del lienzo es la esquina (0, 0) de ese piso. */
-export function paintFloor(floor: Floor): Own & { plants: Plant[] } {
-  const plants: Plant[] = [];
-  const f1 = floor.id === 1, below = f1 ? PLINTH : RISE, g = new Iso(MAP_W * T, MAP_H * T, WALL + 40, 60, K);
+export function paintFloor(floor: Floor): Own {
+  const f1 = floor.id === 1, below = PLINTH, g = new Iso(MAP_W * T, MAP_H * T, WALL + 40, 60, K);
   const x1 = px(EDGE.x1), y1 = px(EDGE.y1), x2 = px(EDGE.x2), y2 = px(EDGE.y2), w = x2 - x1, d = y2 - y1;
-  // Sombra sobre el pasto
-  g.top(x1 + 10, y1 + 22, -below, w, d - 10, 'rgba(26,20,35,.22)');
-  const side = brick(d, below, !f1);
-  if (!f1) {
-    // La puerta de calle, vista desde afuera
-    const p = new Px(64, below, K), at = y2 - (ENTRANCE.y + ENTRANCE.h) * T - 8;
-    p.r(6, 10, 52, below - 10, C.ink).r(7, 11, 50, below - 11, C.gold).r(10, 14, 44, below - 14, C.bark).r(12, 16, 19, below - 18, C.sky).r(33, 16, 19, below - 18, C.sky).r(12, 16, 19, 3, C.ice).r(33, 16, 19, 3, C.ice).r(28, 34, 2, 8, C.gold).r(34, 34, 2, 8, C.gold).r(3, 6, 58, 4, C.red);
-    side.getContext('2d')!.drawImage(p.canvas, at * K, 0);
-  }
-  g.south(x1, y2, -below, w, below, brick(w, below, !f1)).east(x2, y1, -below, d, below, side);
+  g.south(x1, y2, -below, w, below, brick(w, below)).east(x2, y1, -below, d, below, brick(d, below));
   g.px.img(lay(flatFloor(floor)), g.ox - MAP_H * T * K, g.oy);
   const rs = rooms(floor), hall = HALLS[floor.id], north = new Px(w, WALL, K), west = new Px(d, WALL, K);
   for (const r of rs) {
@@ -178,8 +166,7 @@ export function paintFloor(floor: Floor): Own & { plants: Plant[] } {
   g.south(x1, y2, 0, t, WALL, CAP).east(x2, y1, 0, t, WALL, shade(CAP, 0.7));
   // El plano entero tiene mucho vacío alrededor: se guarda solo lo que ocupa el edificio.
   const ox = g.ox / K, oy = g.oy / K, left = Math.floor(ox + x1 - y2 - 6), top = Math.floor(oy + (x1 + y1) / 2 - WALL - 4), out = cut(g.canvas, left * K, top * K, (Math.ceil(x2 - y1 + 16) - (x1 - y2 - 6 | 0)) * K, Math.min(g.canvas.height - top * K, (Math.ceil((x2 + y2) / 2 + below + 18) - ((x1 + y1) / 2 - WALL - 4 | 0)) * K));
-  for (let x = x1 + 14; x < x2 - 8; x += 50) plants.push([ox - left + x - y2 - 2, oy - top + Math.floor((x + y2) / 2) + 12 + (f1 ? 0 : RISE), 'bush']);
-  return { ...own({ canvas: out, ox: g.ox - left * K, oy: g.oy - top * K, k: K }, MAP_W * T, MAP_H * T), plants };
+  return own({ canvas: out, ox: g.ox - left * K, oy: g.oy - top * K, k: K }, MAP_W * T, MAP_H * T);
 }
 
 export interface Part { sprite: Sprite; x: number; y: number }
@@ -202,7 +189,7 @@ export function lowWalls(floor: Floor): Part[] {
     for (const dx of [-0.375, 2]) out.push({ sprite: boxSprite(6, 6, 30, { top: c, south: C.sand, east: C.tan }), x: r.door.x + dx, y });
     if (x > 5) add(x - 0.5 - th / 2, r.floor.y === 7 ? 7 : 18.7, th, r.floor.y === 7 ? 6.3 : EDGE.y2 - 18.7, CAP, THEMES[r.id].wall);
   }
-  const edge = floor.id === 2 ? 25.5 : EDGE.x2, wall = (n: number) => brick(px(n), LOW, false);
+  const edge = floor.id === 2 ? 25.5 : EDGE.x2, wall = (n: number) => brick(px(n), LOW);
   add(EDGE.x1, EDGE.y2 - th, edge - EDGE.x1, th, wall(edge - EDGE.x1), shade(BRICK, 0.75));
   if (floor.id === 1) {
     add(EDGE.x2 - th, EDGE.y1, th, ENTRANCE.y - EDGE.y1, BRICK, wall(ENTRANCE.y - EDGE.y1));
@@ -215,24 +202,6 @@ export function lowWalls(floor: Floor): Part[] {
     add(EDGE.x2 - 0.125, 18.5, 0.125, EDGE.y2 - 18.5, C.bone, rail(EDGE.y2 - 18.5), C.white, 15);
   }
   return out;
-}
-
-/** El terreno: pasto, camino y árboles. */
-export function paintGround(): { canvas: HTMLCanvasElement; plants: Plant[] } {
-  const p = new Px(GROUND.w, GROUND.h), rnd = seeded(11);
-  p.ctx.putImageData(new ImageData(new Uint8ClampedArray(paintLand('office', 1, 0, 0, p.w, p.h).buffer), p.w, p.h), 0, 0);
-  // Los árboles no pueden tapar el edificio ni el camino
-  const front = (x: number) => { const s = iso(EDGE.x2, EDGE.y2, -PLINTH), a = iso(EDGE.x1, EDGE.y2).x - 30, b = iso(EDGE.x2, EDGE.y1).x + 30; return x > a && x < b ? s.y - Math.abs(x - s.x) / 2 : -Infinity; };
-  const trees: [number, number][] = [];
-  for (let j = 0; j < 38; j++) for (let i = 0; i < 48; i++) {
-    const x = i * 60 + (j % 2) * 30 + Math.floor(rnd() * 24), y = 40 + j * 47 + Math.floor(rnd() * 22), wx = x + GROUND.x, wy = y + GROUND.y, edge = front(wx);
-    const a = wx / T, b = (wy * 2) / T, tx = (a + b) / 2, ty = (b - a) / 2, near = Math.min(...[-1, 1].map((k) => Math.abs(wx - (iso(24, 16).x + k * 300)))) < 620;
-    if (wy > edge - 90 && wy < edge + 66) continue;
-    if (tx > 42 && ty > 12.5 && ty < 22) continue;
-    if (rnd() < (near ? 0.35 : 0.12)) continue;
-    trees.push([x, y]);
-  }
-  return { canvas: p.canvas, plants: trees.sort((a, b) => a[1] - b[1]).map(([x, y], i) => tree(p, x, y, i)) };
 }
 
 /** Puertas del ascensor, de cerradas (0) a abiertas (LIFT_STEPS). */

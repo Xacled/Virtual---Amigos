@@ -40,9 +40,9 @@ export function feet(gx: number, gy: number): Point & { depth: number } {
   return { ...iso(gx, gy), depth: depthAt(gx, gy) };
 }
 
-/** Lo que ocupa un piso, y el terreno que lo rodea (sin el corrimiento del piso 2). */
+/** Lo que se ve de un piso de la oficina, y hasta dónde llega su luz. Alrededor no hay nada. */
 export const VIEW = { x: -350, y: -36, w: 956, h: 600 };
-export const GROUND = { x: -1104, y: -726, w: 2816, h: 1792 };
+const GROUND = { x: -384, y: -160, w: 1024, h: 784 };
 export interface Rect { x: number; y: number; w: number; h: number }
 /** Medidas propias de cada mapa: la oficina y la ciudad. */
 const OFFICE = { edge: EDGE, view: VIEW as Rect, ground: GROUND as Rect }, TOWN: typeof OFFICE = { edge: { x1: 0, y1: 0, x2: CITY_W, y2: CITY_H }, view: { x: -1490, y: -110, w: 2950, h: 1610 }, ground: { x: -1600, y: -160, w: 3200, h: 1760 } };
@@ -59,6 +59,8 @@ export const isHome = (id: FloorId) => id > 4 && id <= 4 + HOME_LEVELS.length;
 export const venueIn = (id: FloorId) => VENUES[id - 5 - HOME_LEVELS.length] ?? null;
 /** Es un interior, sin nada alrededor. */
 export const indoors = (id: FloorId) => id > 4;
+/** No tiene nada alrededor: la oficina y los interiores. */
+export const enclosed = (id: FloorId) => id < 3 || indoors(id);
 /** El piso y el alto de las paredes de un interior. */
 export const insideOf = (id: FloorId) => { const v = venueIn(id); return v ? { floor: v.floor, wall: v.wall } : { floor: HOME_LEVELS[id - 5].floor, wall: WALL }; };
 export function siteOf(id: FloorId) { return indoors(id) ? ROOMS[id - 5] : id === 4 ? NEW_TOWN : id === 3 ? TOWN : OFFICE; }

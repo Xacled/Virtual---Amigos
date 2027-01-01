@@ -25,8 +25,8 @@ import { Decor, type Held } from './Decor';
 import { CELL, Lighting } from './art/lighting';
 import { DENSITY, framesOf } from './art/character';
 import { type VoiceMark, arrowCanvas, deskCanvas, emojiCanvas, parcelCanvas, trayCanvas, rodCanvas, shadowCanvas, tagCanvas } from './art/overlays';
-import { type Plant, LIFT_STEPS, THEMES, SCREEN_EDGE, danceFloorFrames, liftDoors, lowWalls, haloCanvas, spotCanvas, paintFloor, paintGround, partyScreenFrames, scanlines, screenHole } from './art/world';
-import { GROUND, LOW, T, WALL, depthAt, indoors, isHome, iso, venueIn, pick, shift, siteOf } from './iso';
+import { type Plant, LIFT_STEPS, THEMES, SCREEN_EDGE, danceFloorFrames, liftDoors, lowWalls, haloCanvas, spotCanvas, paintFloor, partyScreenFrames, scanlines, screenHole } from './art/world';
+import { LOW, T, WALL, depthAt, enclosed, indoors, isHome, iso, venueIn, pick, shift, siteOf } from './iso';
 import { aim } from './sprites';
 import { wallScreen } from './wallScreen';
 import type { RoomStore } from '../net/store';
@@ -159,12 +159,9 @@ export class OfficeScene extends Phaser.Scene {
   create() {
     const tex = this.textures;
     const add = (key: string, c: HTMLCanvasElement) => { if (!tex.exists(key)) tex.addCanvas(key, c); };
-    const land = paintGround(); add('ground', land.canvas);
     liftDoors().forEach((d, i) => this.register(`lift-${i}`, d));
-    this.terrain = new Terrain(this); this.terrain.shade('office', land.plants);
+    this.terrain = new Terrain(this);
     for (const f of FLOORS.filter((f) => f.id < 3)) {
-      this.add.image(GROUND.x + shift(f.id), GROUND.y, 'ground').setOrigin(0).setDepth(-20);
-      this.plant(land.plants, GROUND.x + shift(f.id), GROUND.y, -19);
       add(`cartel-piso-${f.id}`, liftSign(f.id === 1));
       lowWalls(f).forEach((w, i) => this.place(this.register(`wall-${f.id}-${i}`, w.sprite, Math.round(iso(w.x, w.y).x)), w.sprite, w.x, w.y));
       const x = f.x + LIFT.x + 2, y = LIFT.y + 1, d = this.sprites.get('lift-0')!, at = iso(x, LIFT.y);
@@ -269,7 +266,7 @@ export class OfficeScene extends Phaser.Scene {
     const f = FLOORS[2], { ground } = siteOf(3), art = paintCity();
     // El vacío, debajo de la luz de la ciudad: así no se nota dónde termina.
     this.add.rectangle(ground.x + shift(3), ground.y, ground.w, ground.h, VOID).setOrigin(0).setDepth(-21);
-    this.terrain.whole('city', 3, art.dress);
+    this.terrain.whole(3, art.dress);
     const flat = (key: string, c: HTMLCanvasElement, x: number, y: number, depth: number) => { if (!this.textures.exists(key)) this.textures.addCanvas(key, c); return this.add.image(ground.x + shift(3) + x, ground.y + y, key).setOrigin(0).setScale(1 / K).setDepth(depth); };
     // El muelle, con todo su detalle; de lejos ya está en el suelo.
     this.flats = art.flats.map((l, i) => flat(`suelo-muelle-${i}`, l.canvas, l.x, l.y, -19.5));
@@ -333,8 +330,8 @@ export class OfficeScene extends Phaser.Scene {
   private seatsAt(x: number): (readonly [number, Seat])[] { const l = this.decor.layoutAt(x); return l ? [...l.seats] : SEAT_LIST; }
   private thingsAt(x: number): { index: number; own?: Thing; t: Thing }[] { const l = this.decor.layoutAt(x); return l ? [...THING_LIST, ...l.things.map((t) => ({ index: -1, own: t, t }))] : THING_LIST; }
   private grass = 0x6fae55; private empty = VOID;
-  /** Alrededor de la oficina y de la ciudad nueva hay pasto; alrededor de la ciudad y de un interior, nada. */
-  private backdrop() { this.cameras.main.setBackgroundColor(indoors(this.shown) ? 0x0b0912 : this.shown === 3 ? this.empty : this.grass); }
+  /** Alrededor de la ciudad nueva hay pasto; alrededor de la ciudad, de la oficina y de un interior, nada. */
+  private backdrop() { this.cameras.main.setBackgroundColor(enclosed(this.shown) ? 0x0b0912 : this.shown === 3 ? this.empty : this.grass); }
   private town: NewTown | null = null;
   private venues!: Venues;
   /** Los personajes fijos de las dos ciudades y de los locales. */
@@ -946,7 +943,7 @@ export class OfficeScene extends Phaser.Scene {
       tex.context.drawImage(map.canvas, 0, 0); tex.refresh(); ground.context.clearRect(0, 0, map.canvas.width, map.canvas.height); ground.context.drawImage(map.ground2, 0, 0); ground.refresh();
       // Al volver a subir un dibujo, Phaser le saca el suavizado.
       for (const t of [tex, ground]) t.setFilter(Phaser.Textures.FilterMode.LINEAR);
-      if (indoors(id)) continue;
+      if (enclosed(id)) continue;
       // Más allá del terreno dibujado sigue el pasto, o el vacío de la ciudad, con la misma luz.
       const o = map.outdoor, tint = (c: number) => [16, 8, 0].reduce((n, b) => n * 256 + Math.round((((c >> b) & 255) * ((o >> b) & 255)) / 255), 0);
       this.grass = tint(0x6fae55); this.empty = tint(VOID); this.backdrop();
@@ -1054,7 +1051,7 @@ export class OfficeScene extends Phaser.Scene {
   /** El suelo de cerca, y el edificio de la oficina, que se pinta recién al ir a ese piso. */
   private land() {
     const { zoom, worldView } = this.cameras.main, id = this.shown;
-    if (id < 3 && !this.built.has(id)) { this.built.add(id); const f = FLOORS[id - 1], o = iso(f.x, 0), b = paintFloor(f), x = o.x - b.ox, y = o.y - b.oy; this.textures.addCanvas(`piso-${id}`, b.canvas); this.add.image(x, y, `piso-${id}`).setOrigin(0).setScale(1 / K).setDepth(-10); this.plant(b.plants, x, y, -9); this.fresh(); }
+    if (id < 3 && !this.built.has(id)) { this.built.add(id); const f = FLOORS[id - 1], o = iso(f.x, 0), b = paintFloor(f), x = o.x - b.ox, y = o.y - b.oy; this.textures.addCanvas(`piso-${id}`, b.canvas); this.add.image(x, y, `piso-${id}`).setOrigin(0).setScale(1 / K).setDepth(-10); this.fresh(); }
     for (const i of this.flats) i.setVisible(zoom > 1.05); this.terrain.smooth = this.fine ?? true; this.terrain.soft = this.smooth ?? true; this.terrain.update(id, zoom, worldView);
   }
   private hadAvatar = false;
