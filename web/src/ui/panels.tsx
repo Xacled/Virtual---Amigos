@@ -5,6 +5,7 @@ import { useFrom, usePeople, useRoom, useStore, useUi, useVoice } from './hooks'
 import { Creator } from './creator';
 import { Button, Face, Tag, Window, Toggle } from './kit';
 import { ProjectCard } from './oficina';
+import { Account } from './cuenta';
 import { MyCode } from './life';
 import { CINE } from './shops';
 import { play } from './sound';
@@ -165,6 +166,7 @@ export const AvatarPanel = () => <div className="title over skin"><Creator title
 /** A cuánto va de verdad ahora. */
 function Pace() { const [n, set] = useState(pace.now); useEffect(() => { const t = setInterval(() => set(pace.now), 1000); return () => clearInterval(t); }, []); return n ? <small>Ahora va a {n}. Con 30 se ve menos suave, pero gasta menos batería.</small> : null; }
 export function SettingsPanel() {
+  const doors = useFrom((s) => s.doors.length);
   const room = useRoom(), store = useStore(), u = useUi(), [name, setName] = useState(room.name), step = SIZES.indexOf(u.size);
   const resize = (n: number) => { play('click'); ui.set({ size: SIZES[step + n] }); };
   return <Window title="Ajustes">
@@ -184,6 +186,7 @@ export function SettingsPanel() {
     <h3>Sonido</h3>
     <Toggle label="Música y cine" on={u.music} set={(music) => ui.set({ music })} />
     <Toggle label="Sonidos" on={u.sound} set={(sound) => ui.set({ sound })} />
+    {doors > 0 && <><h3>Cuenta</h3><div className="slot form"><Account /></div></>}
     <MyCode />
     <h3>Teclas</h3>
     <dl className="keys">{[['WASD', 'Caminar'], ['Shift', 'Correr'], ['Clic derecho', 'Ir hasta ahí'], ['Clic en alguien', 'Saludar o bailar'], ['E', 'Usar o sentarse'], ['Enter', 'Escribir'], ['B', 'Bailes'], ['F', 'Saludar'], ['L', 'Laptop'], ['M', 'Micrófono'], ['C', 'Decorar tu casa'], ['R', 'Girar un mueble'], ['+ -', 'Zoom'], ['1 a 5', 'Menú'], ['Esc', 'Cerrar']].map(([k, t]) => <div key={k}><dt><kbd>{k}</kbd></dt><dd>{t}</dd></div>)}</dl>

@@ -174,7 +174,11 @@ fieldset { border: 0; min-width: 0; } fieldset legend { float: left; width: 100%
 .rooms { display: grid; gap: 8px; margin: 0; padding: 3px; max-height: 218px; overflow-y: auto; list-style: none; scrollbar-width: thin; } .rooms button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; } .rooms b, .rooms small { display: block; } .rooms b { overflow-wrap: anywhere; } .rooms button:disabled { opacity: .6; } .rooms .slot { margin: 0; } .by-code { display: grid; gap: 8px; align-self: end; } .by-code input { min-width: 0; }
 .recent { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; } .recent > span { color: var(--enamel); font-size: 20px; } .recent .btn { box-shadow: inset 0 -3px 0 var(--lip), 0 0 0 3px var(--ink); } .recent .btn small { margin-left: 6px; }
 
-.who-am-i { width: min(420px, 100%); padding: 10px 12px; text-align: left; } .mine b { font: 24px/1 var(--title); } .mine .btn { flex: none; }
+.who-am-i { width: min(420px, 100%); padding: 10px 12px; text-align: left; }
+/* Entrar con una cuenta. Cada botón lleva los colores que pide su servicio. */
+.account { display: grid; gap: 10px; } .who-am-i .account { margin-top: 10px; padding-top: 10px; border-top: 3px solid var(--lip); } .account p { line-height: 1.2; } .door-ok { padding: 4px 10px 6px; background: var(--leaf); color: #fff; }
+.doors { display: flex; flex-wrap: wrap; gap: 8px; } .door { flex: 1 1 190px; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px; padding: 6px 12px 8px; line-height: 1; } .door svg { flex: none; width: 20px; height: 20px; } .door:disabled { opacity: .6; cursor: wait; }
+.door.google { background: #fff; color: #1f1f1f; box-shadow: inset 0 0 0 2px #747775; } .door.google:hover { background: #f2f6fd; } .door.discord { background: #5865f2; color: #fff; box-shadow: inset 0 -3px 0 #3f4ac4; } .door.discord:hover { background: #4b57dd; } .mine b { font: 24px/1 var(--title); } .mine .btn { flex: none; }
 
 /* Pantallas de video */
 .tv { position: fixed; left: 14px; top: 90px; width: 290px; padding: 8px 8px 8px 14px; z-index: 1; } .bar-row { display: flex; align-items: center; gap: 8px; } .bar-row b { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .tv .btn { min-height: 34px; padding: 4px 10px 7px; }

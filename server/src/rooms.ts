@@ -17,7 +17,7 @@ export class Rooms {
   private saving = new Map<string, Promise<void>>();
   people = new People();
   private savingPeople = Promise.resolve();
-  constructor(private dir: string) {}
+  constructor(readonly dir: string) {}
 
   /** Lee qué salas hay y descarta las que nadie abre hace mucho. */
   async start(now = Date.now()) {

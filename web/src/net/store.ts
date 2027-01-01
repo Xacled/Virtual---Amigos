@@ -1,11 +1,11 @@
-import { type Card, type AvatarLook, type BallState, CODE_CHARS, type ChatLine, type ClientMessage, type Facing, type FloorId, type OpenRoom, type Order, type Task, type Player, type Profile, type RoomState, type ServerMessage, type VoiceMode, type VoiceSignal, cleanCode, floorAt } from '@la-ofi/core';
+import { type Card, type AvatarLook, type BallState, CODE_CHARS, type ChatLine, type ClientMessage, type Facing, type DoorId, type FloorId, type Me, type OpenRoom, type Order, type Task, type Player, type Profile, type RoomState, type ServerMessage, type VoiceMode, type VoiceSignal, cleanCode, floorAt } from '@la-ofi/core';
 
 /** idle = todavía no elegiste sala. missing y full no se reintentan. */
 export type Connection = 'idle' | 'connecting' | 'online' | 'offline' | 'missing' | 'full' | 'moved';
 /** Quién está y en qué piso. Cambia mucho menos que las posiciones, así la interfaz no se redibuja a cada paso. */
 export interface Person { id: string; name: string; look: AvatarLook; owner: string; floor: FloorId; seated: boolean; voice: VoiceMode | null; away: boolean }
 
-const KEY = 'la-ofi-clave', grouped = (v: string) => v.match(/.{4}/g)!.join('-');
+const KEY = 'la-ofi-clave', /** El código de quien jugaba acá antes de entrar con una cuenta. */ BEFORE = 'la-ofi-clave-antes', grouped = (v: string) => v.match(/.{4}/g)!.join('-');
 /** Clave secreta de este navegador: es el código personal con el que se recuperan el personaje y el puesto. */
 function ownToken(): string {
   // Los bytes de 248 para arriba se descartan: así todas las letras salen igual de seguido.
@@ -79,24 +79,47 @@ export class RoomStore {
   private ping() { for (const f of this.listeners) f(); }
 
   get key() { return this.token; }
+  /** Con qué cuentas se puede entrar, y con cuál entró. */
+  doors: DoorId[] = []; link: DoorId | null = null;
+  /** Cómo salió la última vez que se quiso entrar con una cuenta. */
+  doorNote: { ok: boolean; text: string } | null = null;
+  /** Se va a Google o a Discord. Al volver, la página se carga de nuevo. */
+  async leaveFor(door: DoorId) {
+    const r = await post<{ url?: string; error?: string }>('/api/cuenta/salir', { door, token: this.token, room: this.code }).catch(() => null);
+    if (r?.url) { location.href = r.url; await new Promise((ok) => setTimeout(ok, 4000)); return; }
+    this.doorNote = { ok: false, text: r?.error ?? 'Sin conexión. Prueba de nuevo' }; this.ping();
+  }
+  /** Volvió de Google o Discord: toma el código personal de esa cuenta. El que había acá se guarda, por si cierra sesión. */
+  async comeBack(how: string) {
+    const r = how === 'si' ? await post<{ token?: string; keep?: boolean }>('/api/cuenta/recibir', {}).catch(() => null) : null;
+    if (!r?.token) { this.doorNote = { ok: false, text: 'No se pudo entrar con esa cuenta. Prueba de nuevo.' }; return; }
+    try { if (r.keep) localStorage.setItem(BEFORE, this.token); localStorage.setItem(KEY, r.token); } catch { /* sin almacenamiento */ }
+    this.token = r.token; this.doorNote = { ok: true, text: 'Listo, ya entraste con tu cuenta.' };
+  }
+  /** Este navegador deja de usar la cuenta. Vuelve a quien jugaba antes acá, o empieza de cero. El progreso queda en la cuenta. */
+  signOut() {
+    try { const old = localStorage.getItem(BEFORE); localStorage.removeItem(BEFORE); if (old) localStorage.setItem(KEY, old); else localStorage.removeItem(KEY); } catch { /* sin almacenamiento */ }
+    location.href = '/';
+  }
+  private take(m: Me) { this.profile = m.profile; this.doors = m.doors ?? []; this.link = m.link ?? null; }
   /** Ya pidió entrar y espera la respuesta. */
   get entering() { return !!this.wanted; }
   /** Pregunta por tu personaje; insiste hasta que el juego responda. */
   async start(wait = 500): Promise<void> {
-    try { this.profile = (await askMe({ token: this.token })).profile; this.recalled = true; this.ping(); } catch { setTimeout(() => void this.start(Math.min(wait * 2, 8000)), wait); }
+    try { this.take(await askMe({ token: this.token })); this.recalled = true; this.ping(); } catch { setTimeout(() => void this.start(Math.min(wait * 2, 8000)), wait); }
   }
   /** Crea tu personaje o lo cambia. Devuelve el motivo si no se pudo. */
   async saveMe(name: string, look: AvatarLook): Promise<string | null> {
-    try { const r = await askMe({ token: this.token, name, look }); if (!r.profile) return r.error ?? 'No se pudo guardar'; this.profile = r.profile; this.ping(); return null; } catch { return 'Sin conexión. Prueba de nuevo'; }
+    try { const r = await askMe({ token: this.token, name, look }); if (!r.profile) return r.error ?? 'No se pudo guardar'; this.take(r); this.ping(); return null; } catch { return 'Sin conexión. Prueba de nuevo'; }
   }
   /** Cambia al personaje de ese código, si existe. */
   async recover(raw: string): Promise<boolean> {
     const c = typedKey(raw), fail = (why: string) => { this.recoverError = why; this.ping(); return false; };
     if (!c) return fail('Ese código no está completo');
-    let found: Profile | null; try { found = (await askMe({ token: c })).profile; } catch { return fail('Sin conexión. Prueba de nuevo'); }
-    if (!found) return fail('No hay ningún personaje con ese código');
+    let found: Me; try { found = await askMe({ token: c }); } catch { return fail('Sin conexión. Prueba de nuevo'); }
+    if (!found.profile) return fail('No hay ningún personaje con ese código');
     this.token = c; try { localStorage.setItem(KEY, c); } catch { /* sin almacenamiento */ }
-    this.profile = found; this.recoverError = ''; this.ping(); return true;
+    this.take(found); this.recoverError = ''; this.ping(); return true;
   }
 
   /** La hora del servidor: los relojes de tus amigos pueden no coincidir. */
@@ -200,12 +223,12 @@ export class RoomStore {
   }
 }
 
-async function askMe(body: object): Promise<{ profile: Profile | null; error?: string }> {
-  const res = await fetch('/api/me', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  const r = (await res.json()) as { profile?: Profile | null; error?: string };
+async function post<T>(path: string, body: object): Promise<T & { error?: string }> {
+  const res = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), r = (await res.json()) as T & { error?: string };
   if (res.status >= 500) throw new Error(r.error);
-  return { profile: r.profile ?? null, error: r.error };
+  return r;
 }
+const askMe = async (body: object) => { const r = await post<Me>('/api/me', body); return { ...r, profile: r.profile ?? null }; };
 
 /** Las salas que cualquiera puede ver, o null si no se pudo preguntar. */
 export async function openRooms(): Promise<OpenRoom[] | null> {

@@ -4,6 +4,7 @@ import { avatarKey } from '../game/art/character';
 import { createRoom, openRooms } from '../net/store';
 import { useFrom, usePeople, useRoom, useStore, useUi } from './hooks';
 import { Portrait } from './icons';
+import { Account, SignIn } from './cuenta';
 import { Coins } from './life';
 import { Creator } from './creator';
 import { play } from './sound';
@@ -12,8 +13,9 @@ import { Button, Face, Toggle } from './kit';
 const Frame = ({ children }: { children: ReactNode }) => <div className="title skin"><h1><span>LA</span> <span>OFI</span></h1>{children}</div>;
 
 export function Entry() {
-  const store = useStore(), connection = useFrom((s) => s.connection), known = useFrom((s) => s.recalled), profile = useFrom((s) => s.profile), here = useFrom((s) => !!s.state && !s.me), [edit, setEdit] = useState(false);
+  const store = useStore(), connection = useFrom((s) => s.connection), known = useFrom((s) => s.recalled), profile = useFrom((s) => s.profile), here = useFrom((s) => !!s.state && !s.me), [edit, setEdit] = useState(false), [guest, setGuest] = useState(false), choose = useFrom((s) => s.doors.length > 0 && !s.link);
   if (!known) return <Frame><p>Conectando...</p></Frame>;
+  if (!profile && choose && !guest) return <Frame><SignIn onGuest={() => setGuest(true)} /></Frame>;
   // Primero el personaje, que es uno solo; después, la sala.
   if (!profile || edit) return <Character onDone={() => setEdit(false)} />;
   if (connection === 'idle') return <Lobby onEdit={() => setEdit(true)} />;
@@ -67,7 +69,7 @@ function Lobby({ onEdit }: { onEdit: () => void }) {
     try { store.open(await createRoom(name, open), true); } catch (x) { setError((x as Error).message); setBusy(false); }
   };
   return <Frame>
-    <div className="box who-am-i"><Mine onEdit={onEdit} /></div>
+    <div className="box who-am-i"><Mine onEdit={onEdit} /><Account /></div>
     <div className="entries">
       <OpenRooms />
       <form className="box entry" onSubmit={create}>

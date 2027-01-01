@@ -2,15 +2,17 @@ import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app';
+import { doorsFrom } from './cuentas';
 import { Rooms } from './rooms';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 if (existsSync(resolve(root, '.env'))) process.loadEnvFile(resolve(root, '.env'));
-const { RENDER, HOST = RENDER ? '0.0.0.0' : '127.0.0.1', PORT = '8790', ALLOWED_ORIGINS = '', BEHIND_PROXY = RENDER, ROOMS_DIR } = process.env;
+const { RENDER, HOST = RENDER ? '0.0.0.0' : '127.0.0.1', PORT = '8790', ALLOWED_ORIGINS = '', BEHIND_PROXY = RENDER, ROOMS_DIR, PUBLIC_URL, RENDER_EXTERNAL_URL } = process.env;
 
 const webDir = resolve(root, 'web/dist');
 const app = await createApp({
   rooms: new Rooms(ROOMS_DIR ? resolve(ROOMS_DIR) : resolve(root, 'server/salas')),
+  doors: doorsFrom(process.env), base: (PUBLIC_URL || RENDER_EXTERNAL_URL || `http://localhost:${PORT}`).replace(/\/+$/, ''),
   webDir: existsSync(webDir) ? webDir : undefined, behindProxy: !!BEHIND_PROXY,
   allowedOrigins: ALLOWED_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean),
 });

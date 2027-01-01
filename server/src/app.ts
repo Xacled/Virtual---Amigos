@@ -2,18 +2,19 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { type IncomingMessage, type ServerResponse, createServer } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
-import { MAX, MAX_PLAYERS, type Room, type RoomState, type ServerMessage, cleanCode, cleanText, parseMessage, wearable, youtubeId } from '@la-ofi/core';
+import { MAX, MAX_PLAYERS, type Me, type Room, type RoomState, type ServerMessage, cleanCode, cleanText, isCode, parseMessage, wearable, youtubeId } from '@la-ofi/core';
 import { WebSocket, WebSocketServer } from 'ws';
 import { Crowd } from './crowd';
+import { Accounts, type Doors } from './cuentas';
 import { type Rooms, ownerIn } from './rooms';
 import { findTempo } from './tempo';
 
-const TICK_MS = 80, HOUR = 3_600_000, ROOMS_PER_HOUR = 12, PEOPLE_PER_HOUR = 120, SOCKETS_PER_ROOM = MAX_PLAYERS * 2, /** Largo de los ids. */ ID = 8;
+const TICK_MS = 80, HOUR = 3_600_000, ROOMS_PER_HOUR = 12, PEOPLE_PER_HOUR = 120, TRIPS_PER_HOUR = 60, SOCKETS_PER_ROOM = MAX_PLAYERS * 2, /** Largo de los ids. */ ID = 8;
 const MIME: Record<string, string> = { '.webp': 'image/webp',
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2',
   '.woff': 'font/woff', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json',
 };
-export interface AppOptions { rooms: Rooms; webDir?: string; allowedOrigins?: string[]; /** Detrás de un servicio que agrega la dirección real de cada visitante. */ behindProxy?: boolean; songTitle?: (id: string) => Promise<string | null>; songTempo?: (id: string) => Promise<number | null> }
+export interface AppOptions { rooms: Rooms; /** Con qué cuentas se puede entrar, y la dirección del juego: Google y Discord la necesitan para volver. */ doors?: Doors; base?: string; webDir?: string; allowedOrigins?: string[]; /** Detrás de un servicio que agrega la dirección real de cada visitante. */ behindProxy?: boolean; songTitle?: (id: string) => Promise<string | null>; songTempo?: (id: string) => Promise<number | null> }
 
 /** Pregunta a YouTube cómo se llama un video. El id ya viene validado. */
 async function askYoutube(id: string): Promise<string | null> {
@@ -27,12 +28,13 @@ async function askYoutube(id: string): Promise<string | null> {
 /** El chat ya no va en la sala, pero una pestaña que quedó abierta con la versión anterior lo espera: sin esto se le cae el juego. */
 const forAll = (state: RoomState): RoomState => Object.assign({ ...state }, { chat: [] });
 
-export async function createApp({ rooms, webDir, allowedOrigins = [], behindProxy = false, songTitle = askYoutube, songTempo = findTempo }: AppOptions) {
+export async function createApp({ rooms, doors = {}, base = '', webDir, allowedOrigins = [], behindProxy = false, songTitle = askYoutube, songTempo = findTempo }: AppOptions) {
   await rooms.start();
+  const accounts = new Accounts(rooms.dir, doors, base, (token) => !!rooms.people.get(rooms.cardOf(token))); await accounts.start();
   const live = new Map<Room, Map<string, WebSocket>>(), crowds = new WeakMap<Room, Crowd>();
   /** Pestañas que quedaron abiertas con la versión anterior: esperan siempre la lista entera. */
   const dated = new WeakSet<WebSocket>();
-  const created = new Map<string, number[]>(), born = new Map<string, number[]>();
+  const created = new Map<string, number[]>(), born = new Map<string, number[]>(), leaving = new Map<string, number[]>();
 
   /* Un sitio ajeno abierto en el navegador no debe poder usar las salas. */
   const trusted = (req: IncomingMessage) => {
@@ -65,19 +67,30 @@ export async function createApp({ rooms, webDir, allowedOrigins = [], behindProx
       const p = people.ensure(key, ask.name, ask.look, Date.now());
       Object.assign(p, { name: ask.name, look: wearable(ask.look, p.wardrobe), seen: Date.now() }); people.touch(key);
     }
-    return json(res, 200, { profile: people.get(key) });
+    return json(res, 200, { profile: people.get(key), doors: accounts.open, link: accounts.of(ask.token) } satisfies Me);
+  }
+  /** Entrar con una cuenta: salir hacia Google o Discord, y al volver retirar el código personal. */
+  function account(path: string, raw: { door?: unknown; token?: unknown; room?: unknown } | null, req: IncomingMessage, res: ServerResponse) {
+    if (path === '/api/cuenta/recibir') { const got = accounts.collect(req.headers.cookie); res.setHeader('set-cookie', accounts.cookie('', 0)); return json(res, got ? 200 : 404, got ?? { error: 'Prueba de nuevo' }); }
+    const me = parseMessage({ type: 'player.recall', token: raw?.token }), room = typeof raw?.room === 'string' && isCode(raw.room) ? raw.room : null;
+    if (me?.type !== 'player.recall') return json(res, 400, { error: 'Prueba de nuevo' });
+    if (!mayCreate(visitor(req), leaving, TRIPS_PER_HOUR)) return json(res, 429, { error: 'Prueba de nuevo en un rato' });
+    const go = accounts.leave(raw?.door, me.token, room); if (!go) return json(res, 400, { error: 'Esa cuenta no está disponible' });
+    res.setHeader('set-cookie', go.cookie); return json(res, 200, { url: go.url });
   }
 
   async function handle(req: IncomingMessage, res: ServerResponse) {
-    const path = new URL(req.url ?? '/', 'http://x').pathname;
+    const { pathname: path, searchParams } = new URL(req.url ?? '/', 'http://x'), door = /^\/api\/cuenta\/(google|discord)$/.exec(path)?.[1];
+    if (door && req.method === 'GET') { res.writeHead(302, { location: await accounts.arrive(door, searchParams, req.headers.cookie), 'cache-control': 'no-store' }); return void res.end(); }
     if (path === '/api/health') return json(res, 200, { ok: true });
     if (path === '/api/rooms' && req.method === 'GET') { const here = new Map([...live.keys()].map((r) => [r.state.code, r.size])); return json(res, 200, { rooms: rooms.list((code) => here.get(code) ?? 0, MAX_PLAYERS) }); }
-    if ((path === '/api/rooms' || path === '/api/me') && req.method === 'POST') {
+    if (['/api/rooms', '/api/me', '/api/cuenta/salir', '/api/cuenta/recibir'].includes(path) && req.method === 'POST') {
       if (!trusted(req) || !req.headers['content-type']?.startsWith('application/json')) return json(res, 403, { error: 'Origen no permitido' });
       let body = '';
       for await (const c of req) { body += c; if (body.length > 1000) return json(res, 413, { error: 'Demasiado grande' }); }
-      let raw: { name?: unknown; open?: unknown } | null; try { raw = JSON.parse(body); } catch { raw = null; }
+      let raw: { name?: unknown; open?: unknown; door?: unknown; token?: unknown; room?: unknown } | null; try { raw = JSON.parse(body); } catch { raw = null; }
       if (path === '/api/me') return me(raw, req, res);
+      if (path.startsWith('/api/cuenta')) return account(path, raw, req, res);
       const name = cleanText(raw?.name, MAX.room);
       if (!name) return json(res, 400, { error: 'Escribe un nombre para la sala' });
       if (!mayCreate(visitor(req), created, ROOMS_PER_HOUR)) return json(res, 429, { error: 'Creaste muchas salas seguidas. Prueba en un rato' });
