@@ -44,7 +44,7 @@ export function TaskPanel() {
   const right = task && answers ? solve(task.kind, task.seed).filter((a, i) => a === answers[i]).length : 0;
   return <Window title={name?.desk === desk ? name.title : TASKS[kind].name} footer={<Button tone="main" onClick={ask}>{task ? 'Hacer otra' : 'Empezar'}</Button>}>
     {task && answers ? <div className="result slot"><b>{right} de {TASKS[task.kind].steps}</b><p>{right === TASKS[task.kind].steps ? '¡Perfecto, sin errores!' : counts(task.kind, right) ? 'Bien hecho.' : `Para que cuente en el proyecto, acierta al menos ${ENOUGH[task.kind]}.`}</p></div>
-      : <><p>{HOW[kind]}</p><p className="line spread pay"><span className="dim">Dura {secs(TASK_MS)} segundos. Hasta</span><Coins n={payOf(kind, TASKS[kind].steps)} /></p></>}
+      : <><p>{HOW[kind]}</p><p className="line spread task-pay"><span className="dim">Dura {secs(TASK_MS)} segundos. Hasta</span><Coins n={payOf(kind, TASKS[kind].steps)} /></p></>}
     <ProjectCard /><Today job="office" />
     <p className="dim">Con un café, la próxima tarea dura 10 segundos más.</p>
   </Window>;
@@ -75,20 +75,20 @@ function useDigits(n: number, answer: (i: number) => void) { const f = useRef(an
 
 function Code({ seed, step, shown, answer }: Play & { seed: number }) {
   const s = useRef(screens(seed)).current[step];
-  return <div className="code" style={{ gridTemplateColumns: `repeat(${s.cols}, 1fr)` }}>{s.cells.map((c, i) => <button type="button" key={`${step}-${i}`} style={{ background: INK[c] }} aria-label={`Renglón ${Math.floor(i / s.cols) + 1}, ${INK_NAMES[c]}`} className={shown === null ? '' : i === s.odd ? 'yes' : i === shown ? 'no' : ''} onClick={() => answer(i)} />)}</div>;
+  return <div className="task-code" style={{ gridTemplateColumns: `repeat(${s.cols}, 1fr)` }}>{s.cells.map((c, i) => <button type="button" key={`${step}-${i}`} style={{ background: INK[c] }} aria-label={`Renglón ${Math.floor(i / s.cols) + 1}, ${INK_NAMES[c]}`} className={shown === null ? '' : i === s.odd ? 'yes' : i === shown ? 'no' : ''} onClick={() => answer(i)} />)}</div>;
 }
 function Books({ seed, step, shown, answer }: Play & { seed: number }) {
   const { shelves, books } = useRef(library(seed)).current, b = books[step], at = shelves.indexOf(b.mark); useDigits(4, answer);
   return <><div className="desk-top"><div className="book" key={step} style={{ background: INK[b.ink] }} role="img" aria-label={`Libro: ${MARK_ART[b.mark][0]}`}><span><Mark n={b.mark} /></span></div></div>
-    <div className="shelves">{shelves.map((m, i) => <button type="button" key={m} className={shown === null ? '' : i === at ? 'yes' : i === shown ? 'no' : ''} aria-label={`Estante ${MARK_ART[m][0]}`} onClick={() => answer(i)}><Mark n={m} /><kbd>{i + 1}</kbd></button>)}</div></>;
+    <div className="task-shelves">{shelves.map((m, i) => <button type="button" key={m} className={shown === null ? '' : i === at ? 'yes' : i === shown ? 'no' : ''} aria-label={`Estante ${MARK_ART[m][0]}`} onClick={() => answer(i)}><Mark n={m} /><kbd>{i + 1}</kbd></button>)}</div></>;
 }
 const Slot = ({ empty, children }: { empty: boolean; children: ReactNode }) => <span className={`photo ${empty ? 'empty' : ''}`}>{!empty && children}</span>;
 function Papers({ seed, step, shown, answer }: Play & { seed: number }) {
   const { today, papers } = useRef(pile(seed)).current, p = papers[step]; useDigits(2, answer);
   return <><p className="line today">Sello de hoy: <i className="seal" style={{ background: INK[today] }} /> {INK_NAMES[today]}</p>
     <div className="desk-top"><div className="paper" key={step}>
-      <div className="line"><Slot empty={p.face === null}><Face look={FACES[p.face ?? 0]} scale={2} /></Slot><span className="grow lines"><i /><i /><i /></span></div>
-      <span className="lines"><i /><i /></span>
+      <div className="line"><Slot empty={p.face === null}><Face look={FACES[p.face ?? 0]} scale={2} /></Slot><span className="grow task-lines"><i /><i /><i /></span></div>
+      <span className="task-lines"><i /><i /></span>
       <div className="line spread"><span className="sign-here" role="img" aria-label={p.signed ? 'Con firma' : 'Sin firma'}>{p.signed && <svg viewBox="0 0 26 9" shapeRendering="crispEdges"><path d="M1 6h2v-3h1v-2h2v5h2v-3h2v3h3v-4h1v-2h2v4h1v3h2v-2h2v1h4" fill="none" stroke="#23478c" /></svg>}</span><i className="seal big" role="img" aria-label={`Sello ${INK_NAMES[p.seal]}`} style={{ background: INK[p.seal] }} /></div>
       {shown !== null && <b className={`verdict ${shown ? 'ok' : ''}`}>{shown ? 'Aprobado' : 'Rechazado'}</b>}
     </div></div>
