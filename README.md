@@ -25,10 +25,7 @@ npm start
 
 Abrí http://localhost:8790, armá una sala y pasá el código o el link.
 
-Con `localhost` solo entrás vos. Para que entren tus amigos desde su casa:
-
-- **Para probar:** con el juego prendido, `compartir.bat` (Windows) crea un link temporal a tu PC con Cloudflare. No pide cuenta, pero hace falta el programa [cloudflared](https://github.com/cloudflare/cloudflared/releases/latest). El link cambia cada vez, puede tardar hasta 15 minutos en activarse y deja de andar cuando cerrás la ventana. Quien lo tenga puede entrar.
-- **Fijo:** subirlo a Render, que lee `render.yaml` y lo arma solo. Usa el plan de 0.5 CPU con un disco de 1 GB en `server/salas`, donde quedan las salas y los personajes. También anda en el plan gratis y sin disco, pero se duerme a los 15 minutos sin uso y pierde todo al reiniciarse.
+Con `localhost` solo entras tú. Para que entren tus amigos desde su casa, súbelo a [Render](https://render.com), que lee `render.yaml` y lo arma solo. Usa el plan de 0.5 CPU con un disco de 1 GB en `server/salas`, donde quedan las salas y los personajes. También funciona en el plan gratis y sin disco, pero se duerme a los 15 minutos sin uso y pierde todo al reiniciarse.
 
 ## Qué hay
 
