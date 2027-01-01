@@ -951,7 +951,7 @@ export class OfficeScene extends Phaser.Scene {
       const o = map.outdoor, tint = (c: number) => [16, 8, 0].reduce((n, b) => n * 256 + Math.round((((c >> b) & 255) * ((o >> b) & 255)) / 255), 0);
       this.grass = tint(0x6fae55); this.empty = tint(VOID); this.backdrop();
     }
-    const music = !!s && (s.lounge.track !== null || s.lounge.video !== null);
+    const music = !!s?.lounge.video;
     this.party(now, music, v.fx); this.glows(now, dt, v.fx);
     this.updatePlayers(dt, v);
     for (const pet of this.pets) { const who = this.leaderOf(pet.id); if (who || pet.busy || pet.floor === this.shown) pet.update(dt, who); }

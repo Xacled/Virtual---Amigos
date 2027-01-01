@@ -62,7 +62,7 @@ export class Room {
   /** Se cambia en las pruebas. */
   random = Math.random;
 
-  constructor(saved: SavedRoom, private people = new People()) { this.state = { films: [], homes: [], record: null, ...structuredClone(saved), lounge: { track: null, video: null, by: null, queue: [], votes: [], need: 1 }, cinema: null }; for (const h of this.state.homes) if (h.items) h.items = refit(h.home, h.items.filter((i) => PIECES[i.kind])); }
+  constructor(saved: SavedRoom, private people = new People()) { this.state = { films: [], homes: [], record: null, ...structuredClone(saved), lounge: { video: null, by: null, queue: [], votes: [], need: 1 }, cinema: null }; for (const h of this.state.homes) if (h.items) h.items = refit(h.home, h.items.filter((i) => PIECES[i.kind])); }
   static fresh(code: string, name: string, people?: People, open = false): Room { return new Room({ code, name, open, desks: [], playlist: [] }, people); }
   save(): SavedRoom { const { code, name, open = false, desks, homes, playlist, films, record, project } = this.state; return structuredClone({ code, name, open, desks, homes, playlist, films, record, ...(project && { project }) }); }
 
@@ -448,7 +448,7 @@ export class Room {
     const l = this.state.lounge, here = new Set([...this.players.values()].filter((p) => this.hearsMusic(p)).map((p) => p.owner));
     const need = here.size <= FREE_SKIP ? 1 : Math.floor(here.size / 2) + 1, votes = l.votes.filter((o) => here.has(o));
     if (need !== l.need || votes.length !== l.votes.length) { this.state.lounge = { ...l, need, votes }; this.changed = true; }
-    if (l.video && votes.length >= need) { this.next(l.video.id, date); this.changed = true; }
+    if (l.video && votes.length >= need) { this.next(l.video.id, date, true); this.changed = true; }
   }
   /** Pone un pedido en la cola por turnos: nadie suena dos veces mientras otro espera su primera. */
   private enqueue(r: Request) {
@@ -466,7 +466,7 @@ export class Room {
   }
   private command(p: Live, c: RoomCommand, date: number): string | null {
     const s = this.state;
-    if ((c.type === 'music.set' || c.type === 'music.request' || c.type === 'music.cancel' || c.type === 'music.skip') && !this.hearsMusic(p)) return 'Entra a la discoteca o al Salón de Fiestas para manejar la música';
+    if ((c.type === 'music.request' || c.type === 'music.cancel' || c.type === 'music.skip') && !this.hearsMusic(p)) return 'Entra a la discoteca o al Salón de Fiestas para manejar la música';
     switch (c.type) {
       case 'room.rename': s.name = c.name; break;
       case 'room.open': s.open = c.open; break;
@@ -481,9 +481,9 @@ export class Room {
       case 'desk.leave': if (!this.deskAt(p.owner)) return null; s.desks = s.desks.filter((d) => d.owner !== p.owner); break;
       case 'playlist.add': case 'film.add': {
         const list = c.type === 'film.add' ? 'films' : 'playlist', id = youtubeId(c.url), old = id && s[list].find((x) => x.id === id);
-        if (!id) return 'Ese enlace no es de un video de YouTube';
-        if (old && !old.broken) return 'Ese video ya está en la lista';
-        if (!old && s[list].length >= MAX_SONGS) return `La lista está llena: entran ${MAX_SONGS} videos`;
+        if (!id) return 'Ese enlace no es de YouTube';
+        if (old && !old.broken) return 'Eso ya está en la lista';
+        if (!old && s[list].length >= MAX_SONGS) return `La lista está llena: entran ${MAX_SONGS}`;
         s[list] = [...s[list].filter((x) => x.id !== id), { id, title: `YouTube ${id}`, by: p.owner }];
         break;
       }
@@ -491,19 +491,14 @@ export class Room {
         const song = s.playlist.find((x) => x.id === c.id); if (!song) return null;
         // Si quien lo guardó no está, lo puede quitar cualquiera.
         if (song.by !== undefined && song.by !== p.owner && this.present(song.by)) return 'Solo puede quitarlo quien lo guardó';
-        if (s.lounge.video?.id === c.id || s.lounge.queue.some((q) => q.id === c.id)) return 'Ese video está sonando o en la cola';
+        if (s.lounge.video?.id === c.id || s.lounge.queue.some((q) => q.id === c.id)) return 'Esa canción está sonando o en la cola';
         s.playlist = s.playlist.filter((x) => x.id !== c.id); break;
       }
-      case 'music.set':
-        this.count(date);
-        if (s.lounge.queue.length) return 'Los temas de 8 bits suenan cuando la cola está vacía';
-        if (s.lounge.video && s.lounge.need > 1 && s.lounge.by?.owner !== p.owner) return 'Hay mucha gente: vota para saltar el video';
-        s.lounge = { ...s.lounge, track: c.track, video: null, by: null, votes: [] }; break;
       case 'music.request': {
         const mine = { id: c.id, owner: p.owner, name: p.name }, old = s.playlist.find((x) => x.id === c.id);
-        if (s.lounge.queue.some((q) => q.id === c.id)) return 'Ese video ya está en la cola';
+        if (s.lounge.queue.some((q) => q.id === c.id)) return 'Esa canción ya está en la cola';
         if (s.lounge.queue.filter((q) => q.owner === p.owner).length >= MAX_REQUESTS) return `Puedes tener hasta ${MAX_REQUESTS} pedidos en la cola`;
-        if (!old && s.playlist.length >= MAX_SONGS) return `La lista está llena: entran ${MAX_SONGS} videos`;
+        if (!old && s.playlist.length >= MAX_SONGS) return `La lista está llena: entran ${MAX_SONGS} canciones`;
         if (!old) s.playlist = [...s.playlist, { id: c.id, title: `YouTube ${c.id}`, by: p.owner }];
         else if (old.broken) s.playlist = s.playlist.map((x) => { const { broken: _b, ...ok } = x; return x === old ? ok : x; });
         if (s.lounge.video) this.enqueue(mine); else this.play(mine, date);
@@ -517,11 +512,11 @@ export class Room {
       case 'music.skip': {
         this.count(date);
         const l = s.lounge; if (l.video?.id !== c.id || l.video.startedAt !== c.startedAt) return null;
-        if (c.yes && l.by?.owner === p.owner) { this.next(c.id, date); break; }
+        if (c.yes && l.by?.owner === p.owner) { this.next(c.id, date, true); break; }
         if (c.yes === l.votes.includes(p.owner)) return null;
         l.votes = c.yes ? [...l.votes, p.owner] : l.votes.filter((o) => o !== p.owner);
         // Se avisa una sola vez por video, aunque alguien vote y se arrepienta.
-        if (c.yes && l.need > 1 && this.asked !== c.startedAt) { this.asked = c.startedAt; for (const q of this.players.values()) if (q !== p && this.hearsMusic(q)) this.tell(q, `${p.name} quiere saltar el video. Vota en Música`); }
+        if (c.yes && l.need > 1 && this.asked !== c.startedAt) { this.asked = c.startedAt; for (const q of this.players.values()) if (q !== p && this.hearsMusic(q)) this.tell(q, `${p.name} quiere saltar la canción. Vota en Música`); }
         this.count(date); break;
       }
       case 'music.next':
@@ -536,7 +531,7 @@ export class Room {
         if (s.cinema?.id === c.id) s.cinema = null;
         break;
       case 'cinema.play':
-        if (!s.films.some((x) => x.id === c.id)) return 'Ese video no está en la lista';
+        if (!s.films.some((x) => x.id === c.id)) return 'Esa película no está en la lista';
         s.cinema = { id: c.id, startedAt: date }; break;
       case 'cinema.stop': if (!s.cinema || (c.startedAt !== undefined && c.startedAt !== s.cinema.startedAt)) return null; s.cinema = null; break;
       case 'cinema.failed':
@@ -548,14 +543,14 @@ export class Room {
   }
   private present(owner: string) { return [...this.players.values()].some((p) => p.owner === owner); }
   private play(r: { id: string; owner?: string; name?: string } | null, date: number) {
-    this.state.lounge = { ...this.state.lounge, track: null, video: r && { id: r.id, startedAt: date }, by: r?.owner !== undefined ? { owner: r.owner, name: r.name! } : null, votes: [] };
+    this.state.lounge = { ...this.state.lounge, video: r && { id: r.id, startedAt: date }, by: r?.owner !== undefined ? { owner: r.owner, name: r.name! } : null, votes: [] };
   }
-  /** Sigue con la cola; si está vacía, con el próximo de los guardados. Si ninguno sirve, para. */
-  private next(after: string, date: number) {
+  /** Sigue con la cola; si está vacía, con el próximo de los guardados. Si ninguno sirve, para. skipped = la saltaron: si es la única, no vuelve a empezar. */
+  private next(after: string, date: number, skipped = false) {
     const all = this.state.playlist, l = this.state.lounge, i = l.queue.findIndex((q) => all.some((x) => x.id === q.id && !x.broken));
     if (i >= 0) { const r = l.queue[i]; l.queue = l.queue.slice(i + 1); return this.play(r, date); }
     l.queue = []; const from = all.findIndex((x) => x.id === after);
-    const n = [...all.slice(from + 1), ...all.slice(0, from + 1)].find((x) => !x.broken);
+    const n = [...all.slice(from + 1), ...all.slice(0, from + 1)].find((x) => !x.broken && !(skipped && x.id === after));
     this.play(n ? { id: n.id } : null, date);
   }
   /** Los videos que suenan o esperan y todavía no tienen ritmo, primero el que suena. */

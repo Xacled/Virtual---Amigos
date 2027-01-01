@@ -3,12 +3,8 @@ import { CATCHES, CLOTHES, FREEBIES, GIFTS, TREATS } from './life';
 import { HOME_LIST, HOME_SEAT } from './casas';
 import { GROUNDS, onSale, type Turn, WALLS } from './muebles';
 import { DESKS, SEATS } from './office';
-import type { AvatarLook, ClientMessage, Dance, Emote, Facing, HomeId, Reaction, Spot, TrackId, VoiceMode, VoiceSignal } from './types';
+import type { AvatarLook, ClientMessage, Dance, Emote, Facing, HomeId, Reaction, Spot, VoiceMode, VoiceSignal } from './types';
 
-export const TRACKS: { id: TrackId; name: string }[] = [
-  { id: 'cumbia', name: 'Cumbia pixelada' }, { id: 'regueton', name: 'Reguetón de oficina' },
-  { id: 'synth', name: 'Synth de medianoche' }, { id: 'lofi', name: 'Lo-fi para relajarse' },
-];
 /** Cantidad de opciones del creador de personajes. */
 export const AVATAR_OPTIONS = { skin: 6, hair: 21, style: 40, outfit: 90, color: 28, pants: 43, extra: 56, shoes: 43, more: 22, gender: 3, build: 5, height: 11, mood: 8 } as const;
 /** Lo que vale cada opción que se sumó después para quien no la eligió: así, los personajes de antes quedan iguales. */
@@ -120,7 +116,6 @@ export function parseMessage(raw: unknown): ClientMessage | null {
     case 'music.next': return video(m.id) && Number.isFinite(m.startedAt) ? { type: 'music.next', id: m.id, startedAt: m.startedAt as number } : null;
     case 'music.skip': return video(m.id) && Number.isFinite(m.startedAt) && typeof m.yes === 'boolean' ? { type: 'music.skip', id: m.id, startedAt: m.startedAt as number, yes: m.yes } : null;
     case 'cinema.stop': return m.startedAt === undefined ? { type: 'cinema.stop' } : Number.isFinite(m.startedAt) ? { type: 'cinema.stop', startedAt: m.startedAt as number } : null;
-    case 'music.set': return m.track === null || TRACKS.some((t) => t.id === m.track) ? { type: 'music.set', track: m.track as TrackId | null } : null;
     default: return null;
   }
 }

@@ -14,12 +14,10 @@ export type HomeId = 'kCasaa' | 'kCasae' | 'kCasab' | 'kCasah' | 'kCasat' | 'kCa
 export type Facing = 'up' | 'down' | 'left' | 'right';
 export interface Tile { x: number; y: number }
 
-export type TrackId = 'cumbia' | 'regueton' | 'synth' | 'lofi';
 export interface Song { id: string; title: string; broken?: boolean; /** Quién lo guardó. */ by?: string; /** El ritmo, que averigua el servidor: tiempos por minuto y en qué segundo cae uno (0 si no se sabe). */ beat?: { bpm: number; at: number } }
 /** Un pedido de la cola. owner es la huella de quien lo pidió. */
 export interface Request { id: string; owner: string; name: string }
 export interface Lounge {
-  track: TrackId | null;
   /** Tema de YouTube que suena; startedAt es la hora del servidor, para que todos vean lo mismo. */
   video: { id: string; startedAt: number } | null;
   /** Quién pidió el que suena. null = salió solo, de los guardados. */
@@ -199,7 +197,6 @@ export type RoomCommand =
   | { type: 'desk.leave' }
   | { type: 'playlist.add'; url: string }
   | { type: 'playlist.remove'; id: string }
-  | { type: 'music.set'; track: TrackId | null }
   /** Pide un video para la cola. Si no estaba guardado, lo guarda. */
   | { type: 'music.request'; id: string }
   | { type: 'music.cancel'; id: string }

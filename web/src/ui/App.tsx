@@ -17,7 +17,6 @@ import { BagPanel, OrderCard } from './life';
 import { DancesPanel } from './dances';
 import { DeliveryPanel, FishPanel, JobsPanel, ShopPanel, StallPanel } from './shops';
 import { YoutubeTV } from './YoutubeTV';
-import { musicBox } from './music';
 import { AvatarPanel, ChatPanel, CinePanel, DeskPanel, DesksPanel, FriendsPanel, MusicPanel, type PanelProps, SettingsPanel, VoicePanel } from './panels';
 import { play } from './sound';
 import { type Target, hearsMusic, ui } from './state';
@@ -99,9 +98,7 @@ function Game() {
   useEffect(() => { if (connection === 'missing' || connection === 'full' || connection === 'moved') ui.set({ started: false, panel: null }); }, [connection]);
   useEffect(() => { document.title = name ? `${name} · LA OFI` : 'LA OFI'; }, [name]);
 
-  const track = (u.started && u.music && lounge?.track) || null;
   const inside = hearsMusic(u.place);
-  useEffect(() => musicBox.update(track, inside), [track, inside]);
   // Al salir, el panel de la música se cierra solo.
   useEffect(() => { if (!inside && ui.state.panel === 'music') ui.close(); }, [inside]);
   const film = u.place.room === 'cine' ? cinema : lounge?.video;

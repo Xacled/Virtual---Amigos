@@ -1,5 +1,4 @@
 import type { RoomStore } from '../net/store';
-import { musicBox } from '../ui/music';
 
 /** Pulso para los videos de los que no se pudo averiguar el ritmo. */
 const FREE = 112;
@@ -20,7 +19,6 @@ class Beat {
   /** Tiempos desde el comienzo, con decimales. null = no suena nada. */
   position(store: RoomStore): number | null {
     const l = store.state?.lounge; if (!l) return null;
-    if (l.track) return musicBox.beats(l.track) ?? (store.now() / 60_000) * musicBox.bpm(l.track);
     if (!l.video) return null;
     const { id, startedAt } = l.video, song = store.state!.playlist.find((x) => x.id === id), t = (this.player?.id === id ? this.videoTime() : null) ?? (store.now() - startedAt) / 1000, k = song?.beat ?? { bpm: FREE, at: 0 };
     return Math.max(0, ((t - k.at) * k.bpm) / 60 + 1024);

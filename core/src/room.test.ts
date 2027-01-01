@@ -100,7 +100,7 @@ test('la cola va por turnos y cada uno quita solo lo suyo', () => {
   ask('b', '4'); ask('b', '5'); ask('c', '6'); assert.equal(queue(), '46253');
   assert.match(ask('c', '4')!, /ya está/); for (const n of ['7', '8', '9']) ask('a', n); assert.match(ask('a', '0')!, /hasta 5/);
   assert.match(r.handle('b', { type: 'music.cancel', id: id('2') }, 0, 0)!, /pedido es de a/); assert.equal(r.handle('a', { type: 'music.cancel', id: id('2') }, 0, 0), null); assert.ok(!queue().includes('2'));
-  assert.match(r.handle('b', { type: 'playlist.remove', id: id('2') }, 0, 0)!, /guardó/); assert.match(r.handle('b', { type: 'music.set', track: 'lofi' }, 0, 0)!, /vacía/);
+  assert.match(r.handle('b', { type: 'playlist.remove', id: id('2') }, 0, 0)!, /guardó/);
   r.leave('a'); assert.equal(r.handle('b', { type: 'music.cancel', id: id('3') }, 0, 0), null);
   r.handle('b', { type: 'music.next', id: id('1'), startedAt: 10 }, 0, 20); assert.deepEqual([r.state.lounge.video, r.state.lounge.by!.name], [{ id: id('4'), startedAt: 20 }, 'b']);
 });
@@ -198,8 +198,8 @@ test('la pelota rebota, entra al arco y vuelve al medio', () => {
 test('el cine va aparte de la música', () => {
   const r = make(); enter(r, 'a', PISTA); const go = (m: Parameters<Room['handle']>[1], at = 0) => r.handle('a', m, 0, at), id = 'aaaaaaaaaaa';
   assert.match(go({ type: 'cinema.play', id })!, /lista/); go({ type: 'playlist.add', url: `https://youtu.be/${id}` }); assert.deepEqual(r.state.films, []); assert.match(go({ type: 'cinema.play', id })!, /lista/);
-  go({ type: 'film.add', url: `https://youtu.be/${id}` }); go({ type: 'music.set', track: 'lofi' });
-  go({ type: 'cinema.play', id }, 50); assert.deepEqual(r.state.cinema, { id, startedAt: 50 }); assert.equal(r.state.lounge.track, 'lofi');
+  go({ type: 'film.add', url: `https://youtu.be/${id}` });
+  go({ type: 'cinema.play', id }, 50); assert.deepEqual(r.state.cinema, { id, startedAt: 50 }); assert.equal(r.state.lounge.video, null);
   go({ type: 'cinema.stop', startedAt: 1 }); assert.ok(r.state.cinema); go({ type: 'cinema.stop', startedAt: 50 }); assert.equal(r.state.cinema, null);
   go({ type: 'cinema.play', id }, 60); go({ type: 'playlist.remove', id }); assert.ok(r.state.cinema); assert.equal(r.state.films.length, 1);
   assert.equal(new Room(r.save()).state.films.length, 1); go({ type: 'film.remove', id }); assert.equal(r.state.cinema, null); assert.deepEqual(r.state.films, []);
@@ -502,4 +502,10 @@ test('ausente: se ve en los demás, no mueve a nadie y dura hasta que vuelve', (
   const r = make(); enter(r, 'a'); const me = () => r.list().find((p) => p.id === 'a')!, { x, y } = me();
   assert.equal(r.handle('a', { type: 'player.away', away: true }, 0, 0), null); assert.deepEqual([me().away, me().x, me().y], [true, x, y]); r.tick(60 * 60_000); assert.ok(me().away);
   r.handle('a', { type: 'player.away', away: false }, 0, 0); assert.equal(me().away, false); assert.equal(parseMessage({ type: 'player.away', away: 1 }), null);
+});
+
+test('saltar la única canción guardada para la música; si termina sola, se repite', () => {
+  const r = make(), id = 'aaaaaaaaaaa'; enter(r, 'a', PISTA); const go = (m: Parameters<Room['handle']>[1], at: number) => r.handle('a', m, 0, at);
+  go({ type: 'music.request', id }, 10); go({ type: 'music.next', id, startedAt: 10 }, 20); assert.deepEqual(r.state.lounge.video, { id, startedAt: 20 });
+  go({ type: 'music.skip', id, startedAt: 20, yes: true }, 30); r.drainState(30); assert.equal(r.state.lounge.video, null); assert.equal(r.state.playlist.length, 1);
 });

@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
-import { DESKS, type Emote, type Tile, MAX, MAX_PLAYERS, ROOMS, placeName, FREE_SKIP, TRACKS, roomOfDesk, youtubeId } from '@la-ofi/core';
+import { DESKS, type Emote, type Tile, MAX, MAX_PLAYERS, ROOMS, placeName, FREE_SKIP, roomOfDesk, youtubeId } from '@la-ofi/core';
 import { FPS, pace } from '../game/pace';
 import { useFrom, usePeople, useRoom, useStore, useUi, useVoice } from './hooks';
 import { Creator } from './creator';
@@ -65,40 +65,37 @@ export function DeskPanel() {
 }
 
 export function MusicPanel() {
-  const room = useRoom(), store = useStore(), u = useUi(), owner = useFrom((s) => s.owner), { track, video, by, queue, votes, need } = room.lounge, inside = hearsMusic(u.place);
+  const room = useRoom(), store = useStore(), u = useUi(), owner = useFrom((s) => s.owner), { video, by, queue, votes, need } = room.lounge, inside = hearsMusic(u.place);
   const title = (id: string) => room.playlist.find((x) => x.id === id)?.title ?? 'YouTube', here = (o?: string) => o !== undefined && o !== owner && store.people.some((p) => p.owner === o);
   const own = !!by && by.owner === owner, voted = !!owner && votes.includes(owner), vote = need > 1 && !own;
   const ask = (id: string) => { play('click'); if (!video) ui.set({ music: true }); store.act({ type: 'music.request', id }); };
-  return <Window title={u.place.room === 'disco' ? 'Discoteca Bit' : 'Música y videos'} shop={hearsMusic(u.place) ? { night: true } : undefined}>
+  return <Window title={u.place.room === 'disco' ? 'Discoteca Bit' : 'Música'} shop={hearsMusic(u.place) ? { night: true } : undefined}>
     {hearsMusic(u.place) && <NowPlaying />}
-    {video && inside && <div className="skip"><Button className="wide" aria-pressed={vote ? voted : undefined} onClick={() => { play('click'); store.act({ type: 'music.skip', id: video.id, startedAt: video.startedAt, yes: !(vote && voted) }); }}>{!vote ? 'Saltar video' : `${voted ? 'Retirar mi voto' : 'Votar para saltar'} (${votes.length} de ${need})`}</Button>
+    {video && inside && <div className="skip"><Button className="wide" aria-pressed={vote ? voted : undefined} onClick={() => { play('click'); store.act({ type: 'music.skip', id: video.id, startedAt: video.startedAt, yes: !(vote && voted) }); }}>{!vote ? 'Saltar música' : `${voted ? 'Retirar mi voto' : 'Votar para saltar'} (${votes.length} de ${need})`}</Button>
       {vote && <p className="dim">Con más de {FREE_SKIP} personas se salta por mayoría.</p>}</div>}
-    {(track || video) && !u.music && <p className="note">La música está apagada en Ajustes.</p>}
+    {video && !u.music && <p className="note">La música está apagada en Ajustes.</p>}
     {!inside && <p className="note">Se escucha y se pide adentro de la discoteca y del Salón de Fiestas.</p>}
     <h3>Cola {queue.length > 0 && <small>{queue.length}</small>}</h3>
-    {!queue.length && <p className="empty">{video || !inside ? 'No hay pedidos en espera.' : 'Pide un video y empieza a sonar.'}</p>}
+    {!queue.length && <p className="empty">{video || !inside ? 'No hay pedidos en espera.' : 'Pide música y empieza a sonar.'}</p>}
     {queue.length > 0 && <ol className="queue">{queue.map((q, i) => <li key={q.id} className="slot track song"><b className="turn" aria-hidden>{i + 1}</b><span className="grow"><span className="grow"><b>{title(q.id)}</b><small>{q.owner === owner ? 'Lo pediste tú' : `Lo pidió ${q.name}`}</small></span></span>
       {inside && !here(q.owner) && <button type="button" className="close" aria-label={`Quitar ${title(q.id)} de la cola`} onClick={() => { play('click'); store.act({ type: 'music.cancel', id: q.id }); }}>X</button>}</li>)}</ol>}
     {inside && <AddVideo to="music.request" />}
-    <h3>Videos guardados</h3>
-    {!room.playlist.length && <p className="empty">Los videos que pidan quedan guardados aquí.</p>}
+    <h3>Música guardada</h3>
+    {!room.playlist.length && <p className="empty">La música que pidan queda guardada aquí.</p>}
     {room.playlist.map((x) => { const on = video?.id === x.id, waits = queue.some((q) => q.id === x.id); return (
       <div key={x.id} className={`slot track song ${on ? 'on' : ''}`}>
         <button type="button" className="grow" disabled={!inside || on || waits} onClick={() => ask(x.id)}><Eq /><span className="grow"><b>{x.title}</b><small>{on ? 'Sonando' : waits ? 'En la cola' : x.broken ? 'No disponible' : inside ? 'Pedir' : 'Guardado'}</small></span></button>
         {!on && !waits && !here(x.by) && <button type="button" className="close" aria-label={`Quitar ${x.title}`} onClick={() => { play('click'); store.act({ type: 'playlist.remove', id: x.id }); }}>X</button>}
       </div>); })}
     {!inside && <AddVideo />}
-    <h3>Temas de 8 bits</h3>
-    {queue.length > 0 && <p className="dim">Suenan cuando la cola está vacía.</p>}
-    {TRACKS.map((t) => <button key={t.id} type="button" className={`slot track ${track === t.id ? 'on' : ''}`} disabled={!inside || queue.length > 0 || (!!video && vote)} aria-pressed={track === t.id} onClick={() => { play('click'); if (track !== t.id) ui.set({ music: true }); store.act({ type: 'music.set', track: track === t.id ? null : t.id }); }}><Eq /><b className="grow">{t.name}</b><small>{track === t.id ? 'Sonando' : 'Poner'}</small></button>)}
   </Window>;
 }
 
 /** En la pista: lo que suena, con sus barras. */
 function NowPlaying() {
-  const { lounge: { track, video, by }, playlist } = useRoom(), on = useUi().music && !!(track || video);
+  const { lounge: { video, by }, playlist } = useRoom(), on = useUi().music && !!video;
   return <div className={`playing ${on ? 'on' : ''}`}><div className="bars" aria-hidden>{[0, 5, 2, 7, 3, 1, 6, 2, 8, 4, 1, 5].map((d, i) => <i key={i} style={{ height: `${on ? 20 + d * 9 : 8}%`, animationDelay: `-${d / 10}s` }} />)}</div>
-    <h4>{playlist.find((x) => x.id === video?.id)?.title ?? TRACKS.find((t) => t.id === track)?.name ?? 'Sin música'}</h4><p className="dim">{video && by ? `Lo pidió ${by.name}` : on ? 'Suena para todos los que están en la pista' : 'Elige algo para que empiece la fiesta'}</p></div>;
+    <h4>{playlist.find((x) => x.id === video?.id)?.title ?? (video ? 'YouTube' : 'Sin música')}</h4><p className="dim">{video && by ? `Lo pidió ${by.name}` : on ? 'Suena para todos los que están en la pista' : 'Pide música para que empiece la fiesta'}</p></div>;
 }
 
 /** Las barritas que se mueven en lo que está sonando. */
@@ -107,16 +104,16 @@ function AddVideo({ to = 'playlist.add' }: { to?: 'playlist.add' | 'music.reques
   const store = useStore(), [url, setUrl] = useState(''), [bad, setBad] = useState(false);
   const add = (e: FormEvent) => { e.preventDefault(); const id = youtubeId(url); if (!id) { setBad(true); return; } if (to === 'music.request') { ui.set({ music: true }); store.act({ type: to, id }); } else store.act({ type: to, url }); setUrl(''); play('open'); };
   return <form className="slot form" onSubmit={add}>
-    <label htmlFor="yt">{to === 'music.request' ? 'Pedir un video' : 'Agregar un video'}</label>
+    <label htmlFor="yt">{to === 'music.request' ? 'Pedir música' : to === 'film.add' ? 'Agregar una película' : 'Agregar música'}</label>
     <input id="yt" value={url} maxLength={500} onChange={(e) => { setUrl(e.target.value); setBad(false); }} placeholder="Enlace de YouTube" autoComplete="off" inputMode="url" aria-invalid={bad} aria-describedby={bad ? 'yt-bad' : undefined} />
-    {bad && <p id="yt-bad" className="reason">Ese enlace no es de un video.</p>}
+    {bad && <p id="yt-bad" className="reason">Ese enlace no es de YouTube.</p>}
     <Button tone="main" type="submit" disabled={!url.trim()}>{to === 'music.request' ? 'Pedir' : 'Agregar'}</Button>
   </form>;
 }
 export function CinePanel() {
   const room = useRoom(), store = useStore(), u = useUi(), { cinema } = room;
   return <Window title="Cine Pixel" shop={CINE}>
-    {!u.music && <p className="note">La música y los videos están apagados en Ajustes.</p>}
+    {!u.music && <p className="note">La música y el cine están apagados en Ajustes.</p>}
     {cinema && <Button tone="bad" className="wide" onClick={() => store.act({ type: 'cinema.stop' })}>Detener la película</Button>}
     <h3>Películas</h3>
     {!room.films.length && <p className="empty">La lista está vacía.</p>}
@@ -185,7 +182,7 @@ export function SettingsPanel() {
     </form>
     <Toggle label="Mostrar en la lista de salas" on={!!room.open} set={(open) => store.act({ type: 'room.open', open })} />
     <h3>Sonido</h3>
-    <Toggle label="Música y videos" on={u.music} set={(music) => ui.set({ music })} />
+    <Toggle label="Música y cine" on={u.music} set={(music) => ui.set({ music })} />
     <Toggle label="Sonidos" on={u.sound} set={(sound) => ui.set({ sound })} />
     <MyCode />
     <h3>Teclas</h3>
