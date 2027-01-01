@@ -19,7 +19,7 @@ export function FriendsPanel() {
     <h3>En la sala <small>{people.length} de {MAX_PLAYERS}</small></h3>
     {people.map((p) => { const desk = room.desks.find((d) => d.owner === p.owner); return (
       <button key={p.id} type="button" className="slot agent-row" onClick={() => { play('click'); if (p.id === me) ui.open('bag'); else ui.openFriend(p.id); }}>
-        <span className="face"><Face look={p.look} /></span><span className="grow"><b>{p.name}</b><small>{where(p.id)}{desk && `. ${desk.title}`}</small></span>{p.id === me && <Tag tone="gold">Tú</Tag>}
+        <span className="face"><Face look={p.look} /></span><span className="grow"><b>{p.name}</b><small>{p.away && 'Ausente. '}{where(p.id)}{desk && `. ${desk.title}`}</small></span>{p.id === me && <Tag tone="gold">Tú</Tag>}
       </button>); })}
     <Button className="wide" onClick={() => { play('click'); ui.open('voice'); }}>Opciones de voz</Button>
     <h3>Invitar</h3>
@@ -173,6 +173,7 @@ export function SettingsPanel() {
   return <Window title="Ajustes">
     <h3>Tamaño de la interfaz</h3>
     <div className="slot line sizes" role="group" aria-label="Tamaño de la interfaz"><Button aria-label="Más pequeña" disabled={step === 0} onClick={() => resize(-1)}>-</Button><output className="grow">{Math.round(u.size * 100)} %</output><Button aria-label="Más grande" disabled={step === SIZES.length - 1} onClick={() => resize(1)}>+</Button></div>
+    <Button className="wide" onClick={() => { play('click'); ui.close(); store.setAway(true); store.notice('Estás ausente. Toca algo para volver'); }}>Ponerme ausente</Button>
     <h3>Gráficos</h3>
     <fieldset className="slot"><legend>Cuadros por segundo</legend>{FPS.map((n) => <Button key={n} aria-pressed={u.fps === n} onClick={() => { play('click'); ui.set({ fps: n }); }}>{n}</Button>)}<Pace /></fieldset>
     <Toggle label="Sombras y reflejos" on={u.fx} set={(fx) => ui.set({ fx })} />

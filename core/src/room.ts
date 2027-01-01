@@ -198,6 +198,7 @@ export class Room {
         // En pareja, si uno cambia de baile el otro lo sigue.
         else { const q = p.duo && this.players.get(p.duo); if (q && isDance(q.emote)) q.emote = m.emote; }
         break;
+      case 'player.away': p.away = m.away; break;
       case 'player.pet': {
         const q = m.pet && [...this.players.values()].find((x) => x !== p && x.pet === m.pet); if (q) return `${PETS.find((x) => x.id === m.pet)!.name} ya está siguiendo a ${q.name}`;
         p.pet = m.pet; break;

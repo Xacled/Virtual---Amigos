@@ -146,6 +146,8 @@ export interface Player {
   duo?: string | null;
   /** El animal que lo sigue: id de PETS. */
   pet?: string | null;
+  /** Está en la sala, pero no frente al juego. */
+  away?: boolean;
 }
 
 export type PlayerMessage =
@@ -169,6 +171,7 @@ export type PlayerMessage =
   | { type: 'player.fireworks' }
   /** Que un animal lo siga, o que deje de seguirlo. */
   | { type: 'player.pet'; pet: string | null }
+  | { type: 'player.away'; away: boolean }
   | { type: 'player.voice'; voice: VoiceMode | null };
 /** Trabajos y compras. Todos exigen estar en el lugar. */
 export type WorkMessage =

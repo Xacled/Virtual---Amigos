@@ -3,7 +3,7 @@ import { type Card, type AvatarLook, type BallState, CODE_CHARS, type ChatLine, 
 /** idle = todavía no elegiste sala. missing y full no se reintentan. */
 export type Connection = 'idle' | 'connecting' | 'online' | 'offline' | 'missing' | 'full' | 'moved';
 /** Quién está y en qué piso. Cambia mucho menos que las posiciones, así la interfaz no se redibuja a cada paso. */
-export interface Person { id: string; name: string; look: AvatarLook; owner: string; floor: FloorId; seated: boolean; voice: VoiceMode | null }
+export interface Person { id: string; name: string; look: AvatarLook; owner: string; floor: FloorId; seated: boolean; voice: VoiceMode | null; away: boolean }
 
 const KEY = 'la-ofi-clave', grouped = (v: string) => v.match(/.{4}/g)!.join('-');
 /** Clave secreta de este navegador: es el código personal con el que se recuperan el personaje y el puesto. */
@@ -45,6 +45,7 @@ export class RoomStore {
   order: Order | null = null;
   /** La última tarea de la oficina que te dieron. */
   task: Task | null = null;
+  away = false;
   /** El servidor ya dijo si tenés un personaje. */
   recalled = false;
   recoverError = '';
@@ -116,7 +117,7 @@ export class RoomStore {
   close() {
     clearTimeout(this.timer);
     const ws = this.ws; this.ws = null; ws?.close();
-    Object.assign(this, { state: null, chat: [], connection: 'idle', code: null, players: [], people: [], me: null, owner: null, wanted: null, spot: null, seat: null, rejection: null, retry: 500, order: null, task: null, recoverError: '', gain: null, invite: null, card: null });
+    Object.assign(this, { state: null, chat: [], connection: 'idle', code: null, players: [], people: [], me: null, owner: null, wanted: null, spot: null, seat: null, rejection: null, retry: 500, order: null, task: null, away: false, recoverError: '', gain: null, invite: null, card: null });
     history.replaceState(null, '', location.pathname); this.ping();
   }
   private dial() {
@@ -152,6 +153,8 @@ export class RoomStore {
     this.send(m);
   }
   answer(yes: boolean) { const i = this.invite; if (!i) return; this.invite = null; clearTimeout(this.inviteTimer); this.act({ type: 'player.answer', id: i.from, yes }); this.ping(); }
+  /** Ausente: el personaje se queda donde está, con el 💤, y la sala sigue abierta. */
+  setAway(away: boolean) { if (away === this.away || !this.me) return; this.away = away; this.send({ type: 'player.away', away }); this.ping(); }
   notice(text: string) { this.rejection = { text, n: ++this.n }; this.ping(); }
 
   private receive(m: ServerMessage) {
@@ -170,6 +173,7 @@ export class RoomStore {
         const back = !this.me && this.seat !== null;
         this.me = this.you; this.owner = m.owner;
         if (back) this.send({ type: 'player.sit', seat: this.seat! });
+        if (this.away) this.send({ type: 'player.away', away: true });
         break;
       }
       case 'state': this.state = m.state; break;
@@ -190,7 +194,7 @@ export class RoomStore {
   }
   private setPlayers(players: Player[]) {
     this.players = players;
-    const people = players.map(({ id, name, look, owner, x, seat, voice }): Person => ({ id, name, look, owner, floor: floorAt(x).id, seated: seat !== null, voice }));
+    const people = players.map(({ id, name, look, owner, x, seat, voice, away }): Person => ({ id, name, look, owner, floor: floorAt(x).id, seated: seat !== null, voice, away: !!away }));
     if (this.invite && !players.some((p) => p.id === this.invite!.from)) this.invite = null;
     if (JSON.stringify(people) !== JSON.stringify(this.people)) this.people = people;
   }

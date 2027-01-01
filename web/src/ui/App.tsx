@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { DESKS, DROPS, type Emote, REACTIONS, THINGS, floorAt, freebie } from '@la-ofi/core';
+import { DESKS, DROPS, type Emote, REACTIONS, THINGS, floorAt, freebie, roomAt } from '@la-ofi/core';
 import type { RoomStore } from '../net/store';
 import type { VoiceChat } from '../net/voice';
 import type { OfficeScene } from '../game/OfficeScene';
@@ -50,6 +50,7 @@ function onUse(store: RoomStore, t: Target) {
   play('done');
 }
 
+const AWAY_MS = 5 * 60_000;
 export function App({ store, voice }: { store: RoomStore; voice: VoiceChat }) { return <StoreContext.Provider value={store}><VoiceContext.Provider value={voice}><Game /></VoiceContext.Provider></StoreContext.Provider>; }
 
 function Game() {
@@ -80,6 +81,14 @@ function Game() {
     store.onDuo = (at) => { ui.close(); play('start'); g.scene.duo(at); };
     return () => { store.onDuo = null; g.destroy(); };
   }, [store, voice]);
+
+  // Ausente a los minutos de no tocar nada, salvo mirando el cine o con el micrófono abierto. Cualquier toque lo trae de vuelta.
+  useEffect(() => {
+    let last = Date.now(); const back = () => { last = Date.now(); store.setAway(false); }, events = ['pointerdown', 'keydown', 'wheel'];
+    for (const e of events) addEventListener(e, back, true);
+    const t = setInterval(() => { const p = store.players.find((x) => x.id === store.me); if (p && Date.now() - last > AWAY_MS && p.voice !== 'open' && roomAt(p.x, p.y)?.id !== 'cine') store.setAway(true); }, 5000);
+    return () => { for (const e of events) removeEventListener(e, back, true); clearInterval(t); };
+  }, [store]);
 
   // Entraste: arranca el juego. Tras un corte sigue como estaba.
   useEffect(() => {

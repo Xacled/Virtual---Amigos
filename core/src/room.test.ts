@@ -497,3 +497,9 @@ test('en la oficina se trabaja sentado, se cobra lo justo y el proyecto paga una
   for (const d of DESKS) assert.ok(taskAt(d.id));
   assert.deepEqual([4, 6, 7, 8].map((n) => payOf('papers', n)), [0, 4, 6, 12], 'aprobar todo sin mirar no paga');
 });
+
+test('ausente: se ve en los demás, no mueve a nadie y dura hasta que vuelve', () => {
+  const r = make(); enter(r, 'a'); const me = () => r.list().find((p) => p.id === 'a')!, { x, y } = me();
+  assert.equal(r.handle('a', { type: 'player.away', away: true }, 0, 0), null); assert.deepEqual([me().away, me().x, me().y], [true, x, y]); r.tick(60 * 60_000); assert.ok(me().away);
+  r.handle('a', { type: 'player.away', away: false }, 0, 0); assert.equal(me().away, false); assert.equal(parseMessage({ type: 'player.away', away: 1 }), null);
+});

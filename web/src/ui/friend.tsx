@@ -28,7 +28,7 @@ export function FriendPanel({ look, go }: PanelProps) {
     : chosen ? <Button tone="main" onClick={() => { play('coin'); store.act({ type: 'work.gift', to: who.id, ...chosen }); }}>Regalar {name}</Button> : undefined;
   return <Window title={who.name} footer={footer}>
     <div className="sheet"><div className="stage"><Portrait key={avatarKey(who.look)} id={avatarKey(who.look)} scale={3} /></div>
-      <div className="grow"><p><b>{placeName(at.x, at.y)}</b></p>{known && <p className={known.bio ? '' : 'dim'}>{known.bio || 'Todavía no escribió su frase.'}</p>}
+      <div className="grow"><p><b>{placeName(at.x, at.y)}</b></p>{at.away && <p>Ausente por ahora</p>}{known && <p className={known.bio ? '' : 'dim'}>{known.bio || 'Todavía no escribió su frase.'}</p>}
         {desk && <p className="dim">En la oficina: {desk.title || 'tiene un puesto'}</p>}</div></div>
     <div className="line pair">{near ? inDisco(me) && inDisco(at) && me.duo !== who.id ? <Button onClick={() => { ui.close(); store.act({ type: 'player.invite', id: who.id }); }}>Invitar a bailar</Button> : <Button onClick={() => { ui.close(); store.act({ type: 'player.five', id: who.id }); play('done'); }}>Chocar los cinco</Button> : null}
       <Button onClick={() => look({ player: who.id })}>Ver dónde está</Button></div>

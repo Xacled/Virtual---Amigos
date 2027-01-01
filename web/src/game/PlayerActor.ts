@@ -119,14 +119,14 @@ export class PlayerActor {
   render(dt: number, mark: VoiceMark, mine = false) {
     this.t += dt;
     const bed = this.seated && this.data.seat !== null ? PlayerActor.seatOf(this.data.seat) : undefined; if (bed?.bed) return this.sleep(bed, mark, mine); if (this.lying) this.rise();
-    const { name, job } = this.data, emote = this.data.emote === 'sip' ? null : this.data.emote, held = this.holding(!this.moving && !emote), busy = !!job || isDance(emote) || emote === 'laptop', bubble = job === 'bite' ? '❗' : this.data.bubble, at = feet(this.x, this.y - 0.3), { depth } = at;
+    const { name, job } = this.data, emote = this.data.emote === 'sip' ? null : this.data.emote, held = this.holding(!this.moving && !emote), busy = !!job || isDance(emote) || emote === 'laptop', bubble = job === 'bite' ? '❗' : this.data.bubble ?? (this.data.away ? '💤' : null), at = feet(this.x, this.y - 0.3), { depth } = at;
     // Sentado, cada mueble tiene su altura y su lugar donde apoyarse.
     const chair = this.seated && this.data.seat !== null ? PlayerActor.seatOf(this.data.seat) : undefined, on = chair && settle(chair), side = chair && (chair.facing === 'left' || chair.facing === 'right') ? -1 : 1;
     const x = (this.sx = Math.round(at.x + (on ? (on.u - on.v) * side : 0))), y = (this.sy = Math.round(at.y + (on ? (on.u + on.v) / 2 - on.z : 0)));
     // Las dos vistas de frente y las dos de espalda; flip = mira hacia la izquierda.
     const dir = this.facing === 'up' || this.facing === 'left' ? 'up' : 'down', flip = this.facing === 'down' || this.facing === 'left', rod = job === 'fish' || job === 'bite', load = job === 'order' || job === 'serve';
     const tempo = PlayerActor.beat ?? this.t * 1.8;
-    const [action, fps]: [Move, number] = this.moving ? [load ? 'haul' : this.running ? 'run' : 'walk', this.running ? 26 : 23] : this.seated ? ((emote && SITTING[emote]) ?? ((emote || bubble) && !held ? ['type', 16] : ['sit', 4])) : rod ? ['fish', 3] : load && !emote ? ['hold', 1.5]
+    const [action, fps]: [Move, number] = this.moving ? [load ? 'haul' : this.running ? 'run' : 'walk', this.running ? 26 : 23] : this.seated ? ((emote && SITTING[emote]) ?? ((emote || this.data.bubble) && !held ? ['type', 16] : ['sit', 4])) : rod ? ['fish', 3] : load && !emote ? ['hold', 1.5]
       : isDance(emote) ? [danceAt(emote, this.data.duo && this.data.duo < this.data.id ? this.data.duo : this.data.id, tempo), 0] : emote === 'wave' ? ['wave', 10] : emote === 'five' ? ['five', 1] : emote === 'clap' ? ['clap', 14] : emote === 'wow' ? ['cheer', 10] : emote === 'laugh' || emote === 'love' ? ['laugh', 11] : emote === 'laptop' ? ['laptop', 14] : emote === 'happy' ? ['happy', 9] : emote === 'think' || emote === 'angry' || emote === 'sad' ? [emote, 3] : bubble ? ['chat', 8] : ['idle', 5];
     const move = on?.low ? (`${action}Low` as Move) : action;
     // Todos los que bailan van juntos, al compás. De frente, que el paso ya gira solo.
