@@ -4,3 +4,12 @@ dist
 server/data
 server/salas
 cloudflared
+# Material de trabajo: queda solo en la computadora de cada uno
+.claude
+trailer
+propuestas
+arte/Personaje
+arte/laminas
+arte/objetos
+arte/mapa-la-ofi.json
+arte/*.zip
