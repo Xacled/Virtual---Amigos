@@ -81,6 +81,18 @@ test('la lista muestra solo las salas abiertas, con su gente, y se acuerda al re
   } finally { await app.close(); await rm(dir, { recursive: true, force: true }); }
 });
 
+test('un video se entrega entero o por partes', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'ofi-'));
+  try {
+    await writeFile(join(dir, 'a.mp4'), '0123456789');
+    const app = await createApp({ rooms: new Rooms(dir), webDir: dir }); await new Promise<void>((r) => app.http.listen(0, '127.0.0.1', r));
+    const get = async (range?: string) => { const r = await fetch(`http://127.0.0.1:${(app.http.address() as AddressInfo).port}/a.mp4`, { headers: range ? { range } : {} }); return [r.status, await r.text(), r.headers.get('content-range'), r.headers.get('content-type')]; };
+    assert.deepEqual(await get(), [200, '0123456789', null, 'video/mp4']);
+    assert.deepEqual(await get('bytes=0-1'), [206, '01', 'bytes 0-1/10', 'video/mp4']); assert.deepEqual(await get('bytes=7-'), [206, '789', 'bytes 7-9/10', 'video/mp4']); assert.deepEqual(await get('bytes=-2'), [206, '89', 'bytes 8-9/10', 'video/mp4']);
+    assert.equal((await get('bytes=10-'))[0], 416); await app.close();
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
 test('rechaza salas que no existen, sitios ajenos y abusos', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'ofi-')), { app, base } = await up(dir);
   try {

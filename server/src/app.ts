@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { open, readFile, stat } from 'node:fs/promises';
 import { type IncomingMessage, type ServerResponse, createServer } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 import { MAX, MAX_PLAYERS, type Me, type Room, type RoomState, type ServerMessage, cleanCode, cleanText, isCode, parseMessage, slim, wearable, youtubeId } from '@la-ofi/core';
@@ -12,11 +12,21 @@ import { findTempo } from './tempo';
 
 const TICK_MS = 80, HOUR = 3_600_000, MINUTE = 60_000, ROOMS_PER_HOUR = 12, PEOPLE_PER_HOUR = 40, TRIPS_PER_HOUR = 60, ASKS_PER_MINUTE = 300, DIALS_PER_MINUTE = 60,
   /** Conexiones a la vez: desde un mismo lugar, y en total. */ SOCKETS_PER_VISITOR = 20, MAX_SOCKETS = 600, SOCKETS_PER_ROOM = MAX_PLAYERS * 2, /** Largo de los ids. */ ID = 8;
-const MIME: Record<string, string> = { '.webp': 'image/webp',
+const MIME: Record<string, string> = { '.webp': 'image/webp', '.mp4': 'video/mp4',
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2',
   '.woff': 'font/woff', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json',
 };
 export interface AppOptions { rooms: Rooms; /** Con qué cuentas se puede entrar, y la dirección del juego: Google y Discord la necesitan para volver. */ doors?: Doors; base?: string; /** El control antibots de Cloudflare. */ check?: Check; webDir?: string; allowedOrigins?: string[]; /** Detrás de un servicio que agrega la dirección real de cada visitante. */ behindProxy?: boolean; songTitle?: (id: string) => Promise<string | null>; songTempo?: (id: string) => Promise<number | null> }
+
+/** Los videos se entregan por partes, a medida que se miran: los navegadores de Apple no los reproducen de otra forma. */
+async function film(file: string, range: string | undefined, head: Record<string, string>, res: ServerResponse) {
+  const { size } = await stat(file), ask = /^bytes=(\d*)-(\d*)$/.exec(range ?? ''), part = ask && (ask[1] || ask[2]) ? ask : null;
+  const from = part ? (part[1] ? +part[1] : Math.max(0, size - +part[2])) : 0, to = part?.[1] && part[2] ? Math.min(+part[2], size - 1) : size - 1;
+  if (from > to) { res.writeHead(416, { 'content-range': `bytes */${size}` }); return void res.end(); }
+  const f = await open(file);
+  res.writeHead(part ? 206 : 200, { ...head, 'accept-ranges': 'bytes', 'content-length': String(to - from + 1), ...(part && { 'content-range': `bytes ${from}-${to}/${size}` }) });
+  f.createReadStream({ start: from, end: to }).on('error', () => res.destroy()).pipe(res);
+}
 
 /** Pregunta a YouTube cómo se llama un video. El id ya viene validado. */
 async function askYoutube(id: string): Promise<string | null> {
@@ -109,8 +119,9 @@ export async function createApp({ rooms, doors = {}, base = '', check, webDir, a
     const file = join(webDir, rel);
     if (!file.startsWith(webDir + sep)) return json(res, 404, { error: 'No existe' });
     try {
-      const data = await readFile(file);
-      res.writeHead(200, { 'content-type': MIME[extname(file)] ?? 'application/octet-stream', 'cache-control': rel.startsWith('assets') ? 'public, max-age=31536000, immutable' : 'no-cache' }); res.end(data);
+      const head = { 'content-type': MIME[extname(file)] ?? 'application/octet-stream', 'cache-control': rel.startsWith('assets') ? 'public, max-age=31536000, immutable' : 'no-cache' };
+      if (extname(file) === '.mp4') return await film(file, req.headers.range, head, res);
+      const data = await readFile(file); res.writeHead(200, head); res.end(data);
     } catch { json(res, 404, { error: 'No existe' }); }
   }
 
