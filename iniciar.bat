@@ -6,7 +6,7 @@ set HOST=127.0.0.1
 
 where node >nul 2>&1
 if errorlevel 1 (
-  echo Falta Node.js. Instala la version LTS desde https://nodejs.org y volve a abrir este archivo.
+  echo Falta Node.js. Instala la version LTS desde https://nodejs.org y vuelve a abrir este archivo.
   pause
   exit /b 1
 )
@@ -19,7 +19,7 @@ if errorlevel 1 (
 )
 curl -s -f http://127.0.0.1:%PORT%/api/health >nul 2>&1
 if not errorlevel 1 (
-  echo LA OFI ya esta corriendo en otra ventana. Cerrala y volve a abrir este archivo.
+  echo LA OFI ya esta corriendo en otra ventana. Cierrala y vuelve a abrir este archivo.
   pause
   exit /b 1
 )
@@ -35,7 +35,7 @@ if errorlevel 1 (
 
 start "" /b powershell -NoProfile -Command "for($i=0;$i -lt 90;$i++){try{$null=Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8790/api/health;Start-Process 'http://localhost:8790';break}catch{Start-Sleep 1}}"
 echo.
-echo El juego se abre solo en el navegador. Para apagarlo, cerra esta ventana.
+echo El juego se abre solo en el navegador. Para apagarlo, cierra esta ventana.
 echo.
 call npm start
 echo.
