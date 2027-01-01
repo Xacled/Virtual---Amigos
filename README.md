@@ -8,7 +8,7 @@ Hecho con React, TypeScript, Vite, Phaser 3, Node y WebSockets. Sin base de dato
 
 **Casas.** Cada persona puede tener una, y es la misma en todas las salas: se guarda con su personaje (`Profile.house`), con sus muebles. Varias personas pueden comprar el mismo modelo; en la puerta se elige a la de quién entrar, y por dentro cada una es aparte (`Player.home`). Se puede visitar a quienes están en la sala, si no cerraron con llave.
 
-**Salas públicas.** En una sala que está o estuvo en la lista (`guarded`) la voz pasa siempre por el servidor, para que nadie vea la dirección de otro. Cualquiera puede silenciar a una persona, y quien creó la sala (`host`) puede sacarla.
+**Voz y convivencia.** La voz pasa siempre por el servidor, para que nadie vea la dirección de otro. Cualquiera puede silenciar a una persona, y quien creó la sala (`host`) puede sacarla.
 
 ¿Querés mejorarlo? Empezá por [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -51,7 +51,7 @@ Con `localhost` solo entrás vos. Para que entren tus amigos desde su casa:
 - **Discoteca al compás:** la pista, los focos, los láseres y los que bailan siguen la música. El servidor busca la canción por su título en Deezer, mide el tempo de su fragmento de muestra y lo guarda en la sala. Si no la encuentra, usa un ritmo general.
 - **Luces:** sombras según la hora y las lámparas, reflejos en los pisos lustrados y faroles de noche. Se apagan en Ajustes con «Sombras y reflejos».
 
-La voz va directo entre los navegadores, así que quienes hablan entre sí podrían ver la dirección IP del otro. En las redes que no dejan conectarse directo, pasa por el servidor del juego, que la reenvía sin guardarla. El micrófono necesita `https` o `localhost`.
+La voz pasa siempre por el servidor del juego, que la reenvía sin guardarla. El micrófono necesita `https` o `localhost`.
 
 ## Cómo funciona
 

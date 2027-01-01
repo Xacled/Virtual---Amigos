@@ -139,7 +139,7 @@ test('al arrancar, las casas que eran de cada sala pasan a su dueño, con copia 
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
-test('en una sala de la lista nadie recibe la dirección de otro, y a quien sacan no vuelve ni con otro personaje', async () => {
+test('en ninguna sala alguien recibe la dirección de otro, y a quien sacan no vuelve ni con otro personaje', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'ofi-')), app = await createApp({ rooms: new Rooms(dir), songTitle: async () => null, behindProxy: true }); await new Promise<void>((r) => app.http.listen(0, '127.0.0.1', r)); const base = `127.0.0.1:${(app.http.address() as AddressInfo).port}`;
   const from = (ip: string, code: string) => { const ws = new WebSocket(`ws://${base}/ws?sala=${code}&pasos`, { headers: { 'x-forwarded-for': ip } }), got: ServerMessage[] = [], bin: Buffer[] = []; ws.on('message', (d, b) => { if (b) bin.push(d as Buffer); else got.push(JSON.parse(String(d))); }); ws.on('error', () => {}); const until = async <T>(f: () => T | undefined | false | null): Promise<T> => { for (let i = 0; i < 150; i++) { const v = f(); if (v) return v; await new Promise((r) => setTimeout(r, 20)); } throw new Error(`no llegó: ${JSON.stringify(got.slice(-3))}`); }; return { ws, got, bin, until, send: (m: ClientMessage) => ws.send(JSON.stringify(m)), last: <K extends ServerMessage['type']>(k: K) => got.findLast((m) => m.type === k) as Extract<ServerMessage, { type: K }> | undefined }; };
   const enter = async (ip: string, code: string, name: string, token: string) => { const c = from(ip, code); await c.until(() => c.last('hello')); c.send({ type: 'player.join', name, look, token }); await c.until(() => c.last('joined') || c.last('bye')); return c; };
@@ -148,9 +148,9 @@ test('en una sala de la lista nadie recibe la dirección de otro, y a quien saca
     for (const open of [true, false]) {
       const code = await make(open), a = await enter('1.1.1.1', code, 'Ana', 'token-secreto-de-ana'), b = await enter('2.2.2.2', code, 'Beto', 'token-secreto-de-beto'); for (const x of [a, b]) x.send({ type: 'player.voice', voice: 'open' });
       await a.until(() => a.got.some((m) => JSON.stringify(m).includes('"voice":"open"'))); const idA = a.last('hello')!.you, idB = b.last('hello')!.you; await new Promise((r) => setTimeout(r, 200));
-      b.send({ type: 'voice.signal', to: idA, data: { n: 'x', kind: 'ice', candidate: 'candidate: 2.2.2.2', mid: '0', line: 0 } });
+      b.send({ type: 'voice.signal', to: idA, data: { n: 'x', kind: 'ice', candidate: 'candidate: 2.2.2.2', mid: '0', line: 0 } } as never);
       b.ws.send(Buffer.concat([Buffer.from([1]), Buffer.from(idA, 'latin1'), Buffer.alloc(640, 7)])); await a.until(() => a.bin.length); assert.equal(a.bin[0].toString('latin1', 0, 8), idB);
-      assert.equal(!!a.last('voice.signal'), !open);
+      assert.ok(!JSON.stringify(a.got).includes('2.2.2.2')); assert.ok(!b.last('rejected'));
       assert.equal(a.last('hello')!.state.host, ownerIn(code, 'token-secreto-de-ana')); assert.ok(!JSON.stringify(b.got).includes('token-secreto'));
       b.send({ type: 'room.kick', id: idA }); await b.until(() => b.last('rejected')); a.send({ type: 'room.kick', id: idB }); assert.equal((await b.until(() => b.last('bye'))).code, 4403); await a.until(() => a.last('outs')?.outs.length === 1);
       for (const [ip, token] of [['2.2.2.2', 'token-secreto-de-beto'], ['9.9.9.9', 'token-secreto-de-beto'], ['2.2.2.2', 'token-nuevo-de-beto-2']]) assert.equal((await enter(ip, code, 'Beto', token)).last('bye')?.code, 4403, `${ip} ${token}`);

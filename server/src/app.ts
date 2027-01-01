@@ -144,7 +144,7 @@ export async function createApp({ rooms, doors = {}, base = '', check, webDir, a
     send(ws, { type: 'hello', you: id, now: Date.now(), state: forAll(room.state), players: room.list() });
     send(ws, { type: 'homes', homes: room.state.homes }); send(ws, { type: 'ball', ball: room.ball.state });
 
-    // La voz de quienes no se pueden conectar directo: a cuántos, sus ids y el sonido. No se guarda.
+    // La voz: a cuántos, sus ids y el sonido. No se guarda.
     let packets = 60, heard = performance.now();
     voice = (d) => {
       const now = performance.now(); packets = Math.min(60, packets + ((now - heard) / 1000) * 35); heard = now;
@@ -173,7 +173,7 @@ export async function createApp({ rooms, doors = {}, base = '', check, webDir, a
         const no = room.join(id, m, owner, now, Date.now(), card); if (!no) rooms.used(code);
         send(ws, no ? { type: 'rejected', reason: no } : { type: 'joined', owner }); return post(room, all);
       }
-      if (m.type === 'voice.signal') { const to = all.get(m.to); if (to && room.canCall(id, m.to)) send(to, { type: 'voice.signal', from: id, data: m.data }); return; }
+      if (m.type === 'voice.signal') return;
       const no = room.handle(id, m, now, Date.now());
       for (const out of room.drainLeaving()) {
         const old = all.get(out); if (!old) continue; const where = from.get(old)!; bye(old, 4403, 'Te sacaron de la sala');

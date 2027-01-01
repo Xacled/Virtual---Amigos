@@ -177,12 +177,11 @@ test('la voz baja con la distancia y no sale de Reuniones ni cambia de piso', ()
   assert.equal(hearing(a, { x: 21, y: 16 }), 1); assert.ok(hearing(a, { x: 25, y: 16 }) > hearing(a, { x: 28, y: 16 })); assert.equal(hearing(a, { x: 31, y: 16 }), 0);
   assert.equal(hearing(a, { x: F2 + 20, y: 16 }), 0); assert.equal(hearing(room, { x: F2 + 10, y: 14.5 }), 0); assert.equal(hearing(room, { x: F2 + 11, y: 12 }), 1);
 });
-test('por voz solo se conectan quienes la prendieron', () => {
+test('la voz solo le llega a quien la prendió, y nunca a uno mismo', () => {
   const r = make(); enter(r, 'a'); enter(r, 'b'); r.handle('a', { type: 'player.voice', voice: 'open' }, 0, 0);
-  assert.ok(!r.canTalk('a', 'b')); r.handle('b', { type: 'player.voice', voice: 'muted' }, 0, 0); assert.ok(r.canTalk('a', 'b')); assert.ok(!r.canTalk('a', 'a'));
-  const to = 'b', ok = { n: 'x1', kind: 'offer', sdp: 'v=0' };
-  assert.ok(parseMessage({ type: 'voice.signal', to, data: ok })); assert.equal(parseMessage({ type: 'voice.signal', to, data: { ...ok, sdp: 'x'.repeat(13_000) } }), null);
-  assert.equal(parseMessage({ type: 'voice.signal', to, data: { n: 'x1', kind: 'otra' } }), null); assert.equal(parseMessage({ type: 'player.emote', emote: 'five' }), null);
+  assert.ok(!r.hears('a', 'b')); r.handle('b', { type: 'player.voice', voice: 'muted' }, 0, 0); assert.ok(r.hears('a', 'b')); assert.ok(!r.hears('a', 'a'));
+  // Las pestañas viejas mandan avisos para conectarse directo: se ignoran sin molestar.
+  assert.deepEqual(parseMessage({ type: 'voice.signal', to: 'b', data: { sdp: 'v=0' } }), { type: 'voice.signal' }); assert.equal(parseMessage({ type: 'player.emote', emote: 'five' }), null);
 });
 test('a la ciudad se va solo por la puerta, y se vuelve en remis', () => {
   const r = make(); enter(r, 'a', { x: ENTRANCE.x - 0.5, y: 16 });
@@ -552,10 +551,4 @@ test('quien creó la sala puede sacar a alguien, y nadie más; no vuelve hasta q
   act('a', { type: 'room.pardon', owner: 'o-b' }); assert.equal(enter(r, 'b'), null);
   // Las salas de antes no saben quién las creó: todo sigue como estaba, y no se puede sacar a nadie
   const old = make(); enter(old, 'a'); enter(old, 'b'); assert.equal(old.handle('b', { type: 'room.rename', name: 'otra' }, 0, 0), null); assert.match(old.handle('a', { type: 'room.kick', id: 'b' }, 0, 0)!, /Solo/);
-});
-test('la voz va directo solo en las salas que nunca estuvieron en la lista', () => {
-  const r = make(); for (const id of ['a', 'b']) { enter(r, id); r.handle(id, { type: 'player.voice', voice: 'open' }, 0, 0); }
-  assert.ok(r.canCall('a', 'b')); r.handle('a', { type: 'room.open', open: true }, 0, 0); assert.ok(!r.canCall('a', 'b')); assert.ok(r.hears('a', 'b'));
-  r.handle('b', { type: 'room.open', open: false }, 0, 0); assert.ok(!r.canCall('a', 'b'), 'sacarla de la lista no desprotege a nadie'); assert.ok(new Room(r.save()).state.guarded);
-  assert.ok(new Room({ code: 'ABC234', name: 'x', open: true, desks: [], playlist: [] }).state.guarded, 'las que ya estaban en la lista también');
 });

@@ -3,7 +3,7 @@ import { CATCHES, CLOTHES, FREEBIES, GIFTS, TREATS } from './life';
 import { HOME_LIST, HOME_SEAT } from './casas';
 import { GROUNDS, onSale, type Turn, WALLS } from './muebles';
 import { DESKS, SEATS } from './office';
-import type { AvatarLook, ClientMessage, Dance, Emote, Facing, HomeId, Reaction, Spot, VoiceMode, VoiceSignal } from './types';
+import type { AvatarLook, ClientMessage, Dance, Emote, Facing, HomeId, Reaction, Spot, VoiceMode } from './types';
 
 /** Cantidad de opciones del creador de personajes. */
 export const AVATAR_OPTIONS = { skin: 6, hair: 21, style: 40, outfit: 90, color: 28, pants: 43, extra: 56, shoes: 43, more: 22, gender: 3, build: 5, height: 11, mood: 8 } as const;
@@ -42,16 +42,6 @@ export const cleanText = (v: unknown, max: number) => (typeof v === 'string' ? [
 const video = (v: unknown): v is string => typeof v === 'string' && /^[\w-]{11}$/.test(v);
 
 const playerId = (v: unknown): v is string => typeof v === 'string' && /^[\w-]{1,16}$/.test(v);
-function signal(raw: unknown): VoiceSignal | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const { n, kind, sdp, candidate, mid, line } = raw as Record<string, unknown>;
-  if (!playerId(n)) return null;
-  if (kind === 'bye') return { n, kind };
-  if (kind === 'offer' || kind === 'answer') return typeof sdp === 'string' && sdp.length <= 12_000 ? { n, kind, sdp } : null;
-  return kind === 'ice' && typeof candidate === 'string' && candidate.length <= 600
-    ? { n, kind, candidate, mid: typeof mid === 'string' ? mid.slice(0, 16) : null, line: Number.isInteger(line) ? (line as number) : null } : null;
-}
-
 const itemId = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0 && (v as number) < 1000;
 function spot(raw: unknown): Spot | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -111,7 +101,7 @@ export function parseMessage(raw: unknown): ClientMessage | null {
     case 'work.treat': return TREATS.some((x) => x.id === m.item) && (m.to === undefined || playerId(m.to)) ? { type: 'work.treat', item: m.item as string, ...(m.to !== undefined && { to: m.to as string }) } : null;
     case 'work.gift': return !playerId(m.to) ? null : CATCHES.some((c) => c.id === m.item) ? { type: 'work.gift', to: m.to, item: m.item as string } : GIFTS.includes(m.coins as number) ? { type: 'work.gift', to: m.to, coins: m.coins as number } : null;
     case 'player.voice': return m.voice === null || m.voice === 'open' || m.voice === 'muted' ? { type: 'player.voice', voice: m.voice as VoiceMode | null } : null;
-    case 'voice.signal': { const data = signal(m.data); return data && playerId(m.to) ? { type: 'voice.signal', to: m.to, data } : null; }
+    case 'voice.signal': return { type: 'voice.signal' };
     case 'room.open': return typeof m.open === 'boolean' ? { type: 'room.open', open: m.open } : null;
     case 'room.rename': { const name = cleanText(m.name, MAX.room); return name ? { type: 'room.rename', name } : null; }
     case 'desk.claim': return DESKS.some((d) => d.id === m.desk) ? { type: 'desk.claim', desk: m.desk as string, title: cleanText(m.title, MAX.title) } : null;

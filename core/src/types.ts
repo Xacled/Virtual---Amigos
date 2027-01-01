@@ -57,8 +57,6 @@ export interface RoomState {
   open?: boolean;
   /** La huella de quien la creó: puede sacar gente, y decide el nombre y si va en la lista. Las salas de antes no lo saben. */
   host?: string;
-  /** Está o estuvo en la lista: puede haber desconocidos, y la voz pasa siempre por el servidor para que nadie vea la dirección de otro. */
-  guarded?: boolean;
   desks: DeskClaim[];
   homes: HomeClaim[];
   lounge: Lounge;
@@ -82,9 +80,6 @@ export type Dance = 'dance' | 'robot' | 'disco' | 'cumbia' | 'twist' | 'pogo' | 
 export type Emote = Dance | 'mix' | 'wave' | 'sip' | 'five' | 'laptop' | Reaction;
 /** open = se lo escucha; muted = solo escucha. */
 export type VoiceMode = 'open' | 'muted';
-/** Lo que dos navegadores se dicen para hablar directo entre ellos. n identifica la llamada. */
-export type VoiceSignal = { n: string } & (
-  | { kind: 'offer' | 'answer'; sdp: string } | { kind: 'ice'; candidate: string; mid: string | null; line: number | null } | { kind: 'bye' });
 /** Cada número es una opción del creador de personajes. */
 export interface AvatarLook { skin: number; hair: number; style: number; outfit: number; color: number; /** Más nuevos: quien no los eligió no los manda. */ pants?: number; extra?: number;
   /** Lo que va en los pies, y lo que se lleva en la espalda, el cuello o el hombro. */
@@ -231,8 +226,8 @@ export type RoomCommand =
   /** Con startedAt, solo si sigue siendo esa función. */
   | { type: 'cinema.stop'; startedAt?: number }
   | { type: 'cinema.failed'; id: string };
-/** El servidor solo lo entrega: nunca pasa por la sala. */
-export type SignalMessage = { type: 'voice.signal'; to: string; data: VoiceSignal };
+/** Antes la voz iba directo entre navegadores. Una pestaña que quedó abierta todavía lo intenta: no se entrega, y cae sola en la voz por el servidor. */
+export type SignalMessage = { type: 'voice.signal' };
 /** Pregunta, antes de entrar, qué personaje tiene esa clave en esta sala. */
 export type RecallMessage = { type: 'player.recall'; token: string };
 export type ClientMessage = PlayerMessage | WorkMessage | RoomCommand | SignalMessage | RecallMessage;
@@ -264,7 +259,6 @@ export type ServerMessage =
   | { type: 'invite'; from: string; ms: number }
   /** Aceptaron: tu lugar en la pista y hacia dónde mirar. */
   | { type: 'duo'; x: number; y: number; facing: Facing }
-  | { type: 'voice.signal'; from: string; data: VoiceSignal }
   /** A quiénes sacó. Solo le llega a quien creó la sala. */
   | { type: 'outs'; outs: Outcast[] }
   | { type: 'rejected'; reason: string }

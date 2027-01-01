@@ -1,4 +1,4 @@
-import { type Card, type AvatarLook, type BallState, CODE_CHARS, type ChatLine, type ClientMessage, type Facing, type DoorId, type FloorId, type Me, type OpenRoom, type Order, type Task, type Player, type Profile, type RoomState, type ServerMessage, type VoiceMode, type VoiceSignal, type HomeClaim, MAX, type Outcast, cleanCode, floorAt, homeAt } from '@la-ofi/core';
+import { type Card, type AvatarLook, type BallState, CODE_CHARS, type ChatLine, type ClientMessage, type Facing, type DoorId, type FloorId, type Me, type OpenRoom, type Order, type Task, type Player, type Profile, type RoomState, type ServerMessage, type VoiceMode, type HomeClaim, MAX, type Outcast, cleanCode, floorAt, homeAt } from '@la-ofi/core';
 import { human, useCheck } from './humano';
 
 /** idle = todavía no elegiste sala. missing y full no se reintentan. */
@@ -64,8 +64,6 @@ export class RoomStore {
   gain: { coins: number; n: number } | null = null;
   /** El último perfil que se pidió. */
   card: (Card & { id: string }) | null = null;
-  /** Avisos de otro navegador para conectarse por voz. */
-  onSignal: ((from: string, data: VoiceSignal) => void) | null = null;
   /** Voz que llega por el servidor. */
   onVoice: ((from: string, sound: Uint8Array<ArrayBuffer>) => void) | null = null;
   /** Cambian muy seguido: las mira el mapa en cada cuadro, sin avisarle a la interfaz. */
@@ -256,7 +254,6 @@ export class RoomStore {
       case 'fireworks': this.shows++; return;
       case 'invite': clearTimeout(this.inviteTimer); this.invite = { from: m.from, name: this.players.find((p) => p.id === m.from)?.name ?? 'Alguien' }; this.inviteTimer = window.setTimeout(() => { this.invite = null; this.ping(); }, m.ms); break;
       case 'duo': clearTimeout(this.inviteTimer); this.invite = null; this.onDuo?.(m); break;
-      case 'voice.signal': this.onSignal?.(m.from, m.data); return;
       case 'bye': { const ws = this.ws; this.ws = null; ws?.close(); return this.ended(m.code); }
       case 'rejected': if (!this.me) this.wanted = null; return this.notice(m.reason);
     }

@@ -31,7 +31,7 @@ const CHAT_BURST = 5, CHAT_MS = 1500;
 const bubbleMs = (text: string) => 3500 + text.length * 60;
 type Live = Player & { bubbleUntil: number; emoteUntil: number; /** Cuándo pica, o hasta cuándo se puede tirar. */ biteAt: number; treatUntil: number; /** La tarea que tiene en la pantalla, y desde cuándo. */ task: (Task & { from: number }) | null; /** Tomó café: la próxima tarea dura más. */ fresh: boolean; /** Clave de su ficha: secreta. */ card: string; /** A quiénes silenció, por su huella. */ mutes: Set<string>; /** Hasta qué cambio de su ficha sabe. */ rev: number };
 /** Las salas guardadas antes de que existiera el cine no traen `films`. Las de antes traen `homes`: ahora la casa va con cada persona. */
-export type SavedRoom = Pick<RoomState, 'code' | 'name' | 'desks' | 'playlist'> & Partial<Pick<RoomState, 'open' | 'films' | 'record' | 'homes' | 'project' | 'host' | 'guarded'>> & { outs?: Outcast[] };
+export type SavedRoom = Pick<RoomState, 'code' | 'name' | 'desks' | 'playlist'> & Partial<Pick<RoomState, 'open' | 'films' | 'record' | 'homes' | 'project' | 'host'>> & { outs?: Outcast[] };
 const TOO_FAST = 'Espera un poco para volver a escribir';
 type Action = Exclude<ClientMessage, { type: 'player.join' | 'player.recall' | 'voice.signal' }>;
 
@@ -69,10 +69,10 @@ export class Room {
 
   constructor(saved: SavedRoom, private people = new People()) {
     const { outs = [], ...rest } = structuredClone(saved); this.outs = outs;
-    this.state = { films: [], record: null, ...rest, ...((saved.guarded || saved.open) && { guarded: true }), homes: [], lounge: { video: null, by: null, queue: [], votes: [], need: 1 }, cinema: null };
+    this.state = { films: [], record: null, ...rest, homes: [], lounge: { video: null, by: null, queue: [], votes: [], need: 1 }, cinema: null };
   }
   static fresh(code: string, name: string, people?: People, open = false, host?: string): Room { return new Room({ code, name, open, desks: [], playlist: [], ...(host && { host }) }, people); }
-  save(): SavedRoom { const { code, name, open = false, desks, playlist, films, record, project, host, guarded } = this.state; return structuredClone({ code, name, open, desks, playlist, films, record, ...(project && { project }), ...(host && { host }), ...(guarded && { guarded }), ...(this.outs.length && { outs: this.outs }) }); }
+  save(): SavedRoom { const { code, name, open = false, desks, playlist, films, record, project, host } = this.state; return structuredClone({ code, name, open, desks, playlist, films, record, ...(project && { project }), ...(host && { host }), ...(this.outs.length && { outs: this.outs }) }); }
   /** Lo sacaron y no puede volver a entrar. */
   isOut(owner: string) { return this.outs.some((o) => o.owner === owner); }
   /** Los que hay que desconectar porque los sacaron. */
@@ -191,11 +191,9 @@ export class Room {
     const j = this.state.project, me = this.people.get(p.card)!; if (!j?.done || !j.crew.includes(p.owner) || me.prize === j.day) return;
     me.prize = j.day; me.coins += PRIZE; this.people.touch(p.card); this.tell(p, `¡Proyecto terminado! ${j.name}: ${PRIZE} monedas para ti`, PRIZE);
   }
-  /** Solo se conectan por voz dos personas que la prendieron. */
-  canTalk(a: string, b: string) { return a !== b && !!this.players.get(a)?.voice && !!this.players.get(b)?.voice; }
-  /** Pueden hablarse directo, de un navegador al otro. Así cada uno puede ver la dirección del otro: donde puede haber desconocidos, no. */
-  canCall(a: string, b: string) { return !this.state.guarded && this.canTalk(a, b); }
-  /** La voz que pasa por el servidor solo le llega a quien la escucharía y no silenció a esa persona. */
+  /** Solo se hablan dos personas que prendieron la voz. */
+  private canTalk(a: string, b: string) { return a !== b && !!this.players.get(a)?.voice && !!this.players.get(b)?.voice; }
+  /** La voz solo le llega a quien la escucharía y no silenció a esa persona. */
   hears(from: string, to: string) { return this.canTalk(from, to) && !this.players.get(to)!.mutes.has(this.players.get(from)!.owner) && hearing(this.players.get(from)!, this.players.get(to)!) > 0; }
   leave(id: string) { const p = this.players.get(id); if (!p) return; this.part(p); this.invites.delete(id); this.chatty.delete(id); this.players.delete(id); this.people.exit(p.card); this.moved = true; this.sync(); }
 
@@ -512,8 +510,7 @@ export class Room {
     if ((c.type === 'room.kick' || c.type === 'room.pardon') && !boss) return 'Solo quien creó la sala puede hacer eso';
     switch (c.type) {
       case 'room.rename': s.name = c.name; break;
-      // Una vez que estuvo en la lista, puede haber quedado cualquiera adentro: la voz sigue protegida.
-      case 'room.open': s.open = c.open; if (c.open) s.guarded = true; break;
+      case 'room.open': s.open = c.open; break;
       case 'room.kick': {
         const q = this.players.get(c.id); if (!q || q.owner === p.owner) return null; const { owner, name } = q;
         this.outs = [...this.outs.filter((o) => o.owner !== owner), { owner, name }].slice(-MAX_OUTS);
