@@ -10,7 +10,7 @@ export const TRACKS: { id: TrackId; name: string }[] = [
   { id: 'synth', name: 'Synth de medianoche' }, { id: 'lofi', name: 'Lo-fi para relajarse' },
 ];
 /** Cantidad de opciones del creador de personajes. */
-export const AVATAR_OPTIONS = { skin: 6, hair: 20, style: 39, outfit: 89, color: 28, pants: 42, extra: 56, shoes: 42, more: 22, gender: 3, build: 5, height: 11, mood: 8 } as const;
+export const AVATAR_OPTIONS = { skin: 6, hair: 21, style: 40, outfit: 90, color: 28, pants: 43, extra: 56, shoes: 43, more: 22, gender: 3, build: 5, height: 11, mood: 8 } as const;
 /** Lo que vale cada opción que se sumó después para quien no la eligió: así, los personajes de antes quedan iguales. */
 export const AVATAR_DEFAULTS = { pants: 0, extra: 0, shoes: 0, more: 0, gender: 2, build: 2, height: 5, mood: 0 } as const satisfies Partial<AvatarLook>;
 export const MAX = { name: 16, title: 18, room: 24, say: 90, bio: 80 } as const;
