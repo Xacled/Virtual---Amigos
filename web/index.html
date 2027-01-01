@@ -8,8 +8,8 @@
     <meta name="description" content="Una ciudad en píxeles para pasar el rato con tus amigos: bailen, miren películas, trabajen y compren una casa. Se juega en el navegador." />
     <meta property="og:title" content="LA OFI" />
     <meta property="og:description" content="Una ciudad en píxeles para pasar el rato con tus amigos." />
-    <!-- Con el enlace de una sala, o al volver de Google o Discord, se entra directo; si no, primero va la página de inicio. -->
-    <script>if (/[?&](sala|cuenta)=./.test(location.search)) document.documentElement.classList.add('juego');</script>
+    <!-- Con el enlace de una sala, o al volver de Google o Discord, se entra directo. También quien ya tiene su sesión abierta. Si no, primero va la página de inicio. -->
+    <script>try { if (/[?&](sala|cuenta)=./.test(location.search) || localStorage.getItem('la-ofi-sesion')) document.documentElement.classList.add('juego'); } catch { /* sin almacenamiento */ }</script>
     <link rel="stylesheet" href="/src/portada.css" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath fill='%231a1423' d='M0 0h8v8H0z'/%3E%3Cpath fill='%23f5bf45' d='M1 2h6v5H1z'/%3E%3Cpath fill='%23e8685a' d='M1 1h6v1H1z'/%3E%3Cpath fill='%231a1423' d='M2 3h1v1H2zM5 3h1v1H5zM3 5h2v2H3z'/%3E%3C/svg%3E" />
     <style>

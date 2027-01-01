@@ -6,7 +6,7 @@ export type Connection = 'idle' | 'connecting' | 'online' | 'offline' | 'missing
 /** Quién está y en qué piso. Cambia mucho menos que las posiciones, así la interfaz no se redibuja a cada paso. */
 export interface Person { id: string; name: string; look: AvatarLook; owner: string; floor: FloorId; seated: boolean; voice: VoiceMode | null; away: boolean }
 
-const KEY = 'la-ofi-clave', /** El código de quien jugaba acá antes de entrar con una cuenta. */ BEFORE = 'la-ofi-clave-antes', grouped = (v: string) => v.match(/.{4}/g)!.join('-');
+const KEY = 'la-ofi-clave', /** El código de quien jugaba acá antes de entrar con una cuenta. */ BEFORE = 'la-ofi-clave-antes', /** Está cuando entró con una cuenta. */ SESSION = 'la-ofi-sesion', grouped = (v: string) => v.match(/.{4}/g)!.join('-');
 /** Clave secreta de este navegador: es el código personal con el que se recuperan el personaje y el puesto. */
 function ownToken(): string {
   // Los bytes de 248 para arriba se descartan: así todas las letras salen igual de seguido.
@@ -99,10 +99,13 @@ export class RoomStore {
   }
   /** Este navegador deja de usar la cuenta. Vuelve a quien jugaba antes acá, o empieza de cero. El progreso queda en la cuenta. */
   signOut() {
-    try { const old = localStorage.getItem(BEFORE); localStorage.removeItem(BEFORE); if (old) localStorage.setItem(KEY, old); else localStorage.removeItem(KEY); } catch { /* sin almacenamiento */ }
+    try { const old = localStorage.getItem(BEFORE); localStorage.removeItem(BEFORE); localStorage.removeItem(SESSION); if (old) localStorage.setItem(KEY, old); else localStorage.removeItem(KEY); } catch { /* sin almacenamiento */ }
     location.href = '/';
   }
-  private take(m: Me) { this.profile = m.profile; this.doors = m.doors ?? []; this.link = m.link ?? null; useCheck(m.check ?? null); }
+  private take(m: Me) { this.profile = m.profile; this.doors = m.doors ?? []; this.link = m.link ?? null; useCheck(m.check ?? null);
+    // index.html lo mira para saltear la página de inicio.
+    try { if (this.link) localStorage.setItem(SESSION, '1'); else localStorage.removeItem(SESSION); } catch { /* sin almacenamiento */ }
+  }
   /** Ya pidió entrar y espera la respuesta. */
   get entering() { return !!this.wanted; }
   /** Pregunta por tu personaje; insiste hasta que el juego responda. */
