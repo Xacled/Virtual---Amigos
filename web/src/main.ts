@@ -34,4 +34,4 @@ show(0, 'Descargando la ciudad');
 const game = Promise.all([import('./start').then((m) => { code = 1; tell(); return m; }), ...ART.map(([url, size], i) => download(url, size, (p) => { parts[i] = p; tell(); }))])
   .then(([m]) => m);
 const play = () => game.then((m) => m.start()).catch((e) => { console.error(e); failed(); });
-if (invited) play(); else { game.catch(() => {}); welcome(play); }
+if (invited) play(); else { game.catch(() => {}); welcome(play, game.catch(() => {})); }

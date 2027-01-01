@@ -36,11 +36,18 @@
           <p class="p-ahora" aria-live="polite"></p>
           <noscript><p>Para jugar hace falta activar JavaScript en el navegador.</p></noscript>
         </div>
-        <div class="p-ciudad">
-          <img class="p-de-dia" alt="La ciudad del juego vista desde arriba: playa, plaza, casas, cine, discoteca y tiendas" width="1897" height="1001" />
-          <img class="p-de-noche" alt="" width="1897" height="1001" />
+        <div class="p-video">
+          <video muted loop playsinline preload="none" poster="/src/assets/portada/trailer.webp" width="1280" height="720" aria-label="Tráiler del juego: amigos en la plaza, la discoteca, el cine, la oficina, el muelle, una casa y la playa"></video><i aria-hidden="true"></i>
+          <div><button type="button" class="p-pausa">Reproducir</button><button type="button" class="p-sonido">Ver con sonido</button></div>
         </div>
-        <button type="button" class="p-luz" role="switch" aria-checked="false"><i></i>Ver de noche</button>
+      </section>
+      <section class="p-mapa">
+        <div class="p-ciudad">
+          <img class="p-de-dia" alt="La ciudad del juego vista desde arriba: playa, plaza, casas, cine, discoteca y tiendas" width="1897" height="1001" loading="lazy" />
+          <img class="p-de-noche" alt="" width="1897" height="1001" loading="lazy" />
+        </div>
+        <div class="p-texto"><h2>Nueve manzanas y una playa</h2><p>Camina por la plaza, pesca en el muelle o entra a los locales. De noche se encienden las luces.</p>
+          <button type="button" class="p-luz" role="switch" aria-checked="false"><i></i>Ver de noche</button></div>
       </section>
       <section class="p-lugares">
         <div class="p-lugar">
