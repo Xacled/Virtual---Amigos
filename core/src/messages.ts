@@ -1,3 +1,4 @@
+import { PETS } from './mascotas';
 import { CATCHES, CLOTHES, FREEBIES, GIFTS, TREATS } from './life';
 import { HOME_LIST, HOME_SEAT } from './casas';
 import { GROUNDS, onSale, type Turn, WALLS } from './muebles';
@@ -85,6 +86,7 @@ export function parseMessage(raw: unknown): ClientMessage | null {
     case 'player.sit': return Number.isInteger(m.seat) && (SEATS[m.seat as number] || (m.seat as number) >= HOME_SEAT) ? { type: 'player.sit', seat: m.seat as number } : null;
     case 'player.emote': return m.emote === null || EMOTES.includes(m.emote as Emote) ? { type: 'player.emote', emote: m.emote as Emote | null, ...(m.emote === 'sip' && FREEBIES.includes(m.item as string) && { item: m.item as string }) } : null;
     case 'player.say': { const text = cleanText(m.text, MAX.say); return text ? { type: 'player.say', text } : null; }
+    case 'player.pet': return m.pet === null || PETS.some((p) => p.id === m.pet) ? { type: 'player.pet', pet: m.pet as string | null } : null;
     case 'player.five': return playerId(m.id) ? { type: 'player.five', id: m.id } : null;
     case 'player.invite': return playerId(m.id) ? { type: 'player.invite', id: m.id } : null;
     case 'player.answer': return playerId(m.id) && typeof m.yes === 'boolean' ? { type: 'player.answer', id: m.id, yes: m.yes } : null;

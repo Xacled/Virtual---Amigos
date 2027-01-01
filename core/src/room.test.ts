@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { homeOf, itemsOf, GUESTS, TABLES, venueOf, VENUES, DISCO_FLOOR, venueAt, CITY_W, floorAt, HOME_LEVELS, HOME_LIST, STOCK, PIECES, cantPut, layoutOf, nearest, roomFor, seatBy, homeAt, newProfile, throughPortal, DANCES, danceAt, PLACES, cityAt, AVATAR_DEFAULTS, ANCHOA, ALL_ROOMS, AVATAR_OPTIONS, Ball, CATCHES, CITY, CLOTHES, COINS, DROPS, FISHING, FREE, TANO, makeOrder, pickCatch, CITY_GATE, ENTRANCE, NPCS, People, PITCH, tempoOf, PROPS, CORRIDOR, DESKS, F2, FLOORS, MAX_PLAYERS, Room, SEATS, STALLS, THINGS, TREATS, TREAT_MS, buildWalkable, findPath, hearing, isCode, parseMessage, youtubeId } from './index';
+import { PETS, homeOf, itemsOf, GUESTS, TABLES, venueOf, VENUES, DISCO_FLOOR, venueAt, CITY_W, floorAt, HOME_LEVELS, HOME_LIST, STOCK, PIECES, cantPut, layoutOf, nearest, roomFor, seatBy, homeAt, newProfile, throughPortal, DANCES, danceAt, PLACES, cityAt, AVATAR_DEFAULTS, ANCHOA, ALL_ROOMS, AVATAR_OPTIONS, Ball, CATCHES, CITY, CLOTHES, COINS, DROPS, FISHING, FREE, TANO, makeOrder, pickCatch, CITY_GATE, ENTRANCE, NPCS, People, PITCH, tempoOf, PROPS, CORRIDOR, DESKS, F2, FLOORS, MAX_PLAYERS, Room, SEATS, STALLS, THINGS, TREATS, TREAT_MS, buildWalkable, findPath, hearing, isCode, parseMessage, youtubeId } from './index';
 
 const look = { skin: 0, hair: 0, style: 0, outfit: 0, color: 0 }, token = 'a'.repeat(20);
 const make = () => Room.fresh('ABC234', 'Prueba');
@@ -53,6 +53,14 @@ test('cada uno tiene un solo puesto y nadie usa el de otro', () => {
   // El puesto sigue ahí después de irse y de guardar
   r.leave('a'); assert.equal(new Room(r.save()).state.desks[0].owner, 'o-a');
   assert.equal(r.handle('b', { type: 'desk.leave' }, 0, 0), null); assert.equal(r.state.desks.length, 1);
+});
+test('un animal sigue a una sola persona, hasta que lo suelta o se va', () => {
+  const r = make(); enter(r, 'a'); enter(r, 'b'); const on = (id: string) => r.list().find((p) => p.id === id)?.pet ?? null, ask = (id: string, pet: string | null) => r.handle(id, { type: 'player.pet', pet }, 0, 0);
+  assert.equal(ask('a', 'canela'), null); assert.equal(on('a'), 'canela'); assert.match(ask('b', 'canela')!, /siguiendo a a/); assert.equal(on('b'), null);
+  ask('a', 'pancho'); assert.equal(on('a'), 'pancho'); assert.equal(ask('b', 'canela'), null, 'al llamar a otro, el primero queda libre');
+  ask('b', null); assert.equal(on('b'), null); r.leave('a'); assert.equal(ask('b', 'pancho'), null);
+  assert.equal(parseMessage({ type: 'player.pet', pet: 'dragon' }), null); assert.ok(parseMessage({ type: 'player.pet', pet: 'michi' })); assert.ok(parseMessage({ type: 'player.pet', pet: null }));
+  assert.equal(new Set(PETS.map((p) => p.id)).size, PETS.length);
 });
 test('una silla es de quien se sentó primero, y caminar la libera', () => {
   const r = make(), seat = SEATS.findIndex((s) => !s.desk), t = SEATS[seat].tile, near = { x: t.x + 1.5, y: t.y + 0.5 };

@@ -6,7 +6,7 @@ import type { Held } from '../game/Decor';
 export type Panel = 'map' | 'friends' | 'desks' | 'desk' | 'music' | 'chat' | 'voice' | 'cine' | 'settings' | 'avatar' | 'bag' | 'delivery' | 'fish' | 'jobs' | 'shop' | 'stall' | 'home' | 'build' | 'friend' | 'dances';
 /** Lo que tu muñeco tiene al alcance. */
 export type Target = { label: string } & (
-  | { type: 'player'; id: string; /** Se lo puede invitar a bailar. */ dance?: boolean; /** Ya caminó hasta ahí. */ went?: boolean } | { type: 'duo'; facing: Facing } | { type: 'thing'; index: number; /** Un mueble de una casa. */ own?: Thing } | { type: 'seat'; index: number } | { type: 'npc'; id: string } | { type: 'ball' } | { type: 'pull'; /** Está picando. */ now: boolean } | { type: 'drop' } | { type: 'pet'; id: string } | { type: 'stand'; /** Escritorio libre donde está sentado. */ desk?: string }
+  | { type: 'player'; id: string; /** Se lo puede invitar a bailar. */ dance?: boolean; /** Ya caminó hasta ahí. */ went?: boolean } | { type: 'duo'; facing: Facing } | { type: 'thing'; index: number; /** Un mueble de una casa. */ own?: Thing } | { type: 'seat'; index: number } | { type: 'npc'; id: string } | { type: 'ball' } | { type: 'pull'; /** Está picando. */ now: boolean } | { type: 'drop' } | { type: 'pet'; id: string; /** En vez de acariciarlo: que lo siga, o que deje de seguirlo. */ call?: 'come' | 'stay'; /** Ya caminó hasta ahí. */ went?: boolean } | { type: 'stand'; /** Escritorio libre donde está sentado. */ desk?: string }
   /** Un puesto: para elegirlo, o para ver de quién es. */
   | { type: 'desk'; desk: string });
 export type BuildTab = 'buy' | 'chest' | 'walls' | 'floors';

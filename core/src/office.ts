@@ -166,7 +166,7 @@ export const inDisco = (p: Tile) => roomAt(p.x, p.y)?.id === 'disco';
 export const DANCE_FLOOR = { x: F2 + 29, y: 9, w: 10, h: 4 };
 
 /** Cosas que un avatar puede usar: solo las que hacen algo. */
-export type ThingKind = 'coffee' | 'water' | 'snack' | 'music' | 'bar' | 'film' | 'fireworks' | 'score' | 'ride' | 'fish' | 'shop' | 'atm' | 'stall' | 'trip' | 'home' | 'stairs' | 'exit' | 'venue';
+export type ThingKind = 'coffee' | 'water' | 'snack' | 'music' | 'bar' | 'film' | 'fireworks' | 'score' | 'ride' | 'fish' | 'shop' | 'atm' | 'stall' | 'trip' | 'home' | 'pet' | 'stairs' | 'exit' | 'venue';
 export interface Thing { kind: ThingKind; x: number; y: number; label: string; /** Qué puesto es: id de STALLS. */ stall?: string; /** De qué casa es la puerta. */ home?: HomeId; /** A qué local entra o de cuál sale. */ room?: CityRoomId }
 const thing = (kind: ThingKind, x: number, y: number, label: string): Thing => ({ kind, x, y, label });
 export const THINGS: Thing[] = [

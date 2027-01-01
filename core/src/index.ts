@@ -15,3 +15,4 @@ export * from './nueva';
 export * from './casas';
 export * from './locales';
 export * from './muebles';
+export * from './mascotas';

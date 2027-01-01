@@ -1,3 +1,4 @@
+import { PETS } from './mascotas';
 import { Ball } from './ball';
 import { DESKS, GRID_H, GUESTS, SEATS, THINGS, buildWalkable, inDisco, playsMusic, roomAt, seatBy, throughPortal } from './office';
 import { MAX, isDance } from './messages';
@@ -182,6 +183,10 @@ export class Room {
         // En pareja, si uno cambia de baile el otro lo sigue.
         else { const q = p.duo && this.players.get(p.duo); if (q && isDance(q.emote)) q.emote = m.emote; }
         break;
+      case 'player.pet': {
+        const q = m.pet && [...this.players.values()].find((x) => x !== p && x.pet === m.pet); if (q) return `${PETS.find((x) => x.id === m.pet)!.name} ya está siguiendo a ${q.name}`;
+        p.pet = m.pet; break;
+      }
       case 'player.five': {
         const q = this.players.get(m.id);
         if (!q || q === p) return null;

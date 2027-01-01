@@ -88,8 +88,8 @@ function Prompt({ scene, onUse }: { scene: Scene; onUse: () => void }) {
     e.style.transform = `translate(${Math.round(x - w / 2)}px, ${Math.round(y - h)}px)`;
   });
   if (!target) return null;
-  const desk = target.type === 'stand' ? target.desk : undefined, friend = target.type === 'player' && target.dance ? target.id : null;
-  return <div className="prompt" ref={el}><Button tone={target.type === 'pull' && !target.now ? 'plain' : 'main'} onClick={onUse}><kbd>E</kbd><span>{target.label}</span></Button>{desk && <Button onClick={() => ui.openDesk(desk)}>Elegir este puesto</Button>}{friend && <Button onClick={() => scene.current?.use({ type: 'player', id: friend, label: '' })}>Chocar los cinco</Button>}{target.type === 'player' && <Button onClick={() => ui.openFriend(target.id)}>Ver perfil</Button>}</div>;
+  const desk = target.type === 'stand' ? target.desk : undefined, friend = target.type === 'player' && target.dance ? target.id : null, pet = target.type === 'pet' ? scene.current?.petCall(target.id) : null;
+  return <div className="prompt" ref={el}><Button tone={target.type === 'pull' && !target.now ? 'plain' : 'main'} onClick={onUse}><kbd>E</kbd><span>{target.label}</span></Button>{desk && <Button onClick={() => ui.openDesk(desk)}>Elegir este puesto</Button>}{friend && <Button onClick={() => scene.current?.use({ type: 'player', id: friend, label: '' })}>Chocar los cinco</Button>}{target.type === 'player' && <Button onClick={() => ui.openFriend(target.id)}>Ver perfil</Button>}{pet && <Button onClick={() => scene.current?.use(pet)}>{pet.label}</Button>}</div>;
 }
 /** Alguien te invita a bailar. Mientras esperás, la E es para decir que sí. */
 function Invitation() {

@@ -23,8 +23,8 @@ const SPOTS = [[40, 32], [47, 32], [40, 40], [47, 40], [44, 30], [38, 36], [50, 
 /** Por dónde pasean los vecinos. */
 const STROLL = [[7, 9], [18, 9], [12, 17], [37, 10], [44, 13], [50, 12], [43, 18], [73, 13], [80, 13], [68, 18], [44, 27], [40, 36], [48, 36], [44, 42], [33, 35], [54, 35], [70, 41], [83, 41], [75, 44], [62, 40], [11, 34], [4, 34], [14, 44], [23, 45], [27, 58], [28, 68], [60, 64], [37, 62], [46, 64], [51, 63], [71, 62], [81, 63], [76, 66], [20, 73], [47, 73], [70, 73], [24, 80], [56, 79], [71, 79], [12, 53]];
 const NEIGHBORS: number[][] = [[0, 3, 4, 2, 3, 2, 0], [2, 1, 7, 7, 5, 1, 0], [3, 0, 2, 6, 7, 3, 1], [1, 5, 9, 3, 0, 4, 0], [4, 0, 5, 9, 4, 1, 4], [0, 4, 12, 5, 6, 5, 0], [2, 6, 3, 10, 1, 0, 3], [1, 2, 11, 1, 9, 2, 0]];
-/** Gatos de la ciudad: cuál es y por dónde anda. Nunca bajan a la calle. */
-const CATS: [number, number, number][] = [[1, 11, 34], [2, 73, 42], [3, 40, 36], [4, 44, 13], [5, 56, 79], [6, 40, 62], [7, 76, 63]];
+/** Gatos de la ciudad: quién es y por dónde anda. Nunca bajan a la calle. */
+const CATS: [string, number, number][] = [['canela', 11, 34], ['nieve', 73, 42], ['manchas', 40, 36], ['sombra', 44, 13], ['plata', 56, 79], ['domino', 40, 62], ['tigre', 76, 63]];
 const depth = (x: number, y: number) => (x + y) * 8;
 
 /** Lo que se mueve en la ciudad y no es una persona conectada. Salvo la pelota, cada navegador lo anima por su cuenta. */
@@ -35,7 +35,8 @@ export class CityLife {
   private trips = new Map<string, Trip>();
   private taxi!: Phaser.GameObjects.Image;
   private pigeons: Pigeon[] = [];
-  private cats: Pet[] = [];
+  /** Los gatos de la calle: los mueve la escena, como a las demás mascotas. */
+  readonly cats: Pet[] = [];
   private ball: Phaser.GameObjects.Image;
   private ballShadow: Phaser.GameObjects.Image;
   private roll = 0;
@@ -61,10 +62,10 @@ export class CityLife {
     });
     const stand = iso(CITY + STAND.x, STAND.y); this.taxi = this.model('car-2-00').setPosition(Math.round(stand.x), Math.round(stand.y)).setDepth(depth(STAND.x, STAND.y) + 2);
     NEIGHBORS.forEach((l, i) => { const [x, y] = STROLL[(i * 4 + 1) % STROLL.length], look: AvatarLook = { skin: l[0], hair: l[1], style: l[2], outfit: l[3], color: l[4], pants: l[5], extra: l[6] }; this.neighbors.push({ route: [], rest: i * 0.7, actor: new PlayerActor(scene, { id: `vecino-${i}`, name: '', look, owner: '', x: CITY + x + 0.5, y: y + 0.8, facing: 'down', moving: false, seat: null, emote: null, bubble: null, voice: null, job: null, treat: null }) }); });
-    for (const [i, x, y] of CATS) {
+    for (const [id, x, y] of CATS) {
       const mine = walk.map((row, b) => row.map((ok, a) => ok && Math.hypot(a - CITY - x, b - y) < 6 && !onRoad(a - CITY + 0.5, b + 0.5) && !SEATS.some((s) => s.tile.x === a && s.tile.y === b))), home = { x: CITY + x, y }, spots: Tile[] = [home];
       for (let b = y - 6; b < y + 6; b++) for (let a = home.x - 6; a < home.x + 6; a++) if (mine[b]?.[a] && findPath(mine, home, { x: a, y: b })) spots.push({ x: a, y: b });
-      this.cats.push(new Pet(scene, `gato-${i}`, '', mine, spots, `cat${i}`));
+      this.cats.push(new Pet(scene, id, mine, walk, spots));
     }
     for (let i = 0; i < 7; i++) { const [x, y] = SPOTS[i]; this.pigeons.push({ x: x + Math.random(), y: y + Math.random(), fly: 0, from: { x, y }, phase: Math.random() * 9, kind: i % 4 === 2 ? 'torcaza' : 'paloma', img: this.model('paloma-0') }); }
     this.ballShadow = scene.add.image(0, 0, 'shadow').setAlpha(0.32).setScale(0.2); this.ball = this.model('pelota-0');
@@ -81,7 +82,7 @@ export class CityLife {
   greet(id: string) { const n = this.npcs.get(id); if (!n) return; n.actor.data.emote = 'wave'; this.scene.time.delayedCall(2600, () => { if (n.actor.data.emote === 'wave') n.actor.data.emote = null; }); }
 
   /** Todo lo que anda por la calle. */
-  get moving(): Phaser.GameObjects.Image[] { return [...[...this.npcs.values()].flatMap((n) => n.actor.parts), ...this.neighbors.flatMap((n) => n.actor.parts), ...this.cars.map((c) => c.img), this.taxi, ...this.cats.map((c) => c.img)]; }
+  get moving(): Phaser.GameObjects.Image[] { return [...[...this.npcs.values()].flatMap((n) => n.actor.parts), ...this.neighbors.flatMap((n) => n.actor.parts), ...this.cars.map((c) => c.img), this.taxi]; }
 
   update(dt: number, visible: boolean, people: Walker[]) {
     const now = performance.now();
@@ -92,7 +93,6 @@ export class CityLife {
       n.actor.render(dt, 'npc');
     }
     for (const n of this.neighbors) this.stroll(n, dt);
-    for (const c of this.cats) c.update(dt);
     const all = [...people.filter((p) => !this.trips.has(p.id ?? "")), ...this.neighbors.map((n) => n.actor)];
     for (const [id, t] of this.trips) if (now > t.until || t.car.s >= t.car.route.length - 0.05) this.endTrip(id);
     for (const c of this.cars) this.drive(c, dt, now, all);

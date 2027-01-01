@@ -19,7 +19,7 @@ export interface Piece {
   /** Una cama: se acuesta una persona por cuadro de ancho. */
   bed?: true;
   /** Para qué sirve, además de verse bien. */
-  use?: { kind: 'coffee' | 'water' | 'snack' | 'bar' | 'home'; label: string };
+  use?: { kind: 'coffee' | 'water' | 'snack' | 'bar' | 'home' | 'pet'; label: string };
 }
 const ALL: Turn[] = [0, 1, 2, 3], TWO: Turn[] = [0, 3], ONE: Turn[] = [0];
 const p = (shelf: Shelf, name: string, price: number, w = 1, h = 1, turns = ALL, more: Partial<Piece> = {}): Piece => ({ name, price, shelf, w, h, turns, on: 'floor', ...more });
@@ -48,7 +48,7 @@ export const PIECES: Record<string, Piece> = {
   lamparaLava: p('luces', 'Lámpara de lava', 45, 1, 1, ONE), lamparaPapel: p('luces', 'Lámpara de papel', 40, 1, 1, ONE),
   lamp: p('luces', 'Lámpara de pie', 35, 1, 1, ONE), hogar: p('luces', 'Chimenea', 180, 2),
   plant: p('deco', 'Planta', 20, 1, 1, ONE), planter: p('deco', 'Maceta con flores', 25, 1, 1, ONE), globe: p('deco', 'Globo terráqueo', 35, 1, 1, ONE), boxes: p('deco', 'Cajas', 10), telescope: p('deco', 'Telescopio', 50),
-  piano: p('deco', 'Piano', 240, 2), guitarra: p('deco', 'Guitarra', 70), cactus: p('deco', 'Cactus', 25, 1, 1, ONE), palmera: p('deco', 'Palmera de interior', 35, 1, 1, ONE), rascador: p('deco', 'Gato en su rascador', 75, 1, 1, ONE), camaPerro: p('deco', 'Perro en su cama', 75, 1, 1, ONE), oso: p('deco', 'Oso de peluche', 40), globos: p('deco', 'Globos', 12, 1, 1, ONE), pecera: p('deco', 'Pecera redonda', 45, 1, 1, ONE),
+  piano: p('deco', 'Piano', 240, 2), guitarra: p('deco', 'Guitarra', 70), cactus: p('deco', 'Cactus', 25, 1, 1, ONE), palmera: p('deco', 'Palmera de interior', 35, 1, 1, ONE), rascador: p('deco', 'Gato en su rascador', 75, 1, 1, ONE, { use: { kind: 'pet', label: 'Acariciar al gato' } }), camaPerro: p('deco', 'Perro en su cama', 75, 1, 1, ONE, { use: { kind: 'pet', label: 'Acariciar al perro' } }), oso: p('deco', 'Oso de peluche', 40), globos: p('deco', 'Globos', 12, 1, 1, ONE), pecera: p('deco', 'Pecera redonda', 45, 1, 1, ONE),
   cabinet: p('deco', 'Archivador', 45), bookshelf: p('deco', 'Librero', 90, 2), aquarium: p('deco', 'Acuario', 120, 2), tele: p('deco', 'Televisor', 150, 2), jukebox: p('deco', 'Rocola', 160), arcade: p('deco', 'Máquina de juegos', 170), speaker: p('deco', 'Parlante', 80), statue: p('deco', 'Estatua', 130),
   proyector: p('deco', 'Proyector de cine', 120), carretes: p('deco', 'Rollos de película', 30), claqueta: p('deco', 'Claqueta', 35), estatuilla: p('deco', 'Premio de cine', 90, 1, 1, ONE), robotCarton: p('deco', 'Robot de cartón', 40),
   cuadroMar: wall('Cuadro del mar', 25), cuadroFlor: wall('Cuadro de flores', 25), cuadroLuna: wall('Cuadro de la luna', 25), cuadroGrande: wall('Cuadro grande', 45, 2), cuadroGato: wall('Cuadro del gato', 25), cuadroMontana: wall('Cuadro de montañas', 45, 2), repisaLibros: wall('Repisa con libros', 45, 2), mapa: wall('Mapa del tesoro', 35, 2), neonCorazon: wall('Corazón de neón', 55), espejo: wall('Espejo', 35), reloj: wall('Reloj', 30), estante: wall('Estante con plantas', 40, 2), banderines: wall('Banderines', 20, 3), luces: wall('Guirnalda de luces', 30, 3),

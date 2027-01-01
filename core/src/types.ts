@@ -134,6 +134,8 @@ export interface Player {
   treat: string | null;
   /** Con quién baila en pareja: hacen los mismos pasos. */
   duo?: string | null;
+  /** El animal que lo sigue: id de PETS. */
+  pet?: string | null;
 }
 
 export type PlayerMessage =
@@ -155,6 +157,8 @@ export type PlayerMessage =
   | { type: 'player.kick' }
   | { type: 'player.score' }
   | { type: 'player.fireworks' }
+  /** Que un animal lo siga, o que deje de seguirlo. */
+  | { type: 'player.pet'; pet: string | null }
   | { type: 'player.voice'; voice: VoiceMode | null };
 /** Trabajos y compras. Todos exigen estar en el lugar. */
 export type WorkMessage =
