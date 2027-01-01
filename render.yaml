@@ -1,9 +1,13 @@
-# Render lee este archivo y arma el servicio solo.
+# Render lee este archivo y arma el servicio solo. Es de pago: 0.5 CPU y un disco de 1 GB, donde quedan las salas y los personajes.
 services:
   - type: web
     name: la-ofi
     runtime: node
-    plan: free
+    plan: 0.5c-512mb
+    disk:
+      name: salas
+      mountPath: /opt/render/project/src/server/salas
+      sizeGB: 1
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm run start -w server
     healthCheckPath: /api/health
