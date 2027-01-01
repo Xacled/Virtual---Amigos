@@ -27,7 +27,7 @@ test('sin las dos claves no hay botón', () => {
   assert.deepEqual(Object.keys(doorsFrom({ GOOGLE_CLIENT_ID: 'a', DISCORD_CLIENT_ID: 'b', DISCORD_CLIENT_SECRET: 'c' })), ['discord']);
 });
 
-test('con una cuenta se sigue en otro aparato, y nadie se queda con la de otro', async () => {
+test('con una cuenta se sigue en otro dispositivo, y nadie se queda con la de otro', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'ofi-')), f = await fake(), door = { id: 'juego', secret: 'secreta', ask: `${f.url}/permiso`, scope: 'x', swap: `${f.url}/cambio`, who: `${f.url}/yo` };
   let base = ''; const start = async () => { const a = await createApp({ rooms: new Rooms(dir), doors: { google: door, discord: door }, base: 'https://juego.test' }); await new Promise<void>((r) => a.http.listen(0, '127.0.0.1', r)); base = `http://127.0.0.1:${(a.http.address() as AddressInfo).port}`; return a; };
   let app = await start();
@@ -40,7 +40,7 @@ test('con una cuenta se sigue en otro aparato, y nadie se queda con la de otro',
     await me(ANA, 'Ana'); assert.equal((await me(ANA)).link, null); assert.deepEqual((await me(ANA)).doors, ['google', 'discord']);
     // La primera vez, la cuenta se queda con el personaje de ese navegador.
     assert.deepEqual(await enter('google', ANA, '111'), { token: ANA, keep: false, door: 'google' }); assert.equal((await me(ANA)).link, 'google');
-    // Desde otro aparato vuelve Ana, y se avisa que ahí había alguien más.
+    // Desde otro dispositivo vuelve Ana, y se avisa que ahí había alguien más.
     await me(BETO, 'Beto'); const other = await enter('google', BETO, '111'); assert.equal(other.token, ANA); assert.equal(other.keep, true); assert.equal((await me(other.token)).profile!.name, 'Ana');
     assert.equal((await me(BETO)).link, null);
     // Cada personaje es de una sola cuenta: otro Google, o un Discord, en el navegador de Ana no se lo llevan.

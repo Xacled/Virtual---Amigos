@@ -21,7 +21,7 @@ export function Entry() {
   if (connection === 'idle') return <Lobby onEdit={() => setEdit(true)} />;
   if (here && connection === 'online' && !store.entering) return <EnterRoom onEdit={() => setEdit(true)} />;
   return <Frame><div className="box entry">
-    <p>{{ missing: `No existe ninguna sala con el código ${store.code}.`, full: 'La sala está llena. Prueba en un rato.', moved: 'Entraste a esta sala desde otra pestaña u otro aparato.', offline: 'Sin conexión. Reconectando...', connecting: 'Abriendo la sala...', online: 'Entrando...' }[connection]}</p>
+    <p>{{ missing: `No existe ninguna sala con el código ${store.code}.`, full: 'La sala está llena. Prueba en un rato.', moved: 'Entraste a esta sala desde otra pestaña u otro dispositivo.', offline: 'Sin conexión. Reconectando...', connecting: 'Abriendo la sala...', online: 'Entrando...' }[connection]}</p>
     {connection === 'moved' && <Button tone="main" onClick={() => store.resume()}>Seguir aquí</Button>}
     <Button onClick={() => store.close()}>Volver al inicio</Button>
   </div></Frame>;

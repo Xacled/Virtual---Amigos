@@ -24,7 +24,7 @@ export function Account() {
   const store = useStore(), doors = useFrom((s) => s.doors), link = useFrom((s) => s.link);
   if (!doors.length && !link) return null;
   return <div className="account"><DoorNote />
-    <p>{link ? `Tu progreso está guardado en tu cuenta de ${NAMES[link]}.` : 'Conecta una cuenta para no perder tu progreso y seguir desde cualquier aparato.'}</p>
+    <p>{link ? `Tu progreso está guardado en tu cuenta de ${NAMES[link]}.` : 'Conecta una cuenta para no perder tu progreso y seguir desde cualquier dispositivo.'}</p>
     {link ? <Button onClick={() => store.signOut()}>Cerrar sesión</Button> : <DoorButtons />}
   </div>;
 }
