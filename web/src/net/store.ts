@@ -1,4 +1,5 @@
 import { type Card, type AvatarLook, type BallState, CODE_CHARS, type ChatLine, type ClientMessage, type Facing, type DoorId, type FloorId, type Me, type OpenRoom, type Order, type Task, type Player, type Profile, type RoomState, type ServerMessage, type VoiceMode, type VoiceSignal, cleanCode, floorAt } from '@la-ofi/core';
+import { human, useCheck } from './humano';
 
 /** idle = todavía no elegiste sala. missing y full no se reintentan. */
 export type Connection = 'idle' | 'connecting' | 'online' | 'offline' | 'missing' | 'full' | 'moved';
@@ -101,7 +102,7 @@ export class RoomStore {
     try { const old = localStorage.getItem(BEFORE); localStorage.removeItem(BEFORE); if (old) localStorage.setItem(KEY, old); else localStorage.removeItem(KEY); } catch { /* sin almacenamiento */ }
     location.href = '/';
   }
-  private take(m: Me) { this.profile = m.profile; this.doors = m.doors ?? []; this.link = m.link ?? null; }
+  private take(m: Me) { this.profile = m.profile; this.doors = m.doors ?? []; this.link = m.link ?? null; useCheck(m.check ?? null); }
   /** Ya pidió entrar y espera la respuesta. */
   get entering() { return !!this.wanted; }
   /** Pregunta por tu personaje; insiste hasta que el juego responda. */
@@ -110,7 +111,8 @@ export class RoomStore {
   }
   /** Crea tu personaje o lo cambia. Devuelve el motivo si no se pudo. */
   async saveMe(name: string, look: AvatarLook): Promise<string | null> {
-    try { const r = await askMe({ token: this.token, name, look }); if (!r.profile) return r.error ?? 'No se pudo guardar'; this.take(r); this.ping(); return null; } catch { return 'Sin conexión. Prueba de nuevo'; }
+    try { const pass = this.profile ? undefined : await human().catch((e: Error) => e); if (pass instanceof Error) return pass.message;
+      const r = await askMe({ token: this.token, name, look, human: pass }); if (!r.profile) return r.error ?? 'No se pudo guardar'; this.take(r); this.ping(); return null; } catch { return 'Sin conexión. Prueba de nuevo'; }
   }
   /** Cambia al personaje de ese código, si existe. */
   async recover(raw: string): Promise<boolean> {
@@ -236,8 +238,8 @@ export async function openRooms(): Promise<OpenRoom[] | null> {
 }
 /** Pide una sala nueva y devuelve su código. */
 export async function createRoom(name: string, open: boolean): Promise<string> {
-  let res: Response;
-  try { res = await fetch('/api/rooms', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, open }) }); } catch { throw new Error('No hay conexión con el juego. Revisa que esté encendido.'); }
+  const pass = await human(); let res: Response;
+  try { res = await fetch('/api/rooms', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, open, human: pass }) }); } catch { throw new Error('No hay conexión con el juego. Revisa que esté encendido.'); }
   const body = (await res.json().catch(() => ({}))) as { code?: string; error?: string };
   if (!body.code) throw new Error(body.error ?? 'No se pudo crear la sala. Prueba de nuevo.');
   return body.code;

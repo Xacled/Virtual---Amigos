@@ -54,9 +54,10 @@ export class People {
   /** Se van los que nadie usa hace mucho: antes los que nunca hicieron nada. */
   prune(now: number, idleDays: number, days: number) { for (const [k, p] of this.cards) if (!this.online.has(k) && now - p.seen > (idle(p) ? idleDays : days) * DAY) this.drop(k); }
   private drop(key: string) { this.cards.delete(key); this.revs.delete(key); this.dirty = true; }
+  /** Para que entre uno más se va el más viejo de los que nunca hicieron nada. A quien tiene algo ganado no se lo borra por falta de lugar. */
   private makeRoom() {
     if (this.cards.size < MAX_CARDS) return;
-    const out = [...this.cards].filter(([k]) => !this.online.has(k)).sort(([, a], [, b]) => +idle(b) - +idle(a) || a.seen - b.seen)[0];
+    const out = [...this.cards].filter(([k, p]) => !this.online.has(k) && idle(p)).sort(([, a], [, b]) => a.seen - b.seen)[0];
     if (out) this.drop(out[0]);
   }
 }

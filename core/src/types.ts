@@ -122,7 +122,7 @@ export interface Profile {
 /** Con qué cuenta se puede entrar. */
 export type DoorId = 'google' | 'discord';
 /** Lo que el servidor responde sobre uno: su personaje, con qué puede entrar y con qué entró. */
-export interface Me { profile: Profile | null; doors: DoorId[]; link: DoorId | null }
+export interface Me { profile: Profile | null; doors: DoorId[]; link: DoorId | null; /** La clave pública del control antibots, si se usa. */ check: string | null }
 /** Lo que otros pueden ver de su ficha. Las monedas y la mochila, nunca. */
 export interface Card extends Work { bio: string }
 /** Un pedido en camino: to es el lugar en DROPS; until, hasta cuándo hay propina. */

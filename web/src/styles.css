@@ -175,6 +175,8 @@ fieldset { border: 0; min-width: 0; } fieldset legend { float: left; width: 100%
 .recent { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; } .recent > span { color: var(--enamel); font-size: 20px; } .recent .btn { box-shadow: inset 0 -3px 0 var(--lip), 0 0 0 3px var(--ink); } .recent .btn small { margin-left: 6px; }
 
 .who-am-i { width: min(420px, 100%); padding: 10px 12px; text-align: left; }
+/* El control antibots de Cloudflare: solo ocupa lugar si pide tocar la casilla. */
+.human-check { position: fixed; inset: auto 0 24px; z-index: 999; width: 300px; margin: 0 auto; }
 /* Entrar con una cuenta. Cada botón lleva los colores que pide su servicio. */
 .account { display: grid; gap: 10px; } .who-am-i .account { margin-top: 10px; padding-top: 10px; border-top: 3px solid var(--lip); } .account p { line-height: 1.2; } .door-ok { padding: 4px 10px 6px; background: var(--leaf); color: #fff; }
 .doors { display: flex; flex-wrap: wrap; gap: 8px; } .door { flex: 1 1 190px; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px; padding: 6px 12px 8px; line-height: 1; } .door svg { flex: none; width: 20px; height: 20px; } .door:disabled { opacity: .6; cursor: wait; }

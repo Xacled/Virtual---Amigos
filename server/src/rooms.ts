@@ -15,6 +15,8 @@ export class Rooms {
   /** Las que se muestran a cualquiera, con la última vez que se usaron. */
   private listed = new Map<string, { name: string; at: number }>();
   private saving = new Map<string, Promise<void>>();
+  /** Las creadas a las que todavía no entró nadie, y desde cuándo. */
+  private empty = new Map<string, number>();
   people = new People();
   private savingPeople = Promise.resolve();
   constructor(readonly dir: string) {}
@@ -74,9 +76,19 @@ export class Rooms {
     let code: string;
     do code = Array.from({ length: CODE_LENGTH }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join(''); while (this.known.has(code));
     const room = Room.fresh(code, name, this.people, open);
-    this.known.add(code); this.open.set(code, Promise.resolve(room));
+    this.known.add(code); this.open.set(code, Promise.resolve(room)); this.empty.set(code, Date.now());
     await this.save(room);
     return room;
+  }
+  /** Alguien entró a jugar: esa sala ya es de alguien. */
+  used(code: string) { this.empty.delete(code); }
+  /** Borra las que se crearon y nadie usó en un día: si no, un bot ocuparía todos los lugares. */
+  async sweep(busy: (code: string) => boolean, now = Date.now()) {
+    for (const [code, at] of this.empty) {
+      if (now - at < DAY || busy(code)) continue;
+      this.empty.delete(code); this.known.delete(code); this.listed.delete(code); this.open.delete(code);
+      await this.saving.get(code); this.saving.delete(code); await unlink(this.file(code)).catch(() => {});
+    }
   }
   /** Las salas que piden dos personas a la vez se leen una sola vez. */
   get(code: string): Promise<Room | null> {
