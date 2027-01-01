@@ -4,6 +4,7 @@ import { FPS, pace } from '../game/pace';
 import { useFrom, usePeople, useRoom, useStore, useUi, useVoice } from './hooks';
 import { Creator } from './creator';
 import { Button, Face, Tag, Window, Toggle } from './kit';
+import { ProjectCard } from './oficina';
 import { MyCode } from './life';
 import { CINE } from './shops';
 import { play } from './sound';
@@ -34,6 +35,7 @@ export function DesksPanel({ look }: PanelProps) {
   const room = useRoom(), owner = useFrom((s) => s.owner), mine = room.desks.find((d) => d.owner === owner);
   return <Window title="Puestos">
     {mine && <p className="dim">Tu puesto: {mine.title}</p>}
+    <ProjectCard />
     {ROOMS.map((r) => <div key={r.id} className="group"><h3>{r.name}</h3>
       {DESKS.filter((d) => roomOfDesk(d.id).id === r.id).map((d, i) => { const c = room.desks.find((x) => x.desk === d.id); return (
         <button key={d.id} type="button" className="slot line" onClick={() => { play('click'); look({ desk: d.id }); ui.openDesk(d.id); }}>

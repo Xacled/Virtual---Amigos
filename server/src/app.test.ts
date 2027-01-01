@@ -39,7 +39,7 @@ test('dos amigos en una sala, otra sala aparte, y todo sigue después de reinici
     b.send({ type: 'player.say', text: 'llegaste' }); assert.equal((await late.until(() => late.last('chat'))).line.text, 'llegaste'); assert.equal(late.got.filter((m) => m.type === 'chat').length, 1); late.ws.close();
     assert.equal(s.desks[0].title, 'Jefa');
     b.ws.close(); await a.until(() => a.last('players')?.players.length === 1);
-    assert.ok(!c.last('state') && c.last('players')!.players.length === 1, 'las salas no se mezclan');
+    assert.ok(c.got.every((m) => m.type !== 'state' || (m.state.code === other && !m.state.desks.length && !m.state.playlist.length)) && c.last('players')!.players.length === 1, 'las salas no se mezclan');
     assert.ok(!JSON.stringify(a.got).includes('token-secreto'), 'la clave no se comparte');
     await app.close();
 

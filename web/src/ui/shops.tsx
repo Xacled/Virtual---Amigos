@@ -1,11 +1,12 @@
 import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
-import { ANCHOA, type AvatarLook, CATCHES, CLOTHES, COINS, type Cloth, DROPS, INVITE, NPCS, STALLS, TANO, TITO, TREATS, wearable } from '@la-ofi/core';
+import { ANCHOA, type AvatarLook, CATCHES, CLOTHES, COINS, type Cloth, DESKS, DROPS, INVITE, NPCS, STALLS, TANO, TITO, TREATS, wearable } from '@la-ofi/core';
 import { avatarKey, coversLegs } from '../game/art/character';
 import { Doll, Glyph, Thing } from './creatorArt';
 import { useFrom, useStore, useUi } from './hooks';
 import { Button, Face, type ShopLook, Tag, Window } from './kit';
 import { Catches, Coins, Today, useProfile } from './life';
 import { fits } from './fits';
+import { ProjectCard } from './oficina';
 import type { PanelProps } from './panels';
 import { play } from './sound';
 import { ui } from './state';
@@ -131,9 +132,10 @@ export function ShopPanel() {
 
 /** Cómo juntar monedas, y el camino a cada trabajo. */
 export function JobsPanel({ go }: PanelProps) {
-  const p = useProfile(); if (!p) return null;
+  const p = useProfile(), desk = useFrom((s) => s.myDesk?.desk); if (!p) return null;
   return <Window title="Ganar monedas">{([['Reparto', 'Lleva pedidos de Toni por la ciudad.', 'order', TANO, 'chori'], ['Mesero', 'Sirve las mesas de El Buen Sabor.', 'serve', TITO, 'resto'], ['Pesca', 'Pesca en el muelle y véndele a Don Anchoa.', 'fish', ANCHOA, 'pesca']] as const).map(([name, about, job, at, stand]) => <section key={job} className="job">
     <Says look={STANDS[stand].look}><b>{name}</b><small>{about}</small></Says><Today job={job} /><Button tone="main" className="wide" onClick={() => { play('click'); go(at); }}>Ir caminando</Button></section>)}
+    <section className="job"><Says look={p.look}><b>Oficina</b><small>Siéntate en cualquier escritorio libre y haz tareas cortas.</small></Says><ProjectCard /><Today job="office" /><Button tone="main" className="wide" onClick={() => { play('click'); const d = DESKS.find((x) => x.id === desk) ?? DESKS[2]; go({ x: d.x + 1, y: d.facing === 'up' ? d.y + 2 : d.y - 2 }); }}>Ir caminando</Button></section>
     <p className="dim">Además, cada día que entras recibes {COINS.daily} monedas.</p>
   </Window>;
 }

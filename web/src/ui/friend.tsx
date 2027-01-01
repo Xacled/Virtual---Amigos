@@ -35,7 +35,7 @@ export function FriendPanel({ look, go }: PanelProps) {
     {home && <Button className="wide" disabled={home.locked} onClick={() => go(homeOf(home.home).door)}>{home.locked ? 'Su casa está cerrada con llave' : 'Visitar su casa'}</Button>}
     {status === 'on' && who.voice && <Button className="wide" onClick={() => voice.silence(who.id)}>{silenced.has(who.id) ? 'Volver a escuchar' : 'Silenciar su voz'}</Button>}
     <h3>Logros</h3>
-    <div className="feats"><p className="slot"><b>{known?.order ?? '-'}</b><small>{known?.order === 1 ? 'pedido entregado' : 'pedidos entregados'}</small></p><p className="slot"><b>{known?.serve ?? '-'}</b><small>{known?.serve === 1 ? 'mesa servida' : 'mesas servidas'}</small></p><p className="slot"><b>{known?.fish ?? '-'}</b><small>{known?.fish === 1 ? 'pesca' : 'pescas'}</small></p></div>
+    <div className="feats"><p className="slot"><b>{known?.order ?? '-'}</b><small>{known?.order === 1 ? 'pedido entregado' : 'pedidos entregados'}</small></p><p className="slot"><b>{known?.serve ?? '-'}</b><small>{known?.serve === 1 ? 'mesa servida' : 'mesas servidas'}</small></p><p className="slot"><b>{known?.fish ?? '-'}</b><small>{known?.fish === 1 ? 'pesca' : 'pescas'}</small></p><p className="slot"><b>{known?.office ?? '-'}</b><small>{known?.office === 1 ? 'tarea de oficina' : 'tareas de oficina'}</small></p></div>
     {near && <>
       <h3>Regalar <small>{left > 0 ? `hasta ${left} monedas más hoy` : 'monedas, de nuevo mañana'}</small></h3>
       <div className="goods gifts" role="group" aria-label="Qué regalar">

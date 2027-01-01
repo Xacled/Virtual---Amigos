@@ -1,4 +1,4 @@
-import { type Card, type AvatarLook, type BallState, CODE_CHARS, type ChatLine, type ClientMessage, type Facing, type FloorId, type OpenRoom, type Order, type Player, type Profile, type RoomState, type ServerMessage, type VoiceMode, type VoiceSignal, cleanCode, floorAt } from '@la-ofi/core';
+import { type Card, type AvatarLook, type BallState, CODE_CHARS, type ChatLine, type ClientMessage, type Facing, type FloorId, type OpenRoom, type Order, type Task, type Player, type Profile, type RoomState, type ServerMessage, type VoiceMode, type VoiceSignal, cleanCode, floorAt } from '@la-ofi/core';
 
 /** idle = todavía no elegiste sala. missing y full no se reintentan. */
 export type Connection = 'idle' | 'connecting' | 'online' | 'offline' | 'missing' | 'full' | 'moved';
@@ -43,6 +43,8 @@ export class RoomStore {
   /** Tu personaje, el mismo en todas las salas, y el pedido que llevás en esta. */
   profile: Profile | null = null;
   order: Order | null = null;
+  /** La última tarea de la oficina que te dieron. */
+  task: Task | null = null;
   /** El servidor ya dijo si tenés un personaje. */
   recalled = false;
   recoverError = '';
@@ -114,7 +116,7 @@ export class RoomStore {
   close() {
     clearTimeout(this.timer);
     const ws = this.ws; this.ws = null; ws?.close();
-    Object.assign(this, { state: null, chat: [], connection: 'idle', code: null, players: [], people: [], me: null, owner: null, wanted: null, spot: null, seat: null, rejection: null, retry: 500, order: null, recoverError: '', gain: null, invite: null, card: null });
+    Object.assign(this, { state: null, chat: [], connection: 'idle', code: null, players: [], people: [], me: null, owner: null, wanted: null, spot: null, seat: null, rejection: null, retry: 500, order: null, task: null, recoverError: '', gain: null, invite: null, card: null });
     history.replaceState(null, '', location.pathname); this.ping();
   }
   private dial() {
@@ -174,6 +176,7 @@ export class RoomStore {
       case 'players': this.setPlayers(m.players); break;
       case 'some': { const by = new Map(m.players.map((p) => [p.id, p])); this.setPlayers(this.players.map((p) => by.get(p.id) ?? p)); break; }
       case 'moves': { const by = new Map(m.moves.map((s) => [s[0], s])); this.setPlayers(this.players.map((p) => { const s = by.get(p.id); return s ? { ...p, x: s[1], y: s[2], facing: s[3], moving: s[4] > 0, run: s[4] > 1 } : p; })); break; }
+      case 'task': this.task = m.task; break;
       case 'card': this.card = { id: m.id, ...m.card }; break;
       case 'ball': this.ball = m.ball; return;
       case 'fireworks': this.shows++; return;

@@ -16,3 +16,4 @@ export * from './casas';
 export * from './locales';
 export * from './muebles';
 export * from './mascotas';
+export * from './oficina';

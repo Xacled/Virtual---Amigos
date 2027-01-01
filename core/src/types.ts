@@ -66,6 +66,8 @@ export interface RoomState {
   cinema: { id: string; startedAt: number } | null;
   /** El mejor puntaje de Jueguitos. */
   record: { name: string; score: number } | null;
+  /** Falta hasta que entra la primera persona. */
+  project?: Project;
 }
 
 export type Reaction = 'laugh' | 'love' | 'clap' | 'wow' | 'happy' | 'think' | 'angry' | 'sad';
@@ -90,7 +92,13 @@ export interface AvatarLook { skin: number; hair: number; style: number; outfit:
 /** Lo que alguien está haciendo y se le nota: lleva un pedido o una bandeja, pesca, o le está picando. */
 export type Job = 'order' | 'serve' | 'fish' | 'bite';
 /** Una cuenta por trabajo. */
-export interface Work { order: number; serve: number; fish: number }
+export interface Work { order: number; serve: number; fish: number; office: number }
+/** Las tareas de la oficina: buscar errores, ordenar libros y revisar papeles. */
+export type TaskKind = 'code' | 'books' | 'papers';
+/** Una tarea empezada. Con la semilla, el navegador arma el mismo juego que corrige el servidor. */
+export interface Task { kind: TaskKind; seed: number; until: number; /** Dura más, porque tomó café. */ coffee: boolean }
+/** El proyecto del día. crew = huellas de quienes ayudaron. */
+export interface Project { day: string; name: string; /** Cuántas de cada tarea. */ need: number; have: Record<TaskKind, number>; crew: string[]; done: boolean }
 /** El personaje de una persona, el mismo en todas las salas. Solo lo ve ella. */
 export interface Profile {
   name: string; look: AvatarLook; coins: number;
@@ -100,7 +108,9 @@ export interface Profile {
   wardrobe: string[];
   /** El día de lo ganado; al cambiar, vuelve a cero y toca el premio. */
   day: string; earned: Work;
-  /** Pedidos entregados, mesas servidas y pescas, en total. */
+  /** Último día que cobró el premio del proyecto. */
+  prize?: string;
+  /** Pedidos entregados, mesas servidas, pescas y tareas de oficina, en total. */
   done: Work;
   /** Lo que cuenta de sí: se ve en su perfil. */
   bio?: string;
@@ -164,6 +174,8 @@ export type PlayerMessage =
 export type WorkMessage =
   | { type: 'work.serve' } | { type: 'work.order' } | { type: 'work.deliver' } | { type: 'work.leave' }
   | { type: 'work.cast' } | { type: 'work.pull' } | { type: 'work.sell' }
+  /** En la computadora de la oficina: pedir una tarea, y entregar lo que se respondió. */
+  | { type: 'work.task' } | { type: 'work.finish'; answers: number[] }
   | { type: 'work.buy'; item: string }
   /** Comprar una casa, venderla, y cerrarla o abrirla. */
   | { type: 'work.home'; home: HomeId } | { type: 'work.unhome' } | { type: 'work.lock'; locked: boolean }
@@ -223,6 +235,7 @@ export type ServerMessage =
   | { type: 'chat'; line: ChatLine }
   | { type: 'news'; text: string; /** Lo que ganó, si ganó algo. */ coins?: number }
   | { type: 'card'; id: string; card: Card }
+  | { type: 'task'; task: Task }
   | { type: 'ball'; ball: BallState }
   | { type: 'fireworks' }
   /** Alguien te invita a bailar; vence en ms. */

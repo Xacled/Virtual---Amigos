@@ -93,7 +93,8 @@ export function parseMessage(raw: unknown): ClientMessage | null {
     case 'player.bio': return typeof m.text === 'string' ? { type: 'player.bio', text: cleanText(m.text, MAX.bio) } : null;
     case 'player.card': return playerId(m.id) ? { type: 'player.card', id: m.id } : null;
     case 'player.roll': case 'player.kick': case 'player.score': case 'player.fireworks': return { type: m.type };
-    case 'work.serve': case 'work.order': case 'work.deliver': case 'work.leave': case 'work.cast': case 'work.pull': case 'work.sell': return { type: m.type };
+    case 'work.serve': case 'work.order': case 'work.deliver': case 'work.leave': case 'work.cast': case 'work.pull': case 'work.sell': case 'work.task': return { type: m.type };
+    case 'work.finish': return Array.isArray(m.answers) && m.answers.length <= 12 && m.answers.every((a) => Number.isInteger(a) && a >= -1 && a < 99) ? { type: 'work.finish', answers: m.answers as number[] } : null;
     case 'work.unhome': return { type: 'work.unhome' };
     case 'work.lock': return typeof m.locked === 'boolean' ? { type: 'work.lock', locked: m.locked } : null;
     case 'work.put': {

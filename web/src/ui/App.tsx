@@ -10,6 +10,7 @@ import { StoreContext, VoiceContext, useFrom, usePeople, useStore, useUi, useVoi
 import { CityMap, Hud, menuOf, press, roll, toggleMic } from './hud';
 import { Button } from './kit';
 import { Entry } from './entry';
+import { TaskPanel } from './oficina';
 import { HomePanel } from './home';
 import { BuildPanel } from './build';
 import { BagPanel, OrderCard } from './life';
@@ -23,13 +24,14 @@ import { type Target, hearsMusic, ui } from './state';
 import { toggleWheel } from './wheel';
 import { FriendPanel } from './friend';
 
-const PANELS = { friends: FriendsPanel, desks: DesksPanel, desk: DeskPanel, music: MusicPanel, chat: ChatPanel, voice: VoicePanel, cine: CinePanel, settings: SettingsPanel, bag: BagPanel, dances: DancesPanel, delivery: DeliveryPanel, fish: FishPanel, jobs: JobsPanel, shop: ShopPanel, stall: StallPanel, home: HomePanel, friend: FriendPanel };
+const PANELS = { friends: FriendsPanel, desks: DesksPanel, desk: DeskPanel, music: MusicPanel, chat: ChatPanel, voice: VoicePanel, cine: CinePanel, settings: SettingsPanel, bag: BagPanel, dances: DancesPanel, delivery: DeliveryPanel, fish: FishPanel, jobs: JobsPanel, shop: ShopPanel, stall: StallPanel, home: HomePanel, friend: FriendPanel, task: TaskPanel };
 /** Quien atiende un puesto muestra lo que vende. */
 const SELLERS: Record<string, string> = { 'npc-helado': 'helado', 'npc-kiosco': 'kiosco', 'npc-barra': 'playa', 'npc-mozo': 'resto', ...Object.fromEntries(['mercado', 'ramen', 'regalos', 'burger', 'paletas'].map((id) => [`npc-${id}`, id])) };
 
 /** Lo que pasa al usar algo que no es sentarse; de eso se ocupa el mapa. */
 function onUse(store: RoomStore, t: Target) {
   if (t.type === 'desk') { play('open'); ui.openDesk(t.desk); return; }
+  if (t.type === 'work') { if (ui.state.panel !== 'task') { play('open'); ui.open('task'); } return; }
   if (t.type === 'player') { const p = store.people.find((x) => x.id === t.id); if (p) { store.act({ type: t.dance ? 'player.invite' : 'player.five', id: p.id }); play(t.dance ? 'click' : 'done'); } return; }
   if (t.type === 'pull') { store.act({ type: 'work.pull' }); play('click'); return; }
   if (t.type === 'drop') { store.act({ type: 'work.deliver' }); return; }
@@ -135,7 +137,7 @@ function Game() {
       else if (/^[7890]$/.test(e.key)) { if (!e.repeat) emote(REACTIONS['7890'.indexOf(e.key)].id); }
       else if (e.key === 'Enter' && el.tagName !== 'BUTTON') { e.preventDefault(); document.getElementById('say')?.focus(); }
       else if (key === 'i') { play('open'); ui.open(ui.state.panel === 'bag' ? null : 'bag'); }
-      else if (/^[1-6]$/.test(e.key)) { const p = menuOf(ui.state.place.room, !!store.myHome).find((m) => m.key === e.key)?.id; e.preventDefault(); if (p) press(p, store); }
+      else if (/^[1-6]$/.test(e.key) && ui.state.panel !== 'task') { const p = menuOf(ui.state.place.room, !!store.myHome).find((m) => m.key === e.key)?.id; e.preventDefault(); if (p) press(p, store); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

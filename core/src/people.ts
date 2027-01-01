@@ -3,11 +3,11 @@ import { BAG, COINS, bagSize, newProfile } from './life';
 
 const DAY = 86_400_000, MAX_CARDS = 5000;
 /** Nunca ganó ni compró nada. */
-const idle = (p: Profile) => !p.wardrobe.length && !p.done.order && !p.done.fish && !p.done.serve && !bagSize(p) && !Object.keys(p.homes ?? {}).length;
+const idle = (p: Profile) => !p.wardrobe.length && !p.done.order && !p.done.fish && !p.done.serve && !p.done.office && !bagSize(p) && !Object.keys(p.homes ?? {}).length;
 
-const sum = (a: Work, b: Work): Work => ({ order: a.order + b.order, serve: a.serve + b.serve, fish: a.fish + b.fish });
+const sum = (a: Work, b: Work): Work => ({ order: a.order + b.order, serve: a.serve + b.serve, fish: a.fish + b.fish, office: a.office + b.office });
 /** Los que se guardaron antes no tienen los trabajos que se sumaron después. */
-const fill = (p: Profile): Profile => { p.done.serve ??= 0; p.earned.serve ??= 0; return p; };
+const fill = (p: Profile): Profile => { p.done.serve ??= 0; p.earned.serve ??= 0; p.done.office ??= 0; p.earned.office ??= 0; return p; };
 
 /** Los personajes: uno por persona, el mismo en todas las salas. La clave es la huella de su código personal y no se le muestra a nadie. */
 export class People {

@@ -1,7 +1,7 @@
 import { CITY, HOUSES } from './city';
 import { NPCS, TABLES, venueAt, venueOf } from './locales';
 import type { Tile } from './types';
-import type { AvatarLook, Order, Profile } from './types';
+import type { AvatarLook, Order, Profile, Work } from './types';
 
 /** La vida en la ciudad: cuánto se gana, qué se pesca, a dónde se reparte y qué se vende. Las reglas las aplica la sala. */
 export const COINS = { start: 250, /** Desde el segundo día. */ daily: 40, /** Tope por trabajo y por día: quien juega más no deja atrás al resto. */ cap: 250, /** Tope de monedas para regalar, y para recibir, por día: si no, alcanzaría con crear personajes. */ gift: 100 } as const;
@@ -110,5 +110,6 @@ export function nextPlate(o: Order, date: number): Order | null { const [next, .
 
 /** El día según el reloj de quien tiene prendido el juego. */
 export const dayOf = (date: number) => { const d = new Date(date); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
-export const newProfile = (name: string, look: AvatarLook): Profile => ({ name, look, coins: COINS.start, items: {}, wardrobe: [], day: '', earned: { order: 0, serve: 0, fish: 0 }, done: { order: 0, serve: 0, fish: 0 }, seen: 0 });
+export const noWork = (): Work => ({ order: 0, serve: 0, fish: 0, office: 0 });
+export const newProfile = (name: string, look: AvatarLook): Profile => ({ name, look, coins: COINS.start, items: {}, wardrobe: [], day: '', earned: noWork(), done: noWork(), seen: 0 });
 export const bagSize = (p: Profile) => Object.values(p.items).reduce((n, k) => n + k, 0);

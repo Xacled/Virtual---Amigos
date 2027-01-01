@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PETS, homeOf, itemsOf, GUESTS, TABLES, venueOf, VENUES, DISCO_FLOOR, venueAt, CITY_W, floorAt, HOME_LEVELS, HOME_LIST, STOCK, PIECES, cantPut, layoutOf, nearest, roomFor, seatBy, homeAt, newProfile, throughPortal, DANCES, danceAt, PLACES, cityAt, AVATAR_DEFAULTS, ANCHOA, ALL_ROOMS, AVATAR_OPTIONS, Ball, CATCHES, CITY, CLOTHES, COINS, DROPS, FISHING, FREE, TANO, makeOrder, pickCatch, CITY_GATE, ENTRANCE, NPCS, People, PITCH, tempoOf, PROPS, CORRIDOR, DESKS, F2, FLOORS, MAX_PLAYERS, Room, SEATS, STALLS, THINGS, TREATS, TREAT_MS, buildWalkable, findPath, hearing, isCode, parseMessage, youtubeId } from './index';
+import { PETS, KINDS, TASKS, TASK_MS, COFFEE_MS, PRIZE, taskAt, solve, grade, payOf, screens, library, pile, desksFor, dayOf, type TaskKind,  homeOf, itemsOf, GUESTS, TABLES, venueOf, VENUES, DISCO_FLOOR, venueAt, CITY_W, floorAt, HOME_LEVELS, HOME_LIST, STOCK, PIECES, cantPut, layoutOf, nearest, roomFor, seatBy, homeAt, newProfile, throughPortal, DANCES, danceAt, PLACES, cityAt, AVATAR_DEFAULTS, ANCHOA, ALL_ROOMS, AVATAR_OPTIONS, Ball, CATCHES, CITY, CLOTHES, COINS, DROPS, FISHING, FREE, TANO, makeOrder, pickCatch, CITY_GATE, ENTRANCE, NPCS, People, PITCH, tempoOf, PROPS, CORRIDOR, DESKS, F2, FLOORS, MAX_PLAYERS, Room, SEATS, STALLS, THINGS, TREATS, TREAT_MS, buildWalkable, findPath, hearing, isCode, parseMessage, youtubeId } from './index';
 
 const look = { skin: 0, hair: 0, style: 0, outfit: 0, color: 0 }, token = 'a'.repeat(20);
 const make = () => Room.fresh('ABC234', 'Prueba');
@@ -421,7 +421,7 @@ test('perfil y regalos: cada uno cuenta lo suyo, y regalar tiene tope por día',
   const r = make(), act = (id: string, m: unknown, date = NOON) => r.handle(id, parseMessage(m) as Parameters<Room['handle']>[1], 0, date), coins = (o: string) => r.profile(`o-${o}`)!.coins;
   for (const id of ['a', 'b', 'c']) put(r, id, { x: CITY + 44.5, y: 40.8 });
   assert.equal(act('b', { type: 'player.bio', text: '  Me gusta   pescar ' }), null); r.drainMail(); act('a', { type: 'player.card', id: 'b' });
-  assert.deepEqual(r.drainMail(), [{ to: 'a', m: { type: 'card', id: 'b', card: { bio: 'Me gusta pescar', order: 0, serve: 0, fish: 0 } } }], 'ni monedas ni mochila');
+  assert.deepEqual(r.drainMail(), [{ to: 'a', m: { type: 'card', id: 'b', card: { bio: 'Me gusta pescar', order: 0, serve: 0, fish: 0, office: 0 } } }], 'ni monedas ni mochila');
   const [a0, b0] = [coins('a'), coins('b')]; assert.equal(act('a', { type: 'work.gift', to: 'b', coins: 25 }), null); assert.deepEqual([coins('a'), coins('b')], [a0 - 25, b0 + 25]);
   assert.ok(r.drainMail().some(({ to, m }) => to === 'b' && m.type === 'news' && m.coins === 25));
   for (const bad of [{ coins: -25 }, { coins: 1000 }, { coins: 7 }, { item: 'helado' }, {}]) assert.equal(parseMessage({ type: 'work.gift', to: 'b', ...bad }), null);
@@ -462,4 +462,38 @@ test('en la cama grande se acuestan dos, no tres; si la guardan, se paran al lad
   assert.match(act('c', { type: 'player.sit', seat: seats[1][0] })!, /ocupado/); assert.equal(who('c').seat, null);
   assert.equal(act('a', { type: 'work.store', id: items().find((i) => i.kind === 'camaA')!.id }), null);
   for (const id of ['a', 'b']) { assert.equal(who(id).seat, null); assert.ok(layoutOf(h.id, items()).open(who(id).x, who(id).y)); }
+});
+
+test('las tareas de la oficina siempre se pueden resolver', () => {
+  for (const k of KINDS) { assert.ok(desksFor(k).length >= 2, k); for (let seed = 0; seed < 400; seed++) { const a = solve(k, seed * 7919); assert.equal(a.length, TASKS[k].steps); assert.ok(a.every((x) => x >= 0)); assert.equal(grade(k, seed * 7919, a), TASKS[k].steps); assert.equal(grade(k, seed * 7919, []), 0); } }
+  for (let seed = 0; seed < 400; seed++) {
+    for (const s of screens(seed)) { const line = Array.from({ length: s.cols }, (_, c) => { const col = s.cells.filter((_x, i) => i % s.cols === c); return col.find((x) => col.filter((y) => y === x).length > 1)!; }); assert.deepEqual(s.cells.map((x, i) => (x !== line[i % s.cols] ? i : -1)).filter((i) => i >= 0), [s.odd], 'un solo cuadrito distinto'); }
+    assert.deepEqual([...library(seed).shelves].sort(), [0, 1, 2, 3]); for (const p of pile(seed).papers) assert.ok([p.face === null, !p.signed, p.seal !== pile(seed).today].filter(Boolean).length <= 1, 'a lo sumo un defecto');
+  }
+});
+test('en la oficina se trabaja sentado, se cobra lo justo y el proyecto paga una sola vez', () => {
+  const people = new People(), r = new Room({ code: 'ABC234', name: 'Prueba', desks: [], playlist: [] }, people), seat = (k: TaskKind, n = 0) => SEATS.findIndex((s) => s.desk === desksFor(k)[n].id);
+  const sit = (id: string, k: TaskKind, n = 0) => { put(r, id, door); const s = seat(k, n), t = SEATS[s].tile, p = r.list().find((x) => x.id === id)!; for (const at of findPath(buildWalkable(), { x: Math.floor(p.x), y: Math.floor(p.y) }, t) ?? []) r.handle(id, { type: 'player.move', x: at.x + 0.5, y: at.y + 0.8, facing: 'up', moving: true }, 0, NOON); put(r, id, [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => ({ x: t.x + a + 0.5, y: t.y + b + 0.8 })).find((q) => buildWalkable()[Math.floor(q.y)][Math.floor(q.x)])!); return r.handle(id, { type: 'player.sit', seat: s }, 0, NOON); };
+  const ask = (id: string, date = NOON) => { r.drainMail(); const no = r.handle(id, { type: 'work.task' }, 0, date); if (no) return no; const t = r.drainMail().flatMap(({ to, m }) => (to === id && m.type === 'task' ? [m.task] : []))[0]; return t; };
+  const play = (id: string, wrong = 0, date = NOON) => { const t = ask(id, date); if (typeof t === 'string') throw new Error(t); return r.handle(id, { type: 'work.finish', answers: solve(t.kind, t.seed).map((a, i) => (i < wrong ? -1 : a)) }, 0, date + 9000); };
+  put(r, 'a', door); assert.match(ask('a') as string, /Siéntate/);
+  assert.equal(sit('a', 'code'), null); const me = () => r.profile('o-a')!, start = me().coins; assert.equal(r.state.project!.need, 2);
+  assert.equal(play('a'), null); assert.equal(me().coins, start + 12); assert.deepEqual([me().done.office, me().earned.office], [1, 12]); assert.equal(r.state.project!.have.code, 1);
+  // Entregar dos veces, tarde o sin jugar no paga
+  assert.equal(r.handle('a', { type: 'work.finish', answers: [1] }, 0, NOON), null); assert.equal(me().coins, start + 12);
+  let t = ask('a') as Exclude<ReturnType<typeof ask>, string>; assert.match(r.handle('a', { type: 'work.finish', answers: solve(t.kind, t.seed) }, 0, NOON + 100)!, /tiempo/); t = ask('a') as typeof t; assert.match(r.handle('a', { type: 'work.finish', answers: solve(t.kind, t.seed) }, 0, NOON + TASK_MS + 9000)!, /acabó/);
+  // Casi todo mal: no cuenta para el proyecto
+  play('a', 5); assert.equal(me().coins, start + 12 + payOf('code', 1)); assert.equal(r.state.project!.have.code, 1);
+  // El café alarga una sola tarea
+  r.handle('a', { type: 'player.emote', emote: 'sip', item: 'cafe' }, 0, NOON); t = ask('a') as typeof t; assert.deepEqual([t.coffee, t.until], [true, NOON + TASK_MS + COFFEE_MS]); t = ask('a') as typeof t; assert.equal(t.coffee, false);
+  // Entra alguien más: la meta ya empezada no cambia
+  put(r, 'b', door); assert.equal(r.state.project!.need, 2); play('a'); play('a'); assert.equal(r.state.project!.have.code, 2);
+  sit('b', 'books'); play('b'); play('b'); const b = r.profile('o-b')!.coins; r.leave('b'); sit('a', 'papers'); play('a'); const before = me().coins; play('a');
+  assert.ok(r.state.project!.done); assert.equal(me().coins, before + 12 + PRIZE); play('a'); assert.equal(me().coins, before + 24 + PRIZE);
+  put(r, 'b', door); assert.equal(r.profile('o-b')!.coins, b + PRIZE, 'cobra al volver'); put(r, 'b', door); assert.equal(r.profile('o-b')!.coins, b + PRIZE);
+  // Se guarda con la sala, hay tope por día y mañana hay otro proyecto
+  assert.ok(new Room(r.save(), people).state.project!.done); people.get('o-a')!.earned.office = COINS.cap; const c = me().coins; play('a'); assert.equal(me().coins, c);
+  play('a', 0, NOON + DAY); assert.equal(r.state.project!.day, dayOf(NOON + DAY)); assert.ok(!r.state.project!.done); assert.equal(r.state.project!.have.papers, 1);
+  for (const d of DESKS) assert.ok(taskAt(d.id));
+  assert.deepEqual([4, 6, 7, 8].map((n) => payOf('papers', n)), [0, 4, 6, 12], 'aprobar todo sin mirar no paga');
 });

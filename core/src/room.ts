@@ -1,14 +1,15 @@
+import { COFFEE_MS, KINDS, LATE_MS, PRIZE, QUICK_MS, TASKS, TASK_MS, counts, grade, needFor, newProject, payOf, taskAt } from './oficina';
 import { PETS } from './mascotas';
 import { Ball } from './ball';
 import { DESKS, GRID_H, GUESTS, SEATS, THINGS, buildWalkable, inDisco, playsMusic, roomAt, seatBy, throughPortal } from './office';
 import { MAX, isDance } from './messages';
 import { BARE, MAX_PIECES, STOCK, cantPut, homeAt, homeOf, itemsOf, layoutOf, levelAt, nearest, refit } from './casas';
 import { GROUNDS, PIECES, WALLS } from './muebles';
-import { ANCHOA, BAG, CATCHES, CLOTHES, COINS, DROPS, FISHING, INVITE, STALLS, TANO, TITO, TREATS, TREAT_MS, bagSize, dayOf, makeOrder, makeTray, nextPlate, pickCatch, wearable } from './life';
+import { ANCHOA, BAG, CATCHES, CLOTHES, COINS, DROPS, FISHING, INVITE, STALLS, TANO, TITO, TREATS, TREAT_MS, bagSize, dayOf, noWork, makeOrder, makeTray, nextPlate, pickCatch, wearable } from './life';
 import { People } from './people';
 import { CITY, CITY_THINGS } from './city';
 import { DISCO_FLOOR, venueOpen } from './locales';
-import type { Work, ClientMessage, Facing, HomeClaim, HomeId, Order, Placed, Player, Profile, Request, RoomCommand, RoomState, ServerMessage, WorkMessage } from './types';
+import type { Work, ClientMessage, Facing, HomeClaim, HomeId, Task, Order, Placed, Player, Profile, Request, RoomCommand, RoomState, ServerMessage, WorkMessage } from './types';
 import { youtubeId } from './youtube';
 import { hearing } from './voice';
 
@@ -28,9 +29,9 @@ const START = { x: CITY + 44.5, y: 40.8 };
 const CHAT_BURST = 5, CHAT_MS = 1500;
 /** Un mensaje largo queda más tiempo a la vista. */
 const bubbleMs = (text: string) => 3500 + text.length * 60;
-type Live = Player & { bubbleUntil: number; emoteUntil: number; /** Cuándo pica, o hasta cuándo se puede tirar. */ biteAt: number; treatUntil: number; /** Clave de su ficha: secreta. */ card: string; /** Hasta qué cambio de su ficha sabe. */ rev: number };
+type Live = Player & { bubbleUntil: number; emoteUntil: number; /** Cuándo pica, o hasta cuándo se puede tirar. */ biteAt: number; treatUntil: number; /** La tarea que tiene en la pantalla, y desde cuándo. */ task: (Task & { from: number }) | null; /** Tomó café: la próxima tarea dura más. */ fresh: boolean; /** Clave de su ficha: secreta. */ card: string; /** Hasta qué cambio de su ficha sabe. */ rev: number };
 /** Las salas guardadas antes de que existiera el cine no traen `films`. */
-export type SavedRoom = Pick<RoomState, 'code' | 'name' | 'desks' | 'playlist'> & Partial<Pick<RoomState, 'open' | 'films' | 'record' | 'homes'>>;
+export type SavedRoom = Pick<RoomState, 'code' | 'name' | 'desks' | 'playlist'> & Partial<Pick<RoomState, 'open' | 'films' | 'record' | 'homes' | 'project'>>;
 const TOO_FAST = 'Espera un poco para volver a escribir';
 type Action = Exclude<ClientMessage, { type: 'player.join' | 'player.recall' | 'voice.signal' }>;
 
@@ -63,11 +64,11 @@ export class Room {
 
   constructor(saved: SavedRoom, private people = new People()) { this.state = { films: [], homes: [], record: null, ...structuredClone(saved), lounge: { track: null, video: null, by: null, queue: [], votes: [], need: 1 }, cinema: null }; for (const h of this.state.homes) if (h.items) h.items = refit(h.home, h.items.filter((i) => PIECES[i.kind])); }
   static fresh(code: string, name: string, people?: People, open = false): Room { return new Room({ code, name, open, desks: [], playlist: [] }, people); }
-  save(): SavedRoom { const { code, name, open = false, desks, homes, playlist, films, record } = this.state; return structuredClone({ code, name, open, desks, homes, playlist, films, record }); }
+  save(): SavedRoom { const { code, name, open = false, desks, homes, playlist, films, record, project } = this.state; return structuredClone({ code, name, open, desks, homes, playlist, films, record, ...(project && { project }) }); }
 
   get size() { return this.players.size; }
   has(id: string) { return this.players.has(id); }
-  list(): Player[] { return [...this.players.values()].map(({ bubbleUntil: _b, emoteUntil: _e, biteAt: _t, treatUntil: _u, card: _c, rev: _r, ...p }) => p); }
+  list(): Player[] { return [...this.players.values()].map(({ bubbleUntil: _b, emoteUntil: _e, biteAt: _t, treatUntil: _u, task: _k, fresh: _f, card: _c, rev: _r, ...p }) => p); }
   /** La lista completa si alguien cambió. */
   drainPlayers(now: number): Player[] | null {
     for (const p of this.players.values()) {
@@ -127,9 +128,10 @@ export class Room {
     else {
       this.people.enter(key);
       const inside = homeAt(m.x ?? 0), at = m.x !== undefined && m.y !== undefined && this.free(m.x, m.y) && !(inside && this.shut(inside.id, owner)) ? { x: m.x, y: m.y } : START;
-      this.players.set(id, { id, name: m.name, look, owner, ...at, facing: 'down', moving: false, seat: null, emote: 'wave', bubble: null, voice: null, job: this.carried(owner), bubbleUntil: 0, emoteUntil: now + WAVE_MS, biteAt: 0, treat: null, treatUntil: 0, card: key, rev: -1 });
+      this.players.set(id, { id, name: m.name, look, owner, ...at, facing: 'down', moving: false, seat: null, emote: 'wave', bubble: null, voice: null, job: this.carried(owner), bubbleUntil: 0, emoteUntil: now + WAVE_MS, biteAt: 0, treat: null, treatUntil: 0, task: null, fresh: false, card: key, rev: -1 });
     }
     if (this.newDay(card, date)) { if (!born) card.coins += COINS.daily; const p = this.players.get(id)!, all = born ? card.coins : COINS.daily; this.tell(p, born ? `Recibiste ${all} monedas para empezar` : `Premio del día: ${all} monedas`, all); }
+    if (this.plan(date).done) this.prize(this.players.get(id)!);
     // Si la sala perdió el registro de su casa, no pierde lo que pagó.
     const { code } = this.state, home = this.state.homes.find((h) => h.owner === owner), paid = card.homes?.[code];
     if (paid && !home) { delete card.homes![code]; card.coins += paid.paid; this.people.touch(key); }
@@ -140,7 +142,19 @@ export class Room {
   /** Lo que lleva en las manos por su trabajo. */
   private carried(owner: string) { const o = this.orders.get(owner); return !o ? null : DROPS[o.to].table ? 'serve' : 'order'; }
   /** Al cambiar el día se puede volver a trabajar. */
-  private newDay(p: Profile, date: number) { const day = dayOf(date); if (p.day === day) return false; p.day = day; p.earned = { order: 0, serve: 0, fish: 0 }; return true; }
+  private newDay(p: Profile, date: number) { const day = dayOf(date); if (p.day === day) return false; p.day = day; p.earned = noWork(); return true; }
+  /** El proyecto de hoy. Hasta que alguien termina la primera tarea, se ajusta a cuánta gente hay. */
+  private plan(date: number) {
+    const s = this.state, n = new Set([...this.players.values()].map((p) => p.owner)).size;
+    if (s.project?.day !== dayOf(date)) { s.project = newProject(date, n); this.changed = true; }
+    else if (!s.project.crew.length && s.project.need !== needFor(n)) { s.project = { ...s.project, need: needFor(n) }; this.changed = true; }
+    return s.project;
+  }
+  /** El premio del proyecto, una vez por día. Quien ayudó y ya se fue lo cobra al volver. */
+  private prize(p: Live) {
+    const j = this.state.project, me = this.people.get(p.card)!; if (!j?.done || !j.crew.includes(p.owner) || me.prize === j.day) return;
+    me.prize = j.day; me.coins += PRIZE; this.people.touch(p.card); this.tell(p, `¡Proyecto terminado! ${j.name}: ${PRIZE} monedas para ti`, PRIZE);
+  }
   /** Solo se conectan por voz dos personas que la prendieron. */
   canTalk(a: string, b: string) { return a !== b && !!this.players.get(a)?.voice && !!this.players.get(b)?.voice; }
   /** La voz que pasa por el servidor solo le llega a quien la escucharía. */
@@ -178,6 +192,7 @@ export class Room {
       case 'player.emote':
         if (p.seat !== null && isDance(m.emote)) return null;
         p.emote = m.emote; p.emoteUntil = isDance(m.emote) || m.emote === 'laptop' ? Infinity : now + WAVE_MS * (m.emote === 'sip' ? 2 : 1);
+        if (m.item === 'cafe') p.fresh = true;
         if (m.emote === 'sip' && m.item && !p.job) { p.treat = m.item; p.treatUntil = now + TREAT_MS; }
         if (!isDance(m.emote)) this.part(p);
         // En pareja, si uno cambia de baile el otro lo sigue.
@@ -260,6 +275,23 @@ export class Room {
         this.orders.delete(p.owner); me.done.order++; earn('order', all); carry(null);
         this.tell(p, quick ? `Entregado: ${order.pay} monedas y ${order.tip} de propina` : `Entregado: ${order.pay} monedas`, all); return null;
       }
+      case 'work.task': {
+        const desk = p.seat === null ? undefined : SEATS[p.seat]?.desk; if (!desk) return 'Siéntate en un escritorio de la oficina para trabajar';
+        if (order) return 'Primero entrega lo que llevas';
+        this.plan(date); const coffee = p.fresh; p.fresh = false;
+        const task: Task = { kind: taskAt(desk), seed: Math.floor(this.random() * 2 ** 31), until: date + TASK_MS + (coffee ? COFFEE_MS : 0), coffee };
+        p.task = { ...task, from: date }; this.mail.push({ to: p.id, m: { type: 'task', task } }); return null;
+      }
+      case 'work.finish': {
+        const t = p.task; p.task = null; if (!t) return null;
+        if (p.seat === null || !SEATS[p.seat]?.desk) return 'Te levantaste antes de terminar la tarea';
+        if (date > t.until + LATE_MS) return 'Se acabó el tiempo de esa tarea';
+        if (date - t.from < m.answers.length * QUICK_MS) return 'Tómate tu tiempo: así no se puede trabajar';
+        const right = grade(t.kind, t.seed, m.answers), full = payOf(t.kind, right), pay = Math.min(full, Math.max(0, COINS.cap - me.earned.office));
+        if (full) { me.done.office++; earn('office', pay); }
+        this.tell(p, pay ? `Tarea lista: ${pay} ${pay === 1 ? 'moneda' : 'monedas'}` : full ? 'Tarea lista. Hoy ya ganaste el máximo en la oficina' : 'Esa tarea no salió. Prueba otra', pay || undefined);
+        if (counts(t.kind, right)) this.advance(p, t.kind, date); return null;
+      }
       case 'work.cast':
         if (!near(FISH_SPOT)) return 'Para pescar, ve a la punta del muelle';
         if (carries(p.job)) return 'Primero entrega lo que llevas';
@@ -294,6 +326,7 @@ export class Room {
           if (!old || score > old.score) { this.state.record = { name: q.name, score }; for (const x of this.players.values()) this.tell(x, `Nuevo récord de ${q.name}: ${score} puntos`); }
           else { this.tell(q, `Hiciste ${score} puntos. Récord: ${old.score}, de ${old.name}`); }
         } else {
+          if (c.id === 'cafe') q.fresh = true;
           q.treat = c.id; q.treatUntil = now + TREAT_MS;
           if (c.eat && !q.job && !isDance(q.emote)) { q.emote = 'sip'; q.emoteUntil = now + WAVE_MS * 2; }
         }
@@ -422,6 +455,13 @@ export class Room {
     const turn = (owner: string) => { const n = turns.get(owner) ?? 0; turns.set(owner, n + 1); return n; };
     const rounds = l.queue.map((q) => turn(q.owner)), mine = turn(r.owner), at = rounds.findIndex((n) => n > mine);
     l.queue = at < 0 ? [...l.queue, r] : [...l.queue.slice(0, at), r, ...l.queue.slice(at)];
+  }
+  /** Suma una tarea al proyecto. Cuando están todas, cobran los que ayudaron. */
+  private advance(p: Live, kind: Task['kind'], date: number) {
+    const j = this.plan(date); if (j.done || j.have[kind] >= j.need) return;
+    const have = { ...j.have, [kind]: j.have[kind] + 1 }, done = KINDS.every((k) => have[k] >= j.need), crew = j.crew.includes(p.owner) ? j.crew : [...j.crew, p.owner];
+    this.state.project = { ...j, have, crew, done }; this.changed = true;
+    if (done) for (const q of this.players.values()) this.prize(q); else if (have[kind] === j.need) for (const q of this.players.values()) this.tell(q, `${j.name}: ya está listo "${TASKS[kind].name}"`);
   }
   private command(p: Live, c: RoomCommand, date: number): string | null {
     const s = this.state;
