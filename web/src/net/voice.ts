@@ -1,7 +1,7 @@
 import { type Player, VOICE, type VoiceSignal, hearing } from '@la-ofi/core';
 import type { RoomStore } from './store';
 
-/** Sirven para que dos casas se encuentren en internet. La voz va directo de una a otra; mientras no se pueda, pasa por el servidor del juego. */
+/** Sirven para que dos casas se encuentren en internet. La voz va directo de una a otra; mientras no se pueda, pasa por el servidor del juego. En las salas de la lista va siempre por el servidor: directo, cualquiera podría ver la dirección de otro. */
 const ICE: RTCIceServer[] = [{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.l.google.com:19302' }];
 /** Se llama un poco antes de llegar a escucharse, y se corta bastante después: así no corta y vuelve al caminar por el borde. */
 const CALL = VOICE.far + 3, HANG = VOICE.far + 8, TRIES = 3;
@@ -10,8 +10,8 @@ type Status = 'off' | 'asking' | 'on';
 interface Relay { play: AudioWorkletNode; gain: GainNode; meter: Meter }
 interface Meter { node: AudioNode; level: AnalyserNode; until: number }
 interface Link { n: string; pc: RTCPeerConnection; audio: HTMLAudioElement; sender: RTCRtpSender | null; sending: MediaStreamTrack | null; meter: Meter | null; queue: RTCIceCandidateInit[]; work: Promise<unknown> }
-export interface VoiceState { status: Status; muted: boolean; /** Entró sin micrófono: solo escucha. */ deaf: boolean; error: string | null; talking: ReadonlySet<string>; silenced: ReadonlySet<string> }
-const OFF: VoiceState = { status: 'off', muted: false, deaf: false, error: null, talking: new Set(), silenced: new Set() };
+export interface VoiceState { status: Status; muted: boolean; /** Entró sin micrófono: solo escucha. */ deaf: boolean; error: string | null; talking: ReadonlySet<string> }
+const OFF: VoiceState = { status: 'off', muted: false, deaf: false, error: null, talking: new Set() };
 
 /** La charla con quienes están cerca. Cada par de personas se conecta directo; llama siempre la de id menor. */
 export class VoiceChat {
@@ -91,14 +91,13 @@ export class VoiceChat {
     if (this.store.me) this.store.act({ type: 'player.voice', voice: null });
   }
   mute(muted: boolean) { if (this.state.status !== 'on' || !this.mic || this.state.deaf) return; this.mic.enabled = !muted; this.set({ muted }); this.announce(); }
-  silence(id: string) { const s = new Set(this.state.silenced); if (!s.delete(id)) s.add(id); this.set({ silenced: s }); this.sync(); }
   private announce() { this.store.act({ type: 'player.voice', voice: this.state.muted ? 'muted' : 'open' }); }
 
   /** Acomoda las conexiones y los volúmenes a dónde está cada uno. */
   private sync() {
     if (this.state.status === 'off') return;
     const { store } = this;
-    if (store.connection === 'idle' || store.connection === 'missing' || store.connection === 'full' || store.connection === 'moved') return this.leave();
+    if (store.connection === 'idle' || store.connection === 'missing' || store.connection === 'full' || store.connection === 'out' || store.connection === 'moved') return this.leave();
     if (this.state.status !== 'on') return;
     if (store.me !== this.me) {
       // Tras un corte uno vuelve con otro id: las llamadas empiezan de nuevo.
@@ -112,18 +111,18 @@ export class VoiceChat {
     const all = new Map(store.players.filter((p) => p.voice && p.id !== me.id).map((p) => [p.id, p]));
     for (const id of [...this.links.keys()]) if (!all.has(id)) this.hang(id, false);
     for (const id of [...this.relays.keys()]) if (!all.has(id)) this.drop(id);
-    const through: string[] = [];
+    const through: string[] = [], guarded = !!store.state?.guarded;
     for (const [id, p] of all) {
       const link = this.links.get(id), far = Math.hypot(p.x - me.x, p.y - me.y), volume = hearing(me, p);
-      if (me.id < id) {
+      if (guarded) { if (link) this.hang(id, false); } else if (me.id < id) {
         if (link && far > HANG) this.hang(id, true);
         else if (!link && far < CALL && this.mayCall(id)) this.call(id);
       }
       const l = this.links.get(id), direct = l?.pc.connectionState === 'connected', r = this.relays.get(id);
       if (!direct && volume > 0) through.push(id);
-      if (r) r.gain.gain.value = direct || this.state.silenced.has(id) ? 0 : volume;
+      if (r) r.gain.gain.value = direct || store.muted.has(p.owner) ? 0 : volume;
       if (!l) continue;
-      l.audio.volume = this.state.silenced.has(id) ? 0 : volume;
+      l.audio.volume = store.muted.has(p.owner) ? 0 : volume;
       // En iPhone el volumen no se puede tocar: al menos calla a quien no se debería oír.
       l.audio.muted = l.audio.volume === 0;
       this.feed(l, volume > 0);
@@ -163,7 +162,7 @@ export class VoiceChat {
   /** Los pasos de una llamada van en fila. Si uno falla, se corta y se reintenta. */
   private run(id: string, l: Link, step: () => Promise<void>) { l.work = l.work.then(() => (this.links.get(id) === l ? step() : undefined)).catch(() => { if (this.links.get(id) === l) { this.hang(id, true); this.missed(id); } }); }
   private receive(from: string, m: VoiceSignal) {
-    if (this.state.status !== 'on' || !this.me || !this.store.players.some((p) => p.id === from)) return;
+    if (this.state.status !== 'on' || !this.me || this.store.state?.guarded || !this.store.players.some((p) => p.id === from)) return;
     if (m.kind === 'offer') {
       if (from > this.me) return;
       const l = this.link(from, m.n);

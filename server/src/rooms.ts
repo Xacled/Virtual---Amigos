@@ -79,11 +79,11 @@ export class Rooms {
   }
   private file(code: string) { return join(this.dir, `${code}.json`); }
 
-  async create(name: string, open = false): Promise<Room | null> {
+  async create(name: string, open = false, /** Código personal de quien la crea. */ token?: string): Promise<Room | null> {
     if (this.known.size >= MAX_ROOMS) return null;
     let code: string;
     do code = Array.from({ length: CODE_LENGTH }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join(''); while (this.known.has(code));
-    const room = Room.fresh(code, name, this.people, open);
+    const room = Room.fresh(code, name, this.people, open, token && ownerIn(code, token));
     this.known.add(code); this.open.set(code, Promise.resolve(room)); this.empty.set(code, Date.now());
     await this.save(room);
     return room;

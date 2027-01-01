@@ -95,7 +95,7 @@ function Game() {
     const p = store.players.find((x) => x.id === me); ui.set({ started: true, floor: p ? floorAt(p.x).id : 3, panel: null, ...(p && { avatar: { name: p.name, look: p.look } }) }); play('start');
   }, [me, store]);
   useEffect(() => { if (me && name && store.code) ui.set({ rooms: [{ code: store.code, name }, ...ui.state.rooms.filter((r) => r.code !== store.code)].slice(0, 4) }); }, [me, name, store]);
-  useEffect(() => { if (connection === 'missing' || connection === 'full' || connection === 'moved') ui.set({ started: false, panel: null }); }, [connection]);
+  useEffect(() => { if (connection === 'missing' || connection === 'full' || connection === 'moved' || connection === 'out') ui.set({ started: false, panel: null }); }, [connection]);
   useEffect(() => { document.title = name ? `${name} · LA OFI` : 'LA OFI'; }, [name]);
 
   const inside = hearsMusic(u.place);

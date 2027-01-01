@@ -9,7 +9,7 @@ import type { AvatarLook, ClientMessage, Dance, Emote, Facing, HomeId, Reaction,
 export const AVATAR_OPTIONS = { skin: 6, hair: 21, style: 40, outfit: 90, color: 28, pants: 43, extra: 56, shoes: 43, more: 22, gender: 3, build: 5, height: 11, mood: 8 } as const;
 /** Lo que vale cada opción que se sumó después para quien no la eligió: así, los personajes de antes quedan iguales. */
 export const AVATAR_DEFAULTS = { pants: 0, extra: 0, shoes: 0, more: 0, gender: 2, build: 2, height: 5, mood: 0 } as const satisfies Partial<AvatarLook>;
-export const MAX = { name: 16, title: 18, room: 24, say: 90, bio: 80 } as const;
+export const MAX = { name: 16, title: 18, room: 24, say: 90, bio: 80, /** Cuánta gente se puede silenciar en una sala. */ muted: 100 } as const;
 /** Código de sala: sin letras ni números que se confundan al leerlos o dictarlos. */
 export const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', CODE_LENGTH = 6;
 export const cleanCode = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -59,8 +59,9 @@ function spot(raw: unknown): Spot | null {
   return (level === 1 || level === 2) && [x, y].every((n) => typeof n === 'number' && Number.isInteger(n * 4) && n >= 0 && (n as number) < 50) && [0, 1, 2, 3].includes(turn as number) ? { level, x: x as number, y: y as number, turn: turn as Turn } : null;
 }
 
+/** La huella de una persona en una sala. */
+const isOwner = (v: unknown): v is string => typeof v === 'string' && /^[\w-]{1,32}$/.test(v), host = (v: unknown) => (isOwner(v) ? { home: v } : {});
 /** Valida un mensaje que llega de afuera. Devuelve null si no es válido. */
-const host = (v: unknown) => (typeof v === 'string' && /^[\w-]{1,32}$/.test(v) ? { home: v } : {});
 export function parseMessage(raw: unknown): ClientMessage | null {
   if (!raw || typeof raw !== 'object') return null;
   const m = raw as Record<string, unknown>;
@@ -86,6 +87,9 @@ export function parseMessage(raw: unknown): ClientMessage | null {
     case 'player.away': return typeof m.away === 'boolean' ? { type: 'player.away', away: m.away } : null;
     case 'player.pet': return m.pet === null || PETS.some((p) => p.id === m.pet) ? { type: 'player.pet', pet: m.pet as string | null } : null;
     case 'player.five': return playerId(m.id) ? { type: 'player.five', id: m.id } : null;
+    case 'player.mute': return Array.isArray(m.owners) && m.owners.length <= MAX.muted && m.owners.every(isOwner) ? { type: 'player.mute', owners: m.owners as string[] } : null;
+    case 'room.kick': return playerId(m.id) ? { type: 'room.kick', id: m.id } : null;
+    case 'room.pardon': return isOwner(m.owner) ? { type: 'room.pardon', owner: m.owner } : null;
     case 'player.invite': return playerId(m.id) ? { type: 'player.invite', id: m.id } : null;
     case 'player.answer': return playerId(m.id) && typeof m.yes === 'boolean' ? { type: 'player.answer', id: m.id, yes: m.yes } : null;
     case 'player.bio': return typeof m.text === 'string' ? { type: 'player.bio', text: cleanText(m.text, MAX.bio) } : null;

@@ -531,3 +531,31 @@ test('saltar la única canción guardada para la música; si termina sola, se re
   go({ type: 'music.request', id }, 10); go({ type: 'music.next', id, startedAt: 10 }, 20); assert.deepEqual(r.state.lounge.video, { id, startedAt: 20 });
   go({ type: 'music.skip', id, startedAt: 20, yes: true }, 30); r.drainState(30); assert.equal(r.state.lounge.video, null); assert.equal(r.state.playlist.length, 1);
 });
+test('silenciar: no le llega lo que escribe ni su voz, y el otro no se entera', () => {
+  const r = make(); for (const id of ['a', 'b', 'c']) { enter(r, id, PISTA); r.handle(id, { type: 'player.voice', voice: 'open' }, 0, 0); } r.drainMail();
+  assert.equal(r.handle('a', parseMessage({ type: 'player.mute', owners: ['o-b', 'o-a'] }) as Parameters<Room['handle']>[1], 0, 0), null);
+  r.handle('b', { type: 'player.say', text: 'hola' }, 0, 0); const mail = r.drainMail().filter((x) => x.m.type === 'chat').map((x) => x.to); assert.deepEqual(mail, ['b', 'c']);
+  assert.ok(!r.hears('b', 'a')); assert.ok(r.hears('a', 'b')); assert.ok(r.hears('c', 'a'));
+  assert.match(r.handle('b', { type: 'player.invite', id: 'a' }, 0, 0)!, /no quiere bailar/); assert.ok(r.drainMail().every((x) => x.to !== 'a'));
+  r.handle('b', { type: 'player.five', id: 'a' }, 0, 0); assert.ok(r.drainMail().every((x) => x.to !== 'a')); assert.notEqual(r.list().find((p) => p.id === 'a')!.emote, 'five');
+  assert.ok(!JSON.stringify(r.list()).includes('mutes'), 'a quién silencia cada uno no se cuenta');
+  r.handle('a', { type: 'player.mute', owners: [] }, 0, 0); assert.ok(r.hears('b', 'a')); assert.equal(parseMessage({ type: 'player.mute', owners: [1] }), null); assert.equal(parseMessage({ type: 'player.mute', owners: Array(101).fill('x') }), null);
+});
+test('quien creó la sala puede sacar a alguien, y nadie más; no vuelve hasta que lo perdonen', () => {
+  const people = new People(), r = Room.fresh('ABC234', 'Prueba', people, true, 'o-a'), act = (id: string, m: unknown) => r.handle(id, parseMessage(m) as Parameters<Room['handle']>[1], 0, 0); for (const id of ['a', 'b', 'c']) enter(r, id);
+  act('b', { type: 'desk.claim', desk: 'qa', title: 'x' }); assert.equal(r.state.desks.length, 1);
+  for (const m of [{ type: 'room.kick', id: 'a' }, { type: 'room.pardon', owner: 'o-b' }, { type: 'room.open', open: false }, { type: 'room.rename', name: 'mía' }]) assert.match(act('b', m)!, /Solo quien creó/); assert.equal(r.size, 3); assert.equal(r.state.name, 'Prueba');
+  assert.equal(act('a', { type: 'room.kick', id: 'a' }), null); assert.equal(r.size, 3); r.drainMail();
+  assert.equal(act('a', { type: 'room.kick', id: 'b' }), null); assert.deepEqual(r.drainLeaving(), ['b']); assert.ok(!r.has('b')); assert.equal(r.state.desks.length, 0); assert.match(enter(r, 'b')!, /te sacó/);
+  const outs = r.drainMail().filter((x) => x.m.type === 'outs'); assert.deepEqual(outs, [{ to: 'a', m: { type: 'outs', outs: [{ owner: 'o-b', name: 'b' }] } }]); assert.ok(!JSON.stringify(r.state).includes('o-b'));
+  const again = new Room(JSON.parse(JSON.stringify(r.save())), people); assert.equal(again.state.host, 'o-a'); assert.ok(again.isOut('o-b'), 'se recuerda al reiniciar');
+  act('a', { type: 'room.pardon', owner: 'o-b' }); assert.equal(enter(r, 'b'), null);
+  // Las salas de antes no saben quién las creó: todo sigue como estaba, y no se puede sacar a nadie
+  const old = make(); enter(old, 'a'); enter(old, 'b'); assert.equal(old.handle('b', { type: 'room.rename', name: 'otra' }, 0, 0), null); assert.match(old.handle('a', { type: 'room.kick', id: 'b' }, 0, 0)!, /Solo/);
+});
+test('la voz va directo solo en las salas que nunca estuvieron en la lista', () => {
+  const r = make(); for (const id of ['a', 'b']) { enter(r, id); r.handle(id, { type: 'player.voice', voice: 'open' }, 0, 0); }
+  assert.ok(r.canCall('a', 'b')); r.handle('a', { type: 'room.open', open: true }, 0, 0); assert.ok(!r.canCall('a', 'b')); assert.ok(r.hears('a', 'b'));
+  r.handle('b', { type: 'room.open', open: false }, 0, 0); assert.ok(!r.canCall('a', 'b'), 'sacarla de la lista no desprotege a nadie'); assert.ok(new Room(r.save()).state.guarded);
+  assert.ok(new Room({ code: 'ABC234', name: 'x', open: true, desks: [], playlist: [] }).state.guarded, 'las que ya estaban en la lista también');
+});

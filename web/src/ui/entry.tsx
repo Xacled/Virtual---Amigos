@@ -21,7 +21,7 @@ export function Entry() {
   if (connection === 'idle') return <Lobby onEdit={() => setEdit(true)} />;
   if (here && connection === 'online' && !store.entering) return <EnterRoom onEdit={() => setEdit(true)} />;
   return <Frame><div className="box entry">
-    <p>{{ missing: `No existe ninguna sala con el código ${store.code}.`, full: 'La sala está llena. Prueba en un rato.', moved: 'Entraste a esta sala desde otra pestaña u otro dispositivo.', offline: 'Sin conexión. Reconectando...', connecting: 'Abriendo la sala...', online: 'Entrando...' }[connection]}</p>
+    <p>{{ missing: `No existe ninguna sala con el código ${store.code}.`, full: 'La sala está llena. Prueba en un rato.', out: 'Quien creó esta sala te sacó de ella.', moved: 'Entraste a esta sala desde otra pestaña u otro dispositivo.', offline: 'Sin conexión. Reconectando...', connecting: 'Abriendo la sala...', online: 'Entrando...' }[connection]}</p>
     {connection === 'moved' && <Button tone="main" onClick={() => store.resume()}>Seguir aquí</Button>}
     <Button onClick={() => store.close()}>Volver al inicio</Button>
   </div></Frame>;
@@ -66,7 +66,7 @@ function Lobby({ onEdit }: { onEdit: () => void }) {
   const [name, setName] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [open, setOpen] = useState(true);
   const create = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true); setError('');
-    try { store.open(await createRoom(name, open), true); } catch (x) { setError((x as Error).message); setBusy(false); }
+    try { store.open(await createRoom(name, open, store.key), true); } catch (x) { setError((x as Error).message); setBusy(false); }
   };
   return <Frame>
     <div className="box who-am-i"><Mine onEdit={onEdit} /><Account /></div>

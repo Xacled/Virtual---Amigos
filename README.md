@@ -8,6 +8,8 @@ Hecho con React, TypeScript, Vite, Phaser 3, Node y WebSockets. Sin base de dato
 
 **Casas.** Cada persona puede tener una, y es la misma en todas las salas: se guarda con su personaje (`Profile.house`), con sus muebles. Varias personas pueden comprar el mismo modelo; en la puerta se elige a la de quién entrar, y por dentro cada una es aparte (`Player.home`). Se puede visitar a quienes están en la sala, si no cerraron con llave.
 
+**Salas públicas.** En una sala que está o estuvo en la lista (`guarded`) la voz pasa siempre por el servidor, para que nadie vea la dirección de otro. Cualquiera puede silenciar a una persona, y quien creó la sala (`host`) puede sacarla.
+
 ¿Querés mejorarlo? Empezá por [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Jugar

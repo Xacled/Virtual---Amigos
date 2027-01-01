@@ -9,7 +9,7 @@ import { ANCHOA, BAG, CATCHES, CLOTHES, COINS, DROPS, FISHING, INVITE, STALLS, T
 import { People, slim } from './people';
 import { CITY, CITY_THINGS } from './city';
 import { DISCO_FLOOR, venueOpen } from './locales';
-import type { Work, ClientMessage, Facing, HomeClaim, HomeId, House, Task, Order, Placed, Player, Profile, Request, RoomCommand, RoomState, ServerMessage, WorkMessage } from './types';
+import type { Work, ClientMessage, Facing, HomeClaim, HomeId, House, Task, Order, Placed, Player, Outcast, Profile, Request, RoomCommand, RoomState, ServerMessage, WorkMessage } from './types';
 import { youtubeId } from './youtube';
 import { hearing } from './voice';
 
@@ -17,7 +17,7 @@ import { hearing } from './voice';
 export const MAX_PLAYERS = DESKS.length;
 const carries = (job: Player['job']) => job === 'order' || job === 'serve';
 const FISH_SPOT = CITY_THINGS.find((t) => t.kind === 'fish')!, SHOP = CITY_THINGS.find((t) => t.kind === 'shop')!;
-const MAX_SONGS = 50, WAVE_MS = 1600;
+const MAX_SONGS = 50, /** A cuántos se recuerda que sacaron de una sala. */ MAX_OUTS = 200, WAVE_MS = 1600;
 /** Cuántos pedidos puede tener cada uno en la cola, y hasta cuánta gente se salta sin votar. */
 export const MAX_REQUESTS = 5, FREE_SKIP = 3;
 /** Se empieza en la Plaza Central. */
@@ -29,9 +29,9 @@ const START = { x: CITY + 44.5, y: 40.8 };
 const CHAT_BURST = 5, CHAT_MS = 1500;
 /** Un mensaje largo queda más tiempo a la vista. */
 const bubbleMs = (text: string) => 3500 + text.length * 60;
-type Live = Player & { bubbleUntil: number; emoteUntil: number; /** Cuándo pica, o hasta cuándo se puede tirar. */ biteAt: number; treatUntil: number; /** La tarea que tiene en la pantalla, y desde cuándo. */ task: (Task & { from: number }) | null; /** Tomó café: la próxima tarea dura más. */ fresh: boolean; /** Clave de su ficha: secreta. */ card: string; /** Hasta qué cambio de su ficha sabe. */ rev: number };
+type Live = Player & { bubbleUntil: number; emoteUntil: number; /** Cuándo pica, o hasta cuándo se puede tirar. */ biteAt: number; treatUntil: number; /** La tarea que tiene en la pantalla, y desde cuándo. */ task: (Task & { from: number }) | null; /** Tomó café: la próxima tarea dura más. */ fresh: boolean; /** Clave de su ficha: secreta. */ card: string; /** A quiénes silenció, por su huella. */ mutes: Set<string>; /** Hasta qué cambio de su ficha sabe. */ rev: number };
 /** Las salas guardadas antes de que existiera el cine no traen `films`. Las de antes traen `homes`: ahora la casa va con cada persona. */
-export type SavedRoom = Pick<RoomState, 'code' | 'name' | 'desks' | 'playlist'> & Partial<Pick<RoomState, 'open' | 'films' | 'record' | 'homes' | 'project'>>;
+export type SavedRoom = Pick<RoomState, 'code' | 'name' | 'desks' | 'playlist'> & Partial<Pick<RoomState, 'open' | 'films' | 'record' | 'homes' | 'project' | 'host' | 'guarded'>> & { outs?: Outcast[] };
 const TOO_FAST = 'Espera un poco para volver a escribir';
 type Action = Exclude<ClientMessage, { type: 'player.join' | 'player.recall' | 'voice.signal' }>;
 
@@ -62,13 +62,26 @@ export class Room {
   /** Se cambia en las pruebas. */
   random = Math.random;
 
-  constructor(saved: SavedRoom, private people = new People()) { this.state = { films: [], record: null, ...structuredClone(saved), homes: [], lounge: { video: null, by: null, queue: [], votes: [], need: 1 }, cinema: null }; }
-  static fresh(code: string, name: string, people?: People, open = false): Room { return new Room({ code, name, open, desks: [], playlist: [] }, people); }
-  save(): SavedRoom { const { code, name, open = false, desks, playlist, films, record, project } = this.state; return structuredClone({ code, name, open, desks, playlist, films, record, ...(project && { project }) }); }
+  /** A quiénes sacó quien creó la sala: no vuelven a entrar hasta que los perdone. */
+  private outs: Outcast[];
+  /** Los recién sacados: falta cortarles la conexión. */
+  private leaving: string[] = [];
+
+  constructor(saved: SavedRoom, private people = new People()) {
+    const { outs = [], ...rest } = structuredClone(saved); this.outs = outs;
+    this.state = { films: [], record: null, ...rest, ...((saved.guarded || saved.open) && { guarded: true }), homes: [], lounge: { video: null, by: null, queue: [], votes: [], need: 1 }, cinema: null };
+  }
+  static fresh(code: string, name: string, people?: People, open = false, host?: string): Room { return new Room({ code, name, open, desks: [], playlist: [], ...(host && { host }) }, people); }
+  save(): SavedRoom { const { code, name, open = false, desks, playlist, films, record, project, host, guarded } = this.state; return structuredClone({ code, name, open, desks, playlist, films, record, ...(project && { project }), ...(host && { host }), ...(guarded && { guarded }), ...(this.outs.length && { outs: this.outs }) }); }
+  /** Lo sacaron y no puede volver a entrar. */
+  isOut(owner: string) { return this.outs.some((o) => o.owner === owner); }
+  /** Los que hay que desconectar porque los sacaron. */
+  drainLeaving() { const all = this.leaving; this.leaving = []; return all; }
+  private tellOuts() { for (const p of this.players.values()) if (p.owner === this.state.host) this.mail.push({ to: p.id, m: { type: 'outs', outs: this.outs } }); }
 
   get size() { return this.players.size; }
   has(id: string) { return this.players.has(id); }
-  list(): Player[] { return [...this.players.values()].map(({ bubbleUntil: _b, emoteUntil: _e, biteAt: _t, treatUntil: _u, task: _k, fresh: _f, card: _c, rev: _r, ...p }) => p); }
+  list(): Player[] { return [...this.players.values()].map(({ bubbleUntil: _b, emoteUntil: _e, biteAt: _t, treatUntil: _u, task: _k, fresh: _f, card: _c, rev: _r, mutes: _m, ...p }) => p); }
   /** La lista completa si alguien cambió. */
   drainPlayers(now: number): Player[] | null {
     for (const p of this.players.values()) {
@@ -141,6 +154,7 @@ export class Room {
   /** Devuelve el motivo si no se pudo. Volver a entrar sirve para cambiar de aspecto sin moverse. owner es su huella en esta sala; key, la clave de su ficha. */
   join(id: string, m: Extract<ClientMessage, { type: 'player.join' }>, owner: string, now: number, date = Date.now(), key = owner): string | null {
     const old = this.players.get(id);
+    if (this.isOut(owner)) return 'Quien creó la sala te sacó de ella';
     if (!old && this.players.size >= MAX_PLAYERS) return 'La sala está llena';
     const card = this.people.ensure(key, m.name, m.look, date), born = !card.day;
     const look = wearable(m.look, card.wardrobe);
@@ -150,7 +164,7 @@ export class Room {
     else {
       this.people.enter(key); if (card.house?.items) { const items = refit(card.house.home, card.house.items.filter((i) => PIECES[i.kind])); if (items.length !== card.house.items.length || items.some((i, n) => i !== card.house!.items![n])) card.house = { ...card.house, items }; }
       // Primero entra, para que su propia casa ya cuente si tiene que volver a aparecer adentro.
-      this.players.set(id, { id, name: m.name, look, owner, ...START, home: null, facing: 'down', moving: false, seat: null, emote: 'wave', bubble: null, voice: null, job: this.carried(owner), bubbleUntil: 0, emoteUntil: now + WAVE_MS, biteAt: 0, treat: null, treatUntil: 0, task: null, fresh: false, card: key, rev: -1 });
+      this.players.set(id, { id, name: m.name, look, owner, ...START, home: null, facing: 'down', moving: false, seat: null, emote: 'wave', bubble: null, voice: null, job: this.carried(owner), bubbleUntil: 0, emoteUntil: now + WAVE_MS, biteAt: 0, treat: null, treatUntil: 0, task: null, fresh: false, card: key, rev: -1, mutes: new Set() }); if (owner === this.state.host) this.tellOuts();
       this.sync(); const inside = homeAt(m.x ?? 0), host = inside ? this.hostIn(inside.id, m.home) : null;
       if (m.x !== undefined && m.y !== undefined && this.free(m.x, m.y, host) && !(inside && this.shut(inside.id, host, owner))) Object.assign(this.players.get(id)!, { x: m.x, y: m.y, home: host });
     }
@@ -179,8 +193,10 @@ export class Room {
   }
   /** Solo se conectan por voz dos personas que la prendieron. */
   canTalk(a: string, b: string) { return a !== b && !!this.players.get(a)?.voice && !!this.players.get(b)?.voice; }
-  /** La voz que pasa por el servidor solo le llega a quien la escucharía. */
-  hears(from: string, to: string) { return this.canTalk(from, to) && hearing(this.players.get(from)!, this.players.get(to)!) > 0; }
+  /** Pueden hablarse directo, de un navegador al otro. Así cada uno puede ver la dirección del otro: donde puede haber desconocidos, no. */
+  canCall(a: string, b: string) { return !this.state.guarded && this.canTalk(a, b); }
+  /** La voz que pasa por el servidor solo le llega a quien la escucharía y no silenció a esa persona. */
+  hears(from: string, to: string) { return this.canTalk(from, to) && !this.players.get(to)!.mutes.has(this.players.get(from)!.owner) && hearing(this.players.get(from)!, this.players.get(to)!) > 0; }
   leave(id: string) { const p = this.players.get(id); if (!p) return; this.part(p); this.invites.delete(id); this.chatty.delete(id); this.players.delete(id); this.people.exit(p.card); this.moved = true; this.sync(); }
 
   /** Aplica lo que hace alguien que ya entró. now es un reloj parejo; date, la hora real. */
@@ -220,6 +236,7 @@ export class Room {
         // En pareja, si uno cambia de baile el otro lo sigue.
         else { const q = p.duo && this.players.get(p.duo); if (q && isDance(q.emote)) q.emote = m.emote; }
         break;
+      case 'player.mute': p.mutes = new Set(m.owners); p.mutes.delete(p.owner); return null;
       case 'player.away': p.away = m.away; break;
       case 'player.pet': {
         const q = m.pet && [...this.players.values()].find((x) => x !== p && x.pet === m.pet); if (q) return `${PETS.find((x) => x.id === m.pet)!.name} ya está siguiendo a ${q.name}`;
@@ -231,8 +248,8 @@ export class Room {
         if (apart(p, q) || Math.hypot(q.x - p.x, q.y - p.y) > 3) return `${q.name} está lejos`;
         const dx = q.x - p.x, dy = q.y - p.y, [mine, yours]: [Facing, Facing] = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? ['right', 'left'] : ['left', 'right']) : dy > 0 ? ['down', 'up'] : ['up', 'down'];
         // Al otro no se le corta lo que está haciendo: solo se entera.
-        const busy = !!q.duo || isDance(q.emote) || q.emote === 'laptop' || q.moving || q.job === 'fish' || q.job === 'bite';
-        if (busy) this.tell(q, `${p.name} te quiso chocar los cinco`);
+        const quiet = q.mutes.has(p.owner), busy = quiet || !!q.duo || isDance(q.emote) || q.emote === 'laptop' || q.moving || q.job === 'fish' || q.job === 'bite';
+        if (busy && !quiet) this.tell(q, `${p.name} te quiso chocar los cinco`);
         this.part(p);
         for (const [who, facing] of busy ? [[p, mine]] as const : [[p, mine], [q, yours]] as const) { who.emote = 'five'; who.emoteUntil = now + WAVE_MS; if (who.seat === null) who.facing = facing; }
         break;
@@ -241,6 +258,8 @@ export class Room {
         const q = this.players.get(m.id), old = this.invites.get(m.id), mine = this.invites.get(p.id);
         if (!q || q === p || p.duo === q.id) return null;
         if (!inDisco(p) || !inDisco(q)) return 'Para bailar juntos tienen que estar en la discoteca';
+        // Quien te silenció no se entera, y desde acá parece un no cualquiera.
+        if (q.mutes.has(p.owner)) return `${q.name} ahora no quiere bailar`;
         // Si justo te había invitado, es un sí.
         if (mine?.from === q.id && !mine.no && now <= mine.until) { this.invites.delete(p.id); return this.pair(q, p); }
         if (old && now <= old.until) return old.no ? `${q.name} ahora no quiere bailar` : old.from === p.id ? `Ya invitaste a ${q.name}` : `A ${q.name} ya lo están invitando`;
@@ -460,7 +479,7 @@ export class Room {
   private say(p: Live, text: string, now: number, date: number) {
     p.bubble = text; p.bubbleUntil = now + bubbleMs(text);
     const line = { id: ++this.line, name: p.name, text, at: date };
-    for (const to of this.players.keys()) this.mail.push({ to, m: { type: 'chat', line } });
+    for (const [to, q] of this.players) if (!q.mutes.has(p.owner)) this.mail.push({ to, m: { type: 'chat', line } });
     this.moved = true;
   }
   private hearsMusic(p: Live) { return playsMusic(roomAt(p.x, p.y)?.id); }
@@ -488,9 +507,21 @@ export class Room {
   private command(p: Live, c: RoomCommand, date: number): string | null {
     const s = this.state;
     if ((c.type === 'music.request' || c.type === 'music.cancel' || c.type === 'music.skip') && !this.hearsMusic(p)) return 'Entra a la discoteca o al Salón de Fiestas para manejar la música';
+    const boss = s.host === p.owner;
+    if ((c.type === 'room.rename' || c.type === 'room.open') && s.host && !boss) return 'Solo quien creó la sala puede cambiar eso';
+    if ((c.type === 'room.kick' || c.type === 'room.pardon') && !boss) return 'Solo quien creó la sala puede hacer eso';
     switch (c.type) {
       case 'room.rename': s.name = c.name; break;
-      case 'room.open': s.open = c.open; break;
+      // Una vez que estuvo en la lista, puede haber quedado cualquiera adentro: la voz sigue protegida.
+      case 'room.open': s.open = c.open; if (c.open) s.guarded = true; break;
+      case 'room.kick': {
+        const q = this.players.get(c.id); if (!q || q.owner === p.owner) return null; const { owner, name } = q;
+        this.outs = [...this.outs.filter((o) => o.owner !== owner), { owner, name }].slice(-MAX_OUTS);
+        for (const x of [...this.players.values()]) if (x.owner === owner) { this.leaving.push(x.id); this.leave(x.id); }
+        s.desks = s.desks.filter((d) => d.owner !== owner); s.lounge = { ...s.lounge, queue: s.lounge.queue.filter((r) => r.owner !== owner) };
+        this.tell(p, `Sacaste a ${name} de la sala`); this.tellOuts(); break;
+      }
+      case 'room.pardon': this.outs = this.outs.filter((o) => o.owner !== c.owner); this.tellOuts(); break;
       case 'desk.claim': {
         const taken = s.desks.find((d) => d.desk === c.desk);
         if (taken && taken.owner !== p.owner) return `Ese es el puesto de ${taken.name}`;

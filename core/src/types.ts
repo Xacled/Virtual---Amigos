@@ -55,6 +55,10 @@ export interface RoomState {
   name: string;
   /** Sale en la lista de salas disponibles. Si no, se entra solo con el código. */
   open?: boolean;
+  /** La huella de quien la creó: puede sacar gente, y decide el nombre y si va en la lista. Las salas de antes no lo saben. */
+  host?: string;
+  /** Está o estuvo en la lista: puede haber desconocidos, y la voz pasa siempre por el servidor para que nadie vea la dirección de otro. */
+  guarded?: boolean;
   desks: DeskClaim[];
   homes: HomeClaim[];
   lounge: Lounge;
@@ -166,6 +170,8 @@ export type PlayerMessage =
   | { type: 'player.emote'; emote: Emote | null; /** Con 'sip': lo que se sirvió gratis. */ item?: string }
   | { type: 'player.say'; text: string }
   /** Chocar los cinco con alguien que está cerca. */
+  /** La lista entera de quienes silenció, por su huella: no le llega lo que escriben ni su voz. */
+  | { type: 'player.mute'; owners: string[] }
   | { type: 'player.five'; id: string }
   /** Invitar a bailar a alguien que también está en la discoteca, y contestarle. */
   | { type: 'player.invite'; id: string }
@@ -201,7 +207,11 @@ export type WorkMessage =
   | { type: 'work.treat'; item: string; to?: string }
   /** Darle a un amigo que esté cerca algo de la mochila, o monedas. */
   | { type: 'work.gift'; to: string; item: string } | { type: 'work.gift'; to: string; coins: number };
+/** Alguien a quien sacaron de la sala. */
+export interface Outcast { owner: string; name: string }
 export type RoomCommand =
+  /** Solo para quien creó la sala: sacar a alguien, y dejarlo volver. */
+  | { type: 'room.kick'; id: string } | { type: 'room.pardon'; owner: string }
   | { type: 'room.rename'; name: string } | { type: 'room.open'; open: boolean }
   | { type: 'desk.claim'; desk: string; title: string }
   | { type: 'desk.leave' }
@@ -255,6 +265,8 @@ export type ServerMessage =
   /** Aceptaron: tu lugar en la pista y hacia dónde mirar. */
   | { type: 'duo'; x: number; y: number; facing: Facing }
   | { type: 'voice.signal'; from: string; data: VoiceSignal }
+  /** A quiénes sacó. Solo le llega a quien creó la sala. */
+  | { type: 'outs'; outs: Outcast[] }
   | { type: 'rejected'; reason: string }
   /** Se corta a propósito, y por qué. Va como mensaje porque algunos servicios (Render) no dejan pasar el código del cierre. */
   | { type: 'bye'; code: number };

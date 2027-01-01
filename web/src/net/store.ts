@@ -1,8 +1,8 @@
-import { type Card, type AvatarLook, type BallState, CODE_CHARS, type ChatLine, type ClientMessage, type Facing, type DoorId, type FloorId, type Me, type OpenRoom, type Order, type Task, type Player, type Profile, type RoomState, type ServerMessage, type VoiceMode, type VoiceSignal, type HomeClaim, cleanCode, floorAt, homeAt } from '@la-ofi/core';
+import { type Card, type AvatarLook, type BallState, CODE_CHARS, type ChatLine, type ClientMessage, type Facing, type DoorId, type FloorId, type Me, type OpenRoom, type Order, type Task, type Player, type Profile, type RoomState, type ServerMessage, type VoiceMode, type VoiceSignal, type HomeClaim, MAX, type Outcast, cleanCode, floorAt, homeAt } from '@la-ofi/core';
 import { human, useCheck } from './humano';
 
 /** idle = todavía no elegiste sala. missing y full no se reintentan. */
-export type Connection = 'idle' | 'connecting' | 'online' | 'offline' | 'missing' | 'full' | 'moved';
+export type Connection = 'idle' | 'connecting' | 'online' | 'offline' | 'missing' | 'full' | 'moved' | 'out';
 /** Quién está y en qué piso. Cambia mucho menos que las posiciones, así la interfaz no se redibuja a cada paso. */
 export interface Person { id: string; name: string; look: AvatarLook; owner: string; floor: FloorId; seated: boolean; voice: VoiceMode | null; away: boolean }
 
@@ -20,6 +20,8 @@ function typedKey(raw: string): string | null {
   return /^[0-9a-f]{36}$/i.test(v) ? v.toLowerCase() : v.length === 16 ? grouped(v.toUpperCase()) : null;
 }
 
+const MUTED = 'la-ofi-callados';
+const savedMuted = (): string[] => { try { const s = JSON.parse(localStorage.getItem(MUTED) ?? '[]'); return Array.isArray(s) ? s : []; } catch { return []; } };
 const CHAT = 'la-ofi-chat', CHAT_LINES = 300;
 function savedChat(code: string): ChatLine[] {
   try { const s = JSON.parse(sessionStorage.getItem(CHAT) ?? 'null'); return s?.code === code && Array.isArray(s.lines) ? s.lines : []; } catch { return []; }
@@ -40,6 +42,10 @@ export class RoomStore {
   me: string | null = null;
   /** Tu huella pública en esta sala. */
   owner: string | null = null;
+  /** A quiénes silenciaste, por su huella. Cada sala da otras, así que alcanza con una lista. */
+  muted: ReadonlySet<string> = new Set(savedMuted());
+  /** A quiénes sacaste de esta sala, si la creaste tú. */
+  outs: Outcast[] = [];
   rejection: { text: string; n: number } | null = null;
   /** Tu personaje, el mismo en todas las salas, y el pedido que llevás en esta. */
   profile: Profile | null = null;
@@ -162,7 +168,7 @@ export class RoomStore {
   close() {
     clearTimeout(this.timer);
     const ws = this.ws; this.ws = null; ws?.close();
-    Object.assign(this, { state: null, chat: [], connection: 'idle', code: null, players: [], people: [], me: null, owner: null, wanted: null, spot: null, visit: null, wish: null, peek: null, seat: null, rejection: null, retry: 500, order: null, task: null, away: false, recoverError: '', gain: null, invite: null, card: null });
+    Object.assign(this, { state: null, chat: [], connection: 'idle', code: null, players: [], people: [], me: null, owner: null, wanted: null, spot: null, visit: null, wish: null, peek: null, seat: null, rejection: null, retry: 500, order: null, task: null, away: false, recoverError: '', gain: null, invite: null, card: null, outs: [] });
     history.replaceState(null, '', location.pathname); this.ping();
   }
   private dial() {
@@ -178,7 +184,7 @@ export class RoomStore {
     ws.onclose = (e) => { clearInterval(here); if (this.ws === ws) this.ended(e.code); };
   }
   private ended(code: number) {
-    this.connection = code === 4404 ? 'missing' : code === 4429 ? 'full' : code === 4409 ? 'moved' : 'offline'; if (this.connection === 'moved') this.me = null;
+    this.connection = code === 4404 ? 'missing' : code === 4429 ? 'full' : code === 4409 ? 'moved' : code === 4403 ? 'out' : 'offline'; if (this.connection === 'moved' || this.connection === 'out') this.me = null;
     if (this.connection === 'offline') { this.timer = window.setTimeout(() => this.dial(), this.retry); this.retry = Math.min(this.retry * 2, 8000); }
     this.ping();
   }
@@ -200,6 +206,14 @@ export class RoomStore {
     this.send(m);
   }
   answer(yes: boolean) { const i = this.invite; if (!i) return; this.invite = null; clearTimeout(this.inviteTimer); this.act({ type: 'player.answer', id: i.from, yes }); this.ping(); }
+  get isHost() { return !!this.owner && this.state?.host === this.owner; }
+  /** Deja de ver lo que escribe y de escuchar a esa persona, o la vuelve a escuchar. */
+  mute(owner: string) {
+    const s = new Set(this.muted); if (!s.delete(owner)) s.add(owner); this.muted = new Set([...s].slice(-MAX.muted));
+    try { localStorage.setItem(MUTED, JSON.stringify([...this.muted])); } catch { /* sin almacenamiento */ }
+    this.sendMuted(); this.setPlayers(this.players); this.ping();
+  }
+  private sendMuted() { this.send({ type: 'player.mute', owners: [...this.muted] }); }
   /** Ausente: el personaje se queda donde está, con el 💤, y la sala sigue abierta. */
   setAway(away: boolean) { if (away === this.away || !this.me) return; this.away = away; this.send({ type: 'player.away', away }); this.ping(); }
   notice(text: string) { this.rejection = { text, n: ++this.n }; this.ping(); }
@@ -220,6 +234,7 @@ export class RoomStore {
         const back = !this.me && this.seat !== null;
         this.me = this.you; this.owner = m.owner;
         if (back) this.send({ type: 'player.sit', seat: this.seat! });
+        if (this.muted.size) this.sendMuted();
         if (this.away) this.send({ type: 'player.away', away: true });
         break;
       }
@@ -231,6 +246,7 @@ export class RoomStore {
         if (this.visit && at && !m.homes.some((h) => h.owner === this.visit && h.home === at.id)) this.visit = null; else if (!had && mine && !this.visit && at?.id === mine.home) this.visit = mine.owner;
         break;
       }
+      case 'outs': this.outs = m.outs; break;
       case 'players': this.setPlayers(m.players); break;
       case 'some': { const by = new Map(m.players.map((p) => [p.id, p])); this.setPlayers(this.players.map((p) => by.get(p.id) ?? p)); break; }
       case 'moves': { const by = new Map(m.moves.map((s) => [s[0], s])); this.setPlayers(this.players.map((p) => { const s = by.get(p.id); return s ? { ...p, x: s[1], y: s[2], facing: s[3], moving: s[4] > 0, run: s[4] > 1 } : p; })); break; }
@@ -247,7 +263,7 @@ export class RoomStore {
     this.ping();
   }
   private setPlayers(players: Player[]) {
-    this.players = players;
+    this.players = players = this.muted.size ? players.map((p) => (p.bubble && this.muted.has(p.owner) ? { ...p, bubble: null } : p)) : players;
     const people = players.map(({ id, name, look, owner, x, seat, voice, away }): Person => ({ id, name, look, owner, floor: floorAt(x).id, seated: seat !== null, voice, away: !!away }));
     if (this.invite && !players.some((p) => p.id === this.invite!.from)) this.invite = null;
     if (JSON.stringify(people) !== JSON.stringify(this.people)) this.people = people;
@@ -266,9 +282,9 @@ export async function openRooms(): Promise<OpenRoom[] | null> {
   try { const res = await fetch('/api/rooms', { cache: 'no-store' }); return res.ok ? ((await res.json()) as { rooms: OpenRoom[] }).rooms : null; } catch { return null; }
 }
 /** Pide una sala nueva y devuelve su código. */
-export async function createRoom(name: string, open: boolean): Promise<string> {
+export async function createRoom(name: string, open: boolean, token: string): Promise<string> {
   const pass = await human(); let res: Response;
-  try { res = await fetch('/api/rooms', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, open, human: pass }) }); } catch { throw new Error('No hay conexión con el juego. Revisa que esté encendido.'); }
+  try { res = await fetch('/api/rooms', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, open, token, human: pass }) }); } catch { throw new Error('No hay conexión con el juego. Revisa que esté encendido.'); }
   const body = (await res.json().catch(() => ({}))) as { code?: string; error?: string };
   if (!body.code) throw new Error(body.error ?? 'No se pudo crear la sala. Prueba de nuevo.');
   return body.code;

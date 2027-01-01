@@ -20,7 +20,7 @@ export function FriendsPanel() {
     <h3>En la sala <small>{people.length} de {MAX_PLAYERS}</small></h3>
     {people.map((p) => { const desk = room.desks.find((d) => d.owner === p.owner); return (
       <button key={p.id} type="button" className="slot agent-row" onClick={() => { play('click'); if (p.id === me) ui.open('bag'); else ui.openFriend(p.id); }}>
-        <span className="face"><Face look={p.look} /></span><span className="grow"><b>{p.name}</b><small>{p.away && 'Ausente. '}{where(p.id)}{desk && `. ${desk.title}`}</small></span>{p.id === me && <Tag tone="gold">Tú</Tag>}
+        <span className="face"><Face look={p.look} /></span><span className="grow"><b>{p.name}</b><small>{p.away && 'Ausente. '}{where(p.id)}{desk && `. ${desk.title}`}</small></span>{p.owner === room.host && <Tag tone="calm">Creó la sala</Tag>}{p.id === me && <Tag tone="gold">Tú</Tag>}
       </button>); })}
     <Button className="wide" onClick={() => { play('click'); ui.open('voice'); }}>Opciones de voz</Button>
     <h3>Invitar</h3>
@@ -140,12 +140,12 @@ export function ChatPanel() {
 }
 
 export function VoicePanel() {
-  const { voice, status, muted, deaf, error, talking, silenced } = useVoice(), people = usePeople(), me = useFrom((s) => s.me), inside = people.filter((p) => p.voice);
+  const { voice, status, muted, deaf, error, talking } = useVoice(), store = useStore(), silenced = useFrom((s) => s.muted), guarded = useFrom((s) => !!s.state?.guarded), people = usePeople(), me = useFrom((s) => s.me), inside = people.filter((p) => p.voice);
   return <Window title="Voz">
     {status !== 'on' ? <>
       <p>Se escucha a los que están cerca.</p>
       <Button tone="main" className="wide" disabled={status === 'asking'} onClick={() => void voice.join()}>{status === 'asking' ? 'Esperando el permiso...' : 'Entrar a la voz'}</Button>
-      <p className="dim">Quienes hablen contigo podrían ver tu dirección de internet (IP). Úsala solo con gente de confianza.</p>
+      <p className="dim">{guarded ? 'En esta sala la voz pasa por el servidor del juego: nadie ve tu dirección de internet (IP).' : 'Quienes hablen contigo podrían ver tu dirección de internet (IP). Úsala solo con gente de confianza.'}</p>
     </> : <>
       {error && <p className="note">{error}</p>}
       <div className="slot form">{deaf ? <Button tone="main" onClick={() => { voice.leave(); void voice.join(); }}>Probar el micrófono otra vez</Button> : <Button tone={muted ? 'main' : 'plain'} onClick={() => voice.mute(!muted)}>{muted ? 'Encender el micrófono' : 'Apagar el micrófono'}</Button>}<Button tone="bad" onClick={() => voice.leave()}>Salir de la voz</Button></div>
@@ -154,8 +154,8 @@ export function VoicePanel() {
     {!inside.length && <p className="empty">No hay nadie.</p>}
     {inside.map((p) => <div key={p.id} className="slot agent-row">
       <span className="face"><Face look={p.look} /></span>
-      <span className="grow"><b>{p.name}</b><small>{talking.has(p.id) ? 'Hablando' : p.voice === 'muted' ? 'Micrófono apagado' : 'En silencio'}</small></span>
-      {p.id === me ? <Tag tone="gold">Tú</Tag> : status === 'on' && <Button aria-pressed={silenced.has(p.id)} onClick={() => voice.silence(p.id)}>{silenced.has(p.id) ? 'Callado' : 'Callar'}</Button>}
+      <span className="grow"><b>{p.name}</b><small>{silenced.has(p.owner) ? 'Silenciaste a esta persona' : talking.has(p.id) ? 'Hablando' : p.voice === 'muted' ? 'Micrófono apagado' : 'En silencio'}</small></span>
+      {p.id === me ? <Tag tone="gold">Tú</Tag> : status === 'on' && <Button aria-pressed={silenced.has(p.owner)} onClick={() => store.mute(p.owner)}>{silenced.has(p.owner) ? 'Escuchar' : 'Silenciar'}</Button>}
     </div>)}
     {status === 'on' && inside.length < 2 && <p className="dim">Tus amigos también tienen que entrar a la voz.</p>}
   </Window>;
@@ -166,7 +166,7 @@ export const AvatarPanel = () => <div className="title over skin"><Creator title
 /** A cuánto va de verdad ahora. */
 function Pace() { const [n, set] = useState(pace.now); useEffect(() => { const t = setInterval(() => set(pace.now), 1000); return () => clearInterval(t); }, []); return n ? <small>Ahora va a {n}. Con 30 se ve menos suave, pero gasta menos batería.</small> : null; }
 export function SettingsPanel() {
-  const doors = useFrom((s) => s.doors.length);
+  const doors = useFrom((s) => s.doors.length), outs = useFrom((s) => s.outs), free = useFrom((s) => !s.state?.host || s.isHost);
   const room = useRoom(), store = useStore(), u = useUi(), [name, setName] = useState(room.name), step = SIZES.indexOf(u.size);
   const resize = (n: number) => { play('click'); ui.set({ size: SIZES[step + n] }); };
   return <Window title="Ajustes">
@@ -178,11 +178,12 @@ export function SettingsPanel() {
     <Toggle label="Sombras y reflejos" on={u.fx} set={(fx) => ui.set({ fx })} />
     <fieldset className="slot"><legend>Iluminación</legend>{([['cycle', 'Según la hora'], ['day', 'Día'], ['night', 'Noche']] as [LightMode, string][]).map(([k, t]) => <Button key={k} aria-pressed={u.light === k} onClick={() => ui.set({ light: k })}>{t}</Button>)}</fieldset>
     <h3>Sala</h3>
-    <form className="slot form" onSubmit={(e) => { e.preventDefault(); if (name.trim()) store.act({ type: 'room.rename', name }); }}>
+    {free ? <><form className="slot form" onSubmit={(e) => { e.preventDefault(); if (name.trim()) store.act({ type: 'room.rename', name }); }}>
       <label htmlFor="c-name">Nombre de la sala</label>
       <div className="line"><input id="c-name" className="grow" value={name} maxLength={MAX.room} onChange={(e) => setName(e.target.value)} /><Button type="submit" disabled={!name.trim() || name.trim() === room.name}>Guardar</Button></div>
     </form>
-    <Toggle label="Mostrar en la lista de salas" on={!!room.open} set={(open) => store.act({ type: 'room.open', open })} />
+    <Toggle label="Mostrar en la lista de salas" on={!!room.open} set={(open) => store.act({ type: 'room.open', open })} /></> : <p className="dim">Solo quien creó la sala puede cambiarle el nombre o mostrarla en la lista.</p>}
+    {outs.length > 0 && <><h3>Personas que sacaste</h3>{outs.map((o) => <div key={o.owner} className="slot agent-row"><span className="grow"><b>{o.name}</b></span><Button onClick={() => { play('click'); store.act({ type: 'room.pardon', owner: o.owner }); }}>Dejar volver</Button></div>)}</>}
     <h3>Sonido</h3>
     <Toggle label="Música y cine" on={u.music} set={(music) => ui.set({ music })} />
     <Toggle label="Sonidos" on={u.sound} set={(sound) => ui.set({ sound })} />

@@ -37,6 +37,8 @@ export async function createApp({ rooms, doors = {}, base = '', check, webDir, a
   /** Pestañas que quedaron abiertas con la versión anterior: esperan siempre la lista entera. */
   const dated = new WeakSet<WebSocket>();
   const created = new Limit(ROOMS_PER_HOUR, HOUR), born = new Limit(PEOPLE_PER_HOUR, HOUR), leaving = new Limit(TRIPS_PER_HOUR, HOUR), asks = new Limit(ASKS_PER_MINUTE, MINUTE), dials = new Limit(DIALS_PER_MINUTE, MINUTE), limits = [created, born, leaving, asks, dials];
+  /** De quién es cada conexión, y desde dónde sacaron a alguien hace poco: por sala y lugar, hasta cuándo no se entra. Si no, volvería enseguida con otro personaje. */
+  const from = new WeakMap<WebSocket, string>(), shut = new Map<string, number>();
   /** Cuántas conexiones abiertas tiene cada visitante. */
   const lines = new Map<string, number>();
 
@@ -99,7 +101,7 @@ export async function createApp({ rooms, doors = {}, base = '', check, webDir, a
       if (!name) return json(res, 400, { error: 'Escribe un nombre para la sala' });
       if (!created.ok(visitor(req))) return json(res, 429, { error: 'Creaste muchas salas seguidas. Prueba en un rato' });
       if (check && !(await isHuman(check, raw?.human, visitor(req)))) return json(res, 403, NOT_HUMAN);
-      const room = await rooms.create(name, raw?.open === true);
+      const maker = parseMessage({ type: 'player.recall', token: raw?.token }), room = await rooms.create(name, raw?.open === true, maker?.type === 'player.recall' ? maker.token : undefined);
       return room ? json(res, 201, { code: room.state.code }) : json(res, 503, { error: 'No entran más salas por ahora' });
     }
     if (!webDir || path.startsWith('/api')) return json(res, 404, { error: 'No existe' });
@@ -121,7 +123,7 @@ export async function createApp({ rooms, doors = {}, base = '', check, webDir, a
 
   wss.on('connection', async (ws, req) => {
     ws.on('error', () => {});
-    const who = visitor(req); lines.set(who, (lines.get(who) ?? 0) + 1);
+    const who = visitor(req); from.set(ws, who); lines.set(who, (lines.get(who) ?? 0) + 1);
     ws.on('close', () => { const n = lines.get(who)! - 1; if (n) lines.set(who, n); else lines.delete(who); });
     const asked = new URL(req.url ?? '/', 'http://x').searchParams, code = cleanCode(asked.get('sala') ?? '').slice(0, 12);
     if (!asked.has('pasos')) dated.add(ws);
@@ -163,6 +165,7 @@ export async function createApp({ rooms, doors = {}, base = '', check, webDir, a
       if (m.type === 'player.recall') return;
       if (m.type === 'player.join') {
         const owner = ownerIn(code, m.token), card = rooms.cardOf(m.token);
+        if (room.isOut(owner) || ((shut.get(`${code}:${who}`) ?? 0) > Date.now() && owner !== room.state.host)) return bye(ws, 4403, 'Te sacaron de la sala');
         // El personaje se crea antes, en su pantalla. Por acá, sin tope, un bot haría miles.
         if (!rooms.people.get(card) && (check || !born.ok(who))) return send(ws, { type: 'rejected', reason: 'Crea tu personaje primero. Recarga la página' });
         // Una persona, un muñeco: la conexión nueva reemplaza a la anterior.
@@ -170,8 +173,14 @@ export async function createApp({ rooms, doors = {}, base = '', check, webDir, a
         const no = room.join(id, m, owner, now, Date.now(), card); if (!no) rooms.used(code);
         send(ws, no ? { type: 'rejected', reason: no } : { type: 'joined', owner }); return post(room, all);
       }
-      if (m.type === 'voice.signal') { const to = all.get(m.to); if (to && room.canTalk(id, m.to)) send(to, { type: 'voice.signal', from: id, data: m.data }); return; }
+      if (m.type === 'voice.signal') { const to = all.get(m.to); if (to && room.canCall(id, m.to)) send(to, { type: 'voice.signal', from: id, data: m.data }); return; }
       const no = room.handle(id, m, now, Date.now());
+      for (const out of room.drainLeaving()) {
+        const old = all.get(out); if (!old) continue; const where = from.get(old)!; bye(old, 4403, 'Te sacaron de la sala');
+        // Si viven en la misma casa, comparten la dirección: esa no se cierra.
+        if (where !== who) shut.set(`${code}:${where}`, Date.now() + HOUR);
+      }
+      if (m.type === 'room.pardon' && !no) for (const k of shut.keys()) if (k.startsWith(`${code}:`)) shut.delete(k);
       post(room, all);
       if (no) return send(ws, { type: 'rejected', reason: no });
       const asked = m.type === 'music.request' && room.state.playlist.some((x) => x.id === m.id && x.title === `YouTube ${m.id}`) ? m.id : null;
@@ -214,7 +223,7 @@ export async function createApp({ rooms, doors = {}, base = '', check, webDir, a
     }
   }, TICK_MS);
   const saver = setInterval(() => { for (const r of dirty) void rooms.save(r); dirty.clear(); void rooms.savePeople(); }, 2000);
-  const sweeper = setInterval(() => { for (const l of limits) l.sweep(); void rooms.sweep((code) => [...live.keys()].some((r) => r.state.code === code)); }, 10 * MINUTE);
+  const sweeper = setInterval(() => { for (const l of limits) l.sweep(); for (const [k, until] of shut) if (until < Date.now()) shut.delete(k); void rooms.sweep((code) => [...live.keys()].some((r) => r.state.code === code)); }, 10 * MINUTE);
   // Quien perdió la conexión sin avisar no debe quedar como un fantasma.
   const pinger = setInterval(() => { for (const c of wss.clients) { if (!alive.has(c)) { c.terminate(); continue; } alive.delete(c); c.ping(); } }, 15_000);
 
