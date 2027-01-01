@@ -1,4 +1,4 @@
-import { type Move, type Player, type ServerMessage, floorAt } from '@la-ofi/core';
+import { type Move, type Player, type ServerMessage, apart, floorAt } from '@la-ofi/core';
 
 /** Hasta cuántos cuadros se ve bien a alguien. Más lejos se avisa cada tanto, y todavía menos si está en otro piso o adentro de otro lugar. */
 const SIGHT = 30, FAR_MS = 240, AWAY_MS = 1000;
@@ -10,7 +10,7 @@ const moveOf = (p: Player): Move => [p.id, round(p.x), round(p.y), p.facing, !p.
 /** Todo lo que no es caminar: nombre, ropa, asiento, globito… */
 const restOf = ({ x: _x, y: _y, facing: _f, moving: _m, run: _r, ...rest }: Player) => JSON.stringify(rest);
 /** Cada cuánto le interesa a uno saber por dónde anda otro. */
-const wait = (me: Player | undefined, p: Player) => (!me || floorAt(me.x) !== floorAt(p.x) ? AWAY_MS : Math.hypot(me.x - p.x, me.y - p.y) > SIGHT ? FAR_MS : 0);
+const wait = (me: Player | undefined, p: Player) => (!me || floorAt(me.x) !== floorAt(p.x) || apart(me, p) ? AWAY_MS : Math.hypot(me.x - p.x, me.y - p.y) > SIGHT ? FAR_MS : 0);
 
 /** Reparte las novedades de una sala: a cada uno solo lo que cambió, y de los que no ve, menos seguido. */
 export class Crowd {

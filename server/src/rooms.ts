@@ -1,7 +1,7 @@
-import { mkdir, readFile, readdir, rename, stat, unlink, utimes, writeFile } from 'node:fs/promises';
+import { constants, copyFile, mkdir, readFile, readdir, rename, stat, unlink, utimes, writeFile } from 'node:fs/promises';
 import { createHash, randomInt } from 'node:crypto';
 import { join } from 'node:path';
-import { CODE_CHARS, CODE_LENGTH, type OpenRoom, People, type Profile, Room, type SavedRoom, isCode } from '@la-ofi/core';
+import { CODE_CHARS, CODE_LENGTH, type HomeClaim, type OpenRoom, People, type Profile, Room, type SavedRoom, isCode } from '@la-ofi/core';
 
 const DAY = 86_400_000, KEEP_DAYS = 60, KEEP_PEOPLE_DAYS = 365, MAX_ROOMS = 1000, /** Cuánto sigue en la lista una sala vacía, y cuántas se muestran. */ LISTED_DAYS = 7, MAX_LISTED = 40, OLD = 'sala:';
 const hash = (text: string, n: number) => createHash('sha256').update(text).digest('hex').slice(0, n);
@@ -30,7 +30,7 @@ export class Rooms {
       if (!f.endsWith('.json') || !isCode(code)) continue;
       if (now - (await stat(this.file(code))).mtimeMs > KEEP_DAYS * DAY) await unlink(this.file(code)); else { this.known.add(code); await this.moveOut(code); await this.note(code); }
     }
-    this.people.refund((code) => this.known.has(code));
+    await this.settle();
     this.people.prune(now, KEEP_DAYS, KEEP_PEOPLE_DAYS); await this.savePeople();
   }
 
@@ -53,6 +53,14 @@ export class Rooms {
     for (const [owner, p] of Object.entries(people)) this.people.put(`${OLD}${code}:${owner}`, p);
     await this.savePeople(); if (this.people.dirty) return;
     await writeFile(`${file}.tmp`, JSON.stringify(rest)); await rename(`${file}.tmp`, file); await utimes(file, atime, mtime);
+  }
+  /** Antes la casa era de cada sala. Pasa a ser de la persona, la misma en todas. Antes de tocar nada deja una copia. */
+  private async settle() {
+    if (!this.people.unsettled) return;
+    await copyFile(this.peopleFile, join(this.dir, 'personajes.antes-de-las-casas.json'), constants.COPYFILE_EXCL).catch((e) => { if (e.code !== 'EEXIST') throw e; });
+    const homes = new Map<string, HomeClaim[]>();
+    for (const code of this.known) try { homes.set(code, (JSON.parse(await readFile(this.file(code), 'utf8')) as SavedRoom).homes ?? []); } catch { /* Dañada: se avisa cuando alguien la abra. */ }
+    this.people.settle((code, home) => homes.get(code)?.find((h) => h.home === home)); console.log('[casas] ahora cada casa va con su dueño');
   }
   /** La clave de la ficha de ese código personal. De paso reúne los personajes que tenía en salas viejas. */
   cardOf(token: string): string {

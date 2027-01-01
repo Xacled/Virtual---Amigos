@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
-import { ANCHOA, BAG, CATCHES, COINS, DROPS, HOME_LIST, MAX, TANO, TITO, type Work, bagSize, homeOf } from '@la-ofi/core';
+import { ANCHOA, BAG, CATCHES, COINS, DROPS, HOME_LIST, MAX, TANO, TITO, type Work, bagSize } from '@la-ofi/core';
 import { avatarKey } from '../game/art/character';
 import type { PanelProps } from './panels';
 import { useFrom, useStore } from './hooks';
@@ -30,7 +30,7 @@ function Bio({ bio }: { bio: string }) {
     <Button tone="main" type="submit" disabled={clean === bio}>Guardar</Button></form>;
 }
 
-export function BagPanel({ go }: PanelProps) {
+export function BagPanel({ go, enter }: PanelProps) {
   const p = useProfile(), desk = useFrom((s) => s.myDesk), home = useFrom((s) => s.myHome);
   if (!p) return null;
   return <Window title="Tu mochila">
@@ -39,7 +39,7 @@ export function BagPanel({ go }: PanelProps) {
     <div className="line pair"><Button onClick={() => ui.open('avatar')}>Cambiar aspecto</Button><Button onClick={() => ui.open('desks')}>{desk ? 'Mi puesto' : 'Elegir puesto'}</Button></div>
     <Button className="wide" onClick={() => ui.open('dances')}>Catálogo de bailes</Button>
     <Bio bio={p.bio ?? ''} />
-    <Button className="wide" onClick={() => go(home ? homeOf(home.home).door : HOME_LIST[5].door)}>{home ? 'Ir a mi casa' : 'Ver casas en venta'}</Button>
+    <Button className="wide" onClick={() => (home ? enter(home.home, home.owner) : go(HOME_LIST[5].door))}>{home ? 'Ir a mi casa' : 'Ver casas en venta'}</Button>
     <h3>Mochila <small>{bagSize(p)} de {BAG}</small></h3><Catches />
     <h3>Trabajos <small>ganado hoy</small></h3>
     {([['Reparto', 'order', TANO], ['Mesero', 'serve', TITO], ['Pesca', 'fish', ANCHOA]] as const).map(([name, job, at]) => <button key={job} type="button" className="slot line" onClick={() => go(at)}><span className="grow"><b>{name}</b><small>{p.earned[job]} de {COINS.cap} monedas</small></span><span className="go">Ir</span></button>)}

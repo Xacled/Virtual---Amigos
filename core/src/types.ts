@@ -29,7 +29,7 @@ export interface Lounge {
 }
 /** Un puesto ocupado. owner es una huella pública de la persona, nunca su clave. */
 export interface DeskClaim { desk: string; owner: string; name: string; title: string }
-/** Una casa con dueño. locked = cerrada con llave: solo entra él. */
+/** La casa de alguien que está en la sala. Varias personas pueden tener la misma: por dentro, cada una es aparte. locked = cerrada con llave: solo entra su dueño. */
 export interface HomeClaim {
   home: HomeId; owner: string; name: string; locked: boolean;
   /** Sus muebles, los puestos y los del baúl. Sin esto, está como vino. */
@@ -39,6 +39,8 @@ export interface HomeClaim {
   /** Terminaciones que ya pagó. */
   have?: string[];
 }
+/** La casa de una persona, la misma en todas las salas. paid = lo que gastó en ella: vuelve al venderla. */
+export type House = Omit<HomeClaim, 'owner' | 'name'> & { paid: number };
 /** Dónde está un mueble: en qué planta, su esquina del fondo contada desde la de la casa, y hacia dónde mira. */
 export interface Spot { level: 1 | 2; x: number; y: number; turn: Turn }
 /** Un mueble de una casa. Sin at, está en el baúl. free = vino con la casa: no se puede vender. */
@@ -114,7 +116,9 @@ export interface Profile {
   bio?: string;
   /** Monedas que regaló y que le regalaron ese día. */
   gifts?: { day: string; gave: number; got: number };
-  /** Su casa en cada sala, y lo que pagó: si la sala desaparece, se le devuelve. */
+  /** Su casa. Al navegador le llega sin los muebles: esos van con las casas de la sala. */
+  house?: House;
+  /** Antes había una casa por sala. Se pasan a `house` al arrancar. */
   homes?: Record<string, { home: HomeId; paid: number }>;
   /** Última vez que entró. */
   seen: number;
@@ -148,14 +152,16 @@ export interface Player {
   duo?: string | null;
   /** El animal que lo sigue: id de PETS. */
   pet?: string | null;
+  /** Adentro de una casa: la huella de su dueño. Sin dueño, es la que está en venta. */
+  home?: string | null;
   /** Está en la sala, pero no frente al juego. */
   away?: boolean;
 }
 
 export type PlayerMessage =
   /** token es la clave secreta de este navegador: da derecho sobre el puesto propio. */
-  | { type: 'player.join'; name: string; look: AvatarLook; token: string; x?: number; y?: number }
-  | { type: 'player.move'; x: number; y: number; facing: Facing; moving: boolean; run?: boolean }
+  | { type: 'player.join'; name: string; look: AvatarLook; token: string; x?: number; y?: number; home?: string }
+  | { type: 'player.move'; x: number; y: number; facing: Facing; moving: boolean; run?: boolean; /** Al entrar a una casa: de quién. */ home?: string }
   | { type: 'player.sit'; seat: number }
   | { type: 'player.emote'; emote: Emote | null; /** Con 'sip': lo que se sirvió gratis. */ item?: string }
   | { type: 'player.say'; text: string }
@@ -228,6 +234,8 @@ export type ServerMessage =
   /** now: hora del servidor, para corregir relojes distintos. */
   | { type: 'hello'; you: string; now: number; state: RoomState; players: Player[] }
   | { type: 'state'; state: RoomState }
+  /** Las casas de los que están, con sus muebles. Van aparte porque pesan. */
+  | { type: 'homes'; homes: HomeClaim[] }
   | { type: 'players'; players: Player[] }
   /** Solo los que cambiaron, enteros; y solo los pasos. */
   | { type: 'some'; players: Player[] }

@@ -60,6 +60,7 @@ function spot(raw: unknown): Spot | null {
 }
 
 /** Valida un mensaje que llega de afuera. Devuelve null si no es válido. */
+const host = (v: unknown) => (typeof v === 'string' && /^[\w-]{1,32}$/.test(v) ? { home: v } : {});
 export function parseMessage(raw: unknown): ClientMessage | null {
   if (!raw || typeof raw !== 'object') return null;
   const m = raw as Record<string, unknown>;
@@ -73,12 +74,12 @@ export function parseMessage(raw: unknown): ClientMessage | null {
       }
       if (!name || typeof m.token !== 'string' || !/^[\w-]{16,64}$/.test(m.token)) return null;
       const at = Number.isFinite(m.x) && Number.isFinite(m.y) ? { x: m.x as number, y: m.y as number } : {};
-      return { type: 'player.join', name, look, token: m.token, ...at };
+      return { type: 'player.join', name, look, token: m.token, ...at, ...host(m.home) };
     }
     case 'player.recall': return typeof m.token === 'string' && /^[\w-]{16,64}$/.test(m.token) ? { type: 'player.recall', token: m.token } : null;
     case 'player.move':
       return Number.isFinite(m.x) && Number.isFinite(m.y) && FACINGS.includes(m.facing as Facing)
-        ? { type: 'player.move', x: m.x as number, y: m.y as number, facing: m.facing as Facing, moving: m.moving === true, run: m.run === true } : null;
+        ? { type: 'player.move', x: m.x as number, y: m.y as number, facing: m.facing as Facing, moving: m.moving === true, run: m.run === true, ...host(m.home) } : null;
     case 'player.sit': return Number.isInteger(m.seat) && (SEATS[m.seat as number] || (m.seat as number) >= HOME_SEAT) ? { type: 'player.sit', seat: m.seat as number } : null;
     case 'player.emote': return m.emote === null || EMOTES.includes(m.emote as Emote) ? { type: 'player.emote', emote: m.emote as Emote | null, ...(m.emote === 'sip' && FREEBIES.includes(m.item as string) && { item: m.item as string }) } : null;
     case 'player.say': { const text = cleanText(m.text, MAX.say); return text ? { type: 'player.say', text } : null; }

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { type IncomingMessage, type ServerResponse, createServer } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
-import { MAX, MAX_PLAYERS, type Me, type Room, type RoomState, type ServerMessage, cleanCode, cleanText, isCode, parseMessage, wearable, youtubeId } from '@la-ofi/core';
+import { MAX, MAX_PLAYERS, type Me, type Room, type RoomState, type ServerMessage, cleanCode, cleanText, isCode, parseMessage, slim, wearable, youtubeId } from '@la-ofi/core';
 import { WebSocket, WebSocketServer } from 'ws';
 import { Crowd } from './crowd';
 import { Accounts, type Doors } from './cuentas';
@@ -27,8 +27,8 @@ async function askYoutube(id: string): Promise<string | null> {
 }
 
 /** Une las salas con el mundo exterior: páginas, conexiones y guardado. */
-/** El chat ya no va en la sala, pero una pestaña que quedó abierta con la versión anterior lo espera: sin esto se le cae el juego. */
-const forAll = (state: RoomState): RoomState => Object.assign({ ...state }, { chat: [] });
+/** El chat ya no va en la sala, pero una pestaña que quedó abierta con la versión anterior lo espera: sin esto se le cae el juego. Las casas van en su propio mensaje. */
+const forAll = (state: RoomState): RoomState => Object.assign({ ...state }, { chat: [], homes: [] });
 
 export async function createApp({ rooms, doors = {}, base = '', check, webDir, allowedOrigins = [], behindProxy = false, songTitle = askYoutube, songTempo = findTempo }: AppOptions) {
   await rooms.start();
@@ -67,7 +67,8 @@ export async function createApp({ rooms, doors = {}, base = '', check, webDir, a
       const p = people.ensure(key, ask.name, ask.look, Date.now());
       Object.assign(p, { name: ask.name, look: wearable(ask.look, p.wardrobe), seen: Date.now() }); people.touch(key);
     }
-    return json(res, 200, { profile: people.get(key), doors: accounts.open, link: accounts.of(ask.token), check: check?.site ?? null } satisfies Me);
+    const mine = people.get(key);
+    return json(res, 200, { profile: mine && slim(mine), doors: accounts.open, link: accounts.of(ask.token), check: check?.site ?? null } satisfies Me);
   }
   /** Entrar con una cuenta: salir hacia Google o Discord, y al volver retirar el código personal. */
   function account(path: string, raw: { door?: unknown; token?: unknown; room?: unknown } | null, req: IncomingMessage, res: ServerResponse) {
@@ -139,7 +140,7 @@ export async function createApp({ rooms, doors = {}, base = '', check, webDir, a
       if (!all.size && live.get(room) === all) { live.delete(room); void rooms.close(room); }
     });
     send(ws, { type: 'hello', you: id, now: Date.now(), state: forAll(room.state), players: room.list() });
-    send(ws, { type: 'ball', ball: room.ball.state });
+    send(ws, { type: 'homes', homes: room.state.homes }); send(ws, { type: 'ball', ball: room.ball.state });
 
     // La voz de quienes no se pueden conectar directo: a cuántos, sus ids y el sonido. No se guarda.
     let packets = 60, heard = performance.now();
@@ -198,6 +199,7 @@ export async function createApp({ rooms, doors = {}, base = '', check, webDir, a
     for (const [room, all] of live) {
       const state = room.drainState(), players = room.drainPlayers(now);
       if (state) { broadcast(all, { type: 'state', state: forAll(state) }); dirty.add(room); measure(room); }
+      const homes = room.drainHomes(); if (homes) broadcast(all, { type: 'homes', homes });
       let crowd = crowds.get(room); if (!crowd) crowds.set(room, (crowd = new Crowd()));
       const news = crowd.next(players, all.keys(), now), whole = news.all && JSON.stringify(news.all), list = players && [...all.values()].some((c) => dated.has(c)) ? JSON.stringify({ type: 'players', players }) : null;
       for (const [id, c] of all) {

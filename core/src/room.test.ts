@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PETS, KINDS, TASKS, TASK_MS, COFFEE_MS, PRIZE, taskAt, solve, grade, payOf, screens, library, pile, desksFor, dayOf, type TaskKind,  homeOf, itemsOf, GUESTS, TABLES, venueOf, VENUES, DISCO_FLOOR, venueAt, CITY_W, floorAt, HOME_LEVELS, HOME_LIST, STOCK, PIECES, cantPut, layoutOf, nearest, roomFor, seatBy, homeAt, newProfile, throughPortal, DANCES, danceAt, PLACES, cityAt, AVATAR_DEFAULTS, ANCHOA, ALL_ROOMS, AVATAR_OPTIONS, Ball, CATCHES, CITY, CLOTHES, COINS, DROPS, FISHING, FREE, TANO, makeOrder, pickCatch, CITY_GATE, ENTRANCE, NPCS, People, PITCH, tempoOf, PROPS, CORRIDOR, DESKS, F2, FLOORS, MAX_PLAYERS, Room, SEATS, STALLS, THINGS, TREATS, TREAT_MS, buildWalkable, findPath, hearing, isCode, parseMessage, youtubeId } from './index';
+import { type HomeClaim, PETS, KINDS, TASKS, TASK_MS, COFFEE_MS, PRIZE, taskAt, solve, grade, payOf, screens, library, pile, desksFor, dayOf, type TaskKind,  homeOf, itemsOf, GUESTS, TABLES, venueOf, VENUES, DISCO_FLOOR, venueAt, CITY_W, floorAt, HOME_LEVELS, HOME_LIST, STOCK, PIECES, cantPut, layoutOf, nearest, roomFor, seatBy, homeAt, newProfile, throughPortal, DANCES, danceAt, PLACES, cityAt, AVATAR_DEFAULTS, ANCHOA, ALL_ROOMS, AVATAR_OPTIONS, Ball, CATCHES, CITY, CLOTHES, COINS, DROPS, FISHING, FREE, TANO, makeOrder, pickCatch, CITY_GATE, ENTRANCE, NPCS, People, PITCH, tempoOf, PROPS, CORRIDOR, DESKS, F2, FLOORS, MAX_PLAYERS, Room, SEATS, STALLS, THINGS, TREATS, TREAT_MS, buildWalkable, findPath, hearing, isCode, parseMessage, youtubeId } from './index';
 
 const look = { skin: 0, hair: 0, style: 0, outfit: 0, color: 0 }, token = 'a'.repeat(20);
 const make = () => Room.fresh('ABC234', 'Prueba');
 /** Lo que le llegó del chat a cada uno. */
 const heard = (r: Room, id: string) => r.drainMail().flatMap(({ to, m }) => (to === id && m.type === 'chat' ? [m.line] : []));
-const enter = (r: Room, id: string, at?: { x: number; y: number }) => r.join(id, { type: 'player.join', name: id, look, token, ...at }, `o-${id}`, 0);
+const enter = (r: Room, id: string, at?: { x: number; y: number; home?: string }) => r.join(id, { type: 'player.join', name: id, look, token, ...at }, `o-${id}`, 0);
 const PISTA = { x: DISCO_FLOOR.x + 2.5, y: DISCO_FLOOR.y + 2.5 };
 const door = { x: CORRIDOR.x + 30, y: 16 };
 /** El cuadro donde cae el medio de algo, aunque esté a medio cuadro. */
@@ -362,20 +362,42 @@ test('cada casa tiene por dentro las plantas que se ven por fuera, y se recorre 
 test('una casa se compra una vez, se cierra con llave y al venderla vuelve la plata', () => {
   const people = new People(), r = Room.fresh('ABC234', 'Prueba', people), [h, other] = [HOME_LIST[0], HOME_LIST[1]], at = { x: h.door.x + 0.5, y: h.door.y + 0.5 };
   enter(r, 'a', at); enter(r, 'b', at); const coins = (id: string) => r.profile(`o-${id}`)!.coins, act = (id: string, m: Parameters<Room['handle']>[1]) => r.handle(id, m, 0, 0);
-  const go = (id: string, t: { x: number; y: number }) => { act(id, { type: 'player.move', x: t.x + 0.5, y: t.y + 0.5, facing: 'up', moving: false }); const p = r.list().find((q) => q.id === id)!; return Math.hypot(p.x - t.x - 0.5, p.y - t.y - 0.5) < 0.1; };
+  const at_ = (id: string) => r.list().find((q) => q.id === id)!, go = (id: string, t: { x: number; y: number }, home?: string) => { act(id, { type: 'player.move', x: t.x + 0.5, y: t.y + 0.5, facing: 'up', moving: false, home }); const p = r.list().find((q) => q.id === id)!; return Math.hypot(p.x - t.x - 0.5, p.y - t.y - 0.5) < 0.1; };
   assert.match(act('a', { type: 'work.home', home: h.id })!, /Te faltan/); assert.match(act('a', { type: 'work.home', home: other.id })!, /acércate/); assert.match(act('a', { type: 'work.lock', locked: true })!, /No tienes/);
   for (const id of ['a', 'b']) people.get(`o-${id}`)!.coins = 2000;
-  assert.equal(act('a', { type: 'work.home', home: h.id }), null); assert.equal(coins('a'), 2000 - h.price); assert.match(act('b', { type: 'work.home', home: h.id })!, /es de a/); assert.match(act('a', { type: 'work.home', home: h.id })!, /ya es tuya/);
-  assert.ok(go('b', h.inside)); assert.ok(go('b', h.door)); assert.equal(act('a', { type: 'work.lock', locked: true }), null);
-  assert.ok(!go('b', h.inside)); assert.ok(go('a', h.inside)); assert.equal(r.save().homes!.length, 1);
+  assert.equal(act('a', { type: 'work.home', home: h.id }), null); assert.equal(coins('a'), 2000 - h.price); assert.match(act('a', { type: 'work.home', home: h.id })!, /ya es tuya/);
+  r.drainHomes(); assert.ok(go('b', h.inside, 'o-a')); assert.equal(at_('b').home, 'o-a'); assert.ok(go('b', h.door)); assert.equal(act('a', { type: 'work.lock', locked: true }), null);
+  assert.ok(!go('b', h.inside, 'o-a')); assert.ok(go('b', h.inside), 'la que está en venta se puede mirar'); assert.equal(at_('b').home, null); assert.ok(go('b', h.door)); assert.ok(go('a', h.inside, 'o-a')); assert.equal(r.save().homes, undefined);
   // Quien se reconecta no aparece adentro de una casa ajena cerrada.
-  enter(r, 'c', { x: h.inside.x + 0.5, y: h.inside.y - 0.5 }); assert.equal(homeAt(r.list().find((p) => p.id === 'c')!.x), null);
-  const again = new Room(r.save(), people); assert.equal(again.state.homes[0].name, 'a');
-  assert.equal(act('a', { type: 'work.unhome' }), null); assert.equal(coins('a'), 2000); assert.ok(go('b', h.inside)); assert.match(act('a', { type: 'work.unhome' })!, /No tienes/);
+  enter(r, 'c', { x: h.inside.x + 0.5, y: h.inside.y - 0.5, home: 'o-a' }); assert.equal(homeAt(r.list().find((p) => p.id === 'c')!.x), null);
+  // Es la misma en otra sala, y se puede volver a aparecer adentro de la propia
+  const again = Room.fresh('XYZ234', 'otra', people); enter(again, 'a', { x: h.inside.x + 0.5, y: h.inside.y - 0.5, home: 'o-a' }); assert.equal(again.state.homes[0].name, 'a'); assert.equal(again.list()[0].home, 'o-a');
+  assert.equal(act('a', { type: 'work.unhome' }), null); assert.equal(coins('a'), 2000 + COINS.daily, 'lo de la casa, y el premio del día por entrar a la otra sala'); assert.equal(again.drainHomes()!.length, 0); assert.match(act('a', { type: 'work.unhome' })!, /No tienes/);
 });
-test('si la sala desaparece, se devuelve lo que costó la casa', () => {
-  const p = { ...newProfile('a', look), homes: { ABC234: { home: 'kCasah' as const, paid: 500 }, XYZ234: { home: 'kCasaa' as const, paid: 600 } } }, people = new People({ k: p });
-  people.refund((c) => c === 'XYZ234'); assert.equal(people.get('k')!.coins, p.coins + 500); assert.deepEqual(Object.keys(people.get('k')!.homes!), ['XYZ234']);
+test('las casas de antes, una por sala, pasan a ser una sola sin perder nada', () => {
+  const sofa = [{ id: 1, kind: 'plant', at: { level: 1 as const, x: 5, y: 5, turn: 0 as const } }], p = { ...newProfile('a', look), homes: { ABC234: { home: 'kCasah' as const, paid: 500 }, XYZ234: { home: 'kCasaa' as const, paid: 900 }, MNP234: { home: 'kCasab' as const, paid: 2000 } } }, people = new People({ k: p, sin: newProfile('b', look) });
+  const rooms: Record<string, HomeClaim[]> = { ABC234: [{ home: 'kCasah', owner: 'x', name: 'a', locked: false }], XYZ234: [{ home: 'kCasaa', owner: 'y', name: 'a', locked: true, items: sofa, walls: ['pared-rayas', null], have: ['pared-rayas'] }] };
+  people.settle((code, home) => rooms[code]?.find((h) => h.home === home)); const me = people.get('k')!;
+  // La de 2000 era de una sala que ya no está: se devuelve. De las otras queda la más cara, con lo suyo.
+  assert.equal(me.coins, p.coins + 2000 + 500); assert.deepEqual(me.house, { home: 'kCasaa', locked: true, items: sofa, walls: ['pared-rayas', null], have: ['pared-rayas'], paid: 900 }); assert.equal(me.homes, undefined); assert.ok(!people.unsettled);
+  people.settle(() => undefined); assert.equal(me.coins, p.coins + 2500, 'una sola vez'); assert.equal(people.get('sin')!.house, undefined);
+  people.put('vieja', { ...newProfile('a', look), seen: 1, house: { home: 'kCasab', locked: false, paid: 100 } }); people.move('vieja', 'k'); assert.equal(people.get('k')!.house!.paid, 900); assert.equal(people.get('k')!.coins, p.coins + 2600);
+});
+test('dos personas con la misma casa: cada una adentro de la suya, sin verse ni chocarse', () => {
+  const people = new People(), r = Room.fresh('ABC234', 'Prueba', people), h = HOME_LIST.find((x) => x.id === 'kCasah')!, at = { x: h.door.x + 0.5, y: h.door.y + 0.5 }, act = (id: string, m: unknown) => r.handle(id, parseMessage(m) as Parameters<Room['handle']>[1], 0, 0), who = (id: string) => r.list().find((q) => q.id === id)!;
+  for (const id of ['a', 'b', 'c']) { enter(r, id, at); people.get(`o-${id}`)!.coins = 1000; } for (const id of ['a', 'b']) { assert.equal(act(id, { type: 'work.home', home: h.id }), null); }
+  const go = (id: string, home?: string, t = h.inside) => act(id, { type: 'player.move', x: t.x + 0.5, y: t.y + 0.5, facing: 'up', moving: false, home }); go('a', 'o-a'); go('b', 'o-b'); go('c', 'o-b');
+  assert.equal(r.state.homes.length, 2); act('a', { type: 'work.tidy', how: 'stock' }); const mine = (o: string) => r.state.homes.find((x) => x.owner === o)!.items!; assert.ok(mine('o-a').some((i) => i.at)); assert.ok(mine('o-b').every((i) => !i.at), 'la otra no cambia');
+  assert.equal(hearing(who('a'), who('b')), 0); assert.ok(hearing(who('b'), who('c')) > 0); assert.match(act('a', { type: 'player.five', id: 'b' })!, /lejos/); assert.equal(act('c', { type: 'player.five', id: 'b' }), null);
+  act('b', { type: 'work.tidy', how: 'stock' }); assert.equal(act('c', { type: 'work.tidy', how: 'empty' }), 'No tienes ninguna casa');
+  // El mismo asiento, uno en cada casa
+  const [seat, s] = [...layoutOf(h.id, mine('o-a')).seats][0], by = nearest(h.id, mine('o-a'), s.tile.x + 0.5, s.tile.y + 0.8); for (const id of ['a', 'b']) { for (const t of findPath(buildWalkable([r.state.homes[0]]), h.inside, by)!) act(id, { type: 'player.move', x: t.x + 0.5, y: t.y + 0.8, facing: 'up', moving: false }); assert.equal(act(id, { type: 'player.sit', seat }), null); assert.equal(who(id).seat, seat); }
+  // Si el dueño se va con una visita adentro, la casa sigue hasta que sale el último
+  r.leave('b'); assert.equal(r.state.homes.length, 2); assert.equal(who('c').home, 'o-b'); go('c', undefined, h.door); r.drainHomes(); assert.equal(r.state.homes.length, 1);
+  // La vende con una visita adentro: queda en la casa vacía
+  go('c', 'o-a'); act('a', { type: 'work.unhome' }); assert.equal(who('c').home, null); assert.equal(who('a').seat, null); assert.equal(r.state.homes.length, 0); assert.equal(people.get('o-a')!.coins, 1000);
+  // Comprarla mientras se la mira
+  act('c', { type: 'work.home', home: h.id }); assert.equal(who('c').home, 'o-c'); assert.equal(act('c', { type: 'work.tidy', how: 'stock' }), null);
 });
 test('en la casa propia se construye: mover, girar, guardar, comprar, vender y pintar', () => {
   const people = new People(), r = Room.fresh('ABC234', 'Prueba', people), h = HOME_LIST.find((x) => x.id === 'kCasah')!, f = h.levels[0].floor, at = { x: h.door.x + 0.5, y: h.door.y + 0.5 };
@@ -383,7 +405,7 @@ test('en la casa propia se construye: mover, girar, guardar, comprar, vender y p
   const act = (id: string, m: unknown) => r.handle(id, parseMessage(m) as Parameters<Room['handle']>[1], 0, 0), coins = () => r.profile('o-a')!.coins, items = () => r.state.homes[0].items!, spot = (x: number, y: number, turn = 0) => ({ level: 1, x, y, turn }), who = (id: string) => r.list().find((q) => q.id === id)!;
   const go = (id: string, x: number, y: number) => act(id, { type: 'player.move', x, y, facing: 'up', moving: false });
   act('a', { type: 'work.home', home: h.id }); assert.match(act('a', { type: 'work.put', kind: 'plant', at: spot(5, 5) })!, /entra a tu casa/);
-  for (const id of ['a', 'b']) go(id, h.inside.x + 0.5, h.inside.y + 0.5);
+  for (const id of ['a', 'b']) act(id, { type: 'player.move', x: h.inside.x + 0.5, y: h.inside.y + 0.5, facing: 'up', moving: false, home: 'o-a' });
   assert.match(act('b', { type: 'work.put', kind: 'plant', at: spot(5, 5) })!, /No tienes/);
   // Llega vacía, con los muebles en el baúl; y los de antes conservan los suyos puestos
   assert.equal(items().length, STOCK[h.id].length); assert.ok(items().every((i) => !i.at && i.free)); assert.equal(layoutOf(h.id, items()).seats.size, 0); assert.ok(itemsOf(HOME_LIST[0].id, []).every((i) => !i.at), 'en venta también se ve vacía');
@@ -406,8 +428,8 @@ test('en la casa propia se construye: mover, girar, guardar, comprar, vender y p
   assert.match(act('a', { type: 'work.resell', id: sofa.id })!, /vino con la casa/); const before = coins(); assert.equal(act('a', { type: 'work.resell', id: plant.id }), null); assert.equal(coins(), before + PIECES.plant.price);
   // Pintar se paga una vez
   const c = coins(); act('a', { type: 'work.paint', level: 1, part: 'wall', style: 'pared-rayas' }); act('a', { type: 'work.paint', level: 1, part: 'wall', style: null }); act('a', { type: 'work.paint', level: 1, part: 'wall', style: 'pared-rayas' }); assert.equal(coins(), c - 50); assert.deepEqual(r.state.homes[0].walls, ['pared-rayas', null]);
-  // Se guarda con la sala, y al vender vuelve todo lo gastado
-  assert.deepEqual(new Room(r.save(), people).state.homes[0].items, items());
+  // Se guarda con la persona, y al vender vuelve todo lo gastado
+  assert.deepEqual(new People(JSON.parse(JSON.stringify(people.save()))).get('o-a')!.house!.items, items()); assert.equal(r.profile('o-a')!.house!.items, undefined, 'la ficha viaja liviana');
   act('a', { type: 'work.tidy', how: 'empty' }); assert.ok(items().every((i) => !i.at)); act('a', { type: 'work.tidy', how: 'stock' }); assert.equal(items().filter((i) => i.at).length, STOCK[h.id].length); assert.equal(items().length, STOCK[h.id].length + 1);
   assert.equal(act('a', { type: 'work.unhome' }), null); assert.equal(coins(), 1000);
   for (const m of [{ type: 'work.put', kind: 'toString', at: spot(1, 1) }, { type: 'work.put', kind: 'plant', at: { level: 3, x: 0, y: 0, turn: 0 } }, { type: 'work.put', kind: 'plant' }, { type: 'work.store', id: -1 }, { type: 'work.paint', level: 1, part: 'wall', style: 'piso-roble' }]) assert.equal(parseMessage(m), null);
@@ -454,7 +476,7 @@ test('en la cama grande se acuestan dos, no tres; si la guardan, se paran al lad
   const people = new People(), r = Room.fresh('ABC234', 'Prueba', people), h = homeOf('kCasah'), at = { x: h.door.x + 0.5, y: h.door.y + 0.5 }, ids = ['a', 'b', 'c'];
   for (const id of ids) enter(r, id, at); people.get('o-a')!.coins = 1000;
   const act = (id: string, m: unknown) => r.handle(id, parseMessage(m) as Parameters<Room['handle']>[1], 0, 0), who = (id: string) => r.list().find((q) => q.id === id)!, items = () => r.state.homes[0].items!;
-  act('a', { type: 'work.home', home: h.id }); for (const id of ids) act(id, { type: 'player.move', x: h.inside.x + 0.5, y: h.inside.y + 0.5, facing: 'up', moving: false });
+  act('a', { type: 'work.home', home: h.id }); for (const id of ids) act(id, { type: 'player.move', x: h.inside.x + 0.5, y: h.inside.y + 0.5, facing: 'up', moving: false, home: 'o-a' });
   const spot = roomFor(h.id, items(), 'camaA', 1, { x: 4, y: 3 }, undefined, 0)!; assert.equal(act('a', { type: 'work.put', kind: 'camaA', at: spot }), null);
   const seats = [...layoutOf(h.id, items()).seats].filter(([, s]) => s.bed); assert.equal(seats.length, 2);
   const by = nearest(h.id, items(), seats[0][1].tile.x + 0.5, seats[0][1].tile.y + 0.8); for (const id of ids) for (const t of findPath(buildWalkable(r.state.homes), h.inside, by)!) act(id, { type: 'player.move', x: t.x + 0.5, y: t.y + 0.8, facing: 'up', moving: false });

@@ -119,3 +119,22 @@ test('la voz que pasa por el servidor le llega solo a quien está cerca y en la 
     assert.equal(c.heard.length + d.heard.length + a.heard.length, 0);
   } finally { await app.close(); await rm(dir, { recursive: true, force: true }); }
 });
+
+test('al arrancar, las casas que eran de cada sala pasan a su dueño, con copia de lo anterior', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'ofi-')), token = 'codigo-de-ana-0001'; let { app, base } = await up(dir);
+  try {
+    await fetch(`http://${base}/api/me`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, name: 'Ana', look }) });
+    const codes: string[] = []; for (const n of ['una', 'dos']) codes.push(((await (await create(base, n)).json()) as { code: string }).code); await app.close();
+    // Como quedaban guardadas antes
+    const file = join(dir, 'personajes.json'), all = JSON.parse(await readFile(file, 'utf8')), ana = Object.values(all)[0] as Record<string, unknown>; ana.homes = { [codes[0]]: { home: 'kCasah', paid: 250 }, [codes[1]]: { home: 'kCasaa', paid: 700 }, ZZZZZZ: { home: 'kCasab', paid: 600 } }; await writeFile(file, JSON.stringify(all));
+    const plant = { id: 1, kind: 'plant', at: { level: 1, x: 5, y: 5, turn: 0 } };
+    for (const [i, h] of [{ home: 'kCasah', items: [] }, { home: 'kCasaa', items: [plant] }].entries()) { const at = join(dir, `${codes[i]}.json`), room = JSON.parse(await readFile(at, 'utf8')); room.homes = [{ ...h, owner: ownerIn(codes[i], token), name: 'Ana', locked: i === 1 }]; await writeFile(at, JSON.stringify(room)); }
+    for (let turn = 0; turn < 2; turn++) {
+      ({ app, base } = await up(dir)); const a = connect(base, codes[0]); await a.until(() => a.last('hello')); a.send({ type: 'player.join', name: 'Ana', look, token });
+      const mine = await a.until(() => a.last('homes')?.homes[0]); assert.deepEqual([mine.home, mine.locked, mine.items, mine.owner], ['kCasaa', true, [plant], a.last('joined')!.owner]);
+      const p = (await a.until(() => a.last('profile'))).profile; assert.equal(p.coins, 250 + 250 + 600); assert.equal(p.house!.paid, 700); assert.ok(!JSON.stringify(p).includes('plant')); assert.deepEqual((a.last('hello')!.state as { homes?: unknown }).homes, []);
+      await app.close();
+    }
+    const kept = Object.values(JSON.parse(await readFile(join(dir, 'personajes.antes-de-las-casas.json'), 'utf8')))[0] as { homes: object }; assert.equal(Object.keys(kept.homes).length, 3);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});

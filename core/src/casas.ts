@@ -80,7 +80,7 @@ const HOLE = 1;
 export const HOME_LIST: Home[] = [];
 /** Todas las plantas, en el orden de sus mapas. */
 export const HOME_LEVELS: HomeLevel[] = [];
-/** Lo que es parte de la casa y no se mueve: la escalera. Los muebles están en cada sala, en `HomeClaim.items`. */
+/** Lo que es parte de la casa y no se mueve: la escalera. Los muebles están con cada persona, en `House.items`. */
 export const HOME_PROPS: Prop[] = [];
 /** Lo que mide de grueso la pared del baño, en cuadros: lo mínimo con que se puede chocar. */
 const THIN = 0.25;
@@ -128,6 +128,8 @@ export const HOMES_END = HOME0 + HOME_LEVELS.length * STEP;
 export const levelAt = (x: number): HomeLevel | null => (x < HOME0 - 50 ? null : HOME_LEVELS[Math.floor((x - HOME0 + 50) / STEP)] ?? null);
 /** La casa donde está parado alguien, o null. */
 export const homeAt = (x: number): Home | null => { const l = levelAt(x); return l && HOME_LIST.find((h) => h.id === l.home)!; };
+/** Están en la misma casa por fuera, pero cada uno adentro de la de un dueño distinto: ni se ven ni se escuchan. */
+export const apart = (a: { x: number; home?: string | null }, b: { x: number; home?: string | null }) => { const h = homeAt(a.x); return !!h && h === homeAt(b.x) && (a.home ?? null) !== (b.home ?? null); };
 export const homeOf = (id: HomeId) => HOME_LIST.find((h) => h.id === id)!;
 /** El rincón del baño de esa planta, o null si está en la otra. */
 export const bathOf = (l: HomeLevel) => (l.level === (PLANS[l.home].up ? 2 : 1) ? PLANS[l.home].bath : null);
@@ -142,6 +144,7 @@ export const FACE: Facing[] = ['down', 'left', 'up', 'right'];
 /** Una casa amueblada, lista para usar: todo en la grilla. */
 export interface Layout { props: (Prop & { item: Placed })[]; seats: Map<number, Seat>; things: Thing[]; /** Adónde se llega desde la puerta. */ reach: Set<number>; /** Si ese punto está libre. Los muebles se miden en cuartos de cuadro. */ open(x: number, y: number): boolean; /** Si el cuadro entero está libre: por ahí pasan los caminos. */ clear(x: number, y: number): boolean }
 const QUARTERS = [0, 0.25, 0.5, 0.75], key = (x: number, y: number) => y * 100_000 + x, plans = new WeakMap<Placed[], Layout>();
+/** Lo que hay adentro. claims trae a lo sumo una por casa: la del dueño que se está visitando. */
 export const itemsOf = (home: HomeId, claims: HomeClaim[]) => { const c = claims.find((x) => x.home === home); return c ? c.items ?? STOCK[home] : BARE[home]; };
 /** Lo fijo de una planta: la escalera y la pared del baño. */
 export const structure = (l: HomeLevel) => [...HOME_PROPS, ...HOME_WALLS].filter((p) => levelAt(p.x) === l);

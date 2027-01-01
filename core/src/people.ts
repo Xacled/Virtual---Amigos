@@ -1,9 +1,11 @@
-import type { AvatarLook, Profile, Work } from './types';
+import type { AvatarLook, HomeClaim, House, HomeId, Profile, Work } from './types';
 import { BAG, COINS, bagSize, newProfile } from './life';
 
 const DAY = 86_400_000, MAX_CARDS = 5000;
 /** Nunca ganó ni compró nada. */
-const idle = (p: Profile) => !p.wardrobe.length && !p.done.order && !p.done.fish && !p.done.serve && !p.done.office && !bagSize(p) && !Object.keys(p.homes ?? {}).length;
+const idle = (p: Profile) => !p.wardrobe.length && !p.done.order && !p.done.fish && !p.done.serve && !p.done.office && !bagSize(p) && !p.house && !Object.keys(p.homes ?? {}).length;
+/** La ficha como la ve su dueño: los muebles no van, porque pesan y ya le llegan con las casas de la sala. */
+export const slim = (p: Profile): Profile => structuredClone(p.house ? { ...p, house: { home: p.house.home, locked: p.house.locked, paid: p.house.paid } } : p);
 
 const sum = (a: Work, b: Work): Work => ({ order: a.order + b.order, serve: a.serve + b.serve, fish: a.fish + b.fish, office: a.office + b.office });
 /** Los que se guardaron antes no tienen los trabajos que se sumaron después. */
@@ -44,13 +46,23 @@ export class People {
     else {
       const [last, other] = a.seen > b.seen ? [a, b] : [b, a], same = a.day === b.day, items = { ...last.items };
       for (const [id, n] of Object.entries(other.items)) { const left = BAG - Object.values(items).reduce((x, y) => x + y, 0); if (left > 0) items[id] = (items[id] ?? 0) + Math.min(n, left); }
+      // Casa hay una sola: queda aquella en la que gastó más, y la otra se devuelve.
+      const [house, spare] = [a.house, b.house].filter((h) => !!h).sort((x, y) => y.paid - x.paid);
       // Lo que se regala al empezar se cuenta una sola vez
-      Object.assign(b, { ...last, items, coins: last.coins + Math.max(0, other.coins - COINS.start), wardrobe: [...new Set([...a.wardrobe, ...b.wardrobe])], homes: { ...other.homes, ...last.homes }, done: sum(a.done, b.done), ...(same && { earned: sum(a.earned, b.earned) }) });
+      Object.assign(b, { ...last, items, coins: last.coins + Math.max(0, other.coins - COINS.start) + (spare?.paid ?? 0), wardrobe: [...new Set([...a.wardrobe, ...b.wardrobe])], ...(house && { house }), done: sum(a.done, b.done), ...(same && { earned: sum(a.earned, b.earned) }) });
     }
     this.touch(to);
   }
-  /** Devuelve lo pagado por las casas de salas que ya no existen. */
-  refund(alive: (code: string) => boolean) { for (const [k, p] of this.cards) for (const [code, h] of Object.entries(p.homes ?? {})) if (!alive(code)) { p.coins += h.paid; delete p.homes![code]; this.touch(k); } }
+  /** Hay alguien con casas de antes, una por sala. */
+  get unsettled() { return [...this.cards.values()].some((p) => p.homes); }
+  /** Pasa las casas de antes a la ficha de cada uno. Queda aquella en la que gastó más, con sus muebles; lo pagado por las otras se le devuelve, y también si la sala ya no la tiene. */
+  settle(find: (code: string, home: HomeId) => HomeClaim | undefined) {
+    for (const [k, p] of this.cards) {
+      if (!p.homes) continue; const all = Object.entries(p.homes).map(([code, h]) => ({ ...h, claim: find(code, h.home) })).sort((x, y) => +!!y.claim - +!!x.claim || y.paid - x.paid), best = !p.house && all[0]?.claim ? all.shift()! : null;
+      if (best) { const { owner: _o, name: _n, ...rest } = best.claim!; p.house = structuredClone({ ...rest, paid: best.paid }) as House; }
+      for (const h of all) p.coins += h.paid; delete p.homes; this.touch(k);
+    }
+  }
   /** Se van los que nadie usa hace mucho: antes los que nunca hicieron nada. */
   prune(now: number, idleDays: number, days: number) { for (const [k, p] of this.cards) if (!this.online.has(k) && now - p.seen > (idle(p) ? idleDays : days) * DAY) this.drop(k); }
   private drop(key: string) { this.cards.delete(key); this.revs.delete(key); this.dirty = true; }

@@ -31,7 +31,7 @@ import { aim } from './sprites';
 import { wallScreen } from './wallScreen';
 import type { RoomStore } from '../net/store';
 
-const VOID = 0x1c1524, NOBODY: HomeClaim[] = [], SEAT_LIST = SEATS.map((s, i) => [i, s] as const), THING_LIST: { index: number; own?: Thing; t: Thing }[] = THINGS.map((t, index) => ({ index, t }));
+const VOID = 0x1c1524, SEAT_LIST = SEATS.map((s, i) => [i, s] as const), THING_LIST: { index: number; own?: Thing; t: Thing }[] = THINGS.map((t, index) => ({ index, t }));
 /** Texturas con el triple de detalle. */
 const HD = /^(char-|(atlas|casas|nueva)$|cartel-|casa-|mueble-|suelo-|piso-|torre-|dance-)/, FINE = new Set<string>(), isFine = (key: string) => HD.test(key) || FINE.has(key);
 /** Luces y sombras difusas: siempre suavizadas, sin importar el acercamiento. */
@@ -325,7 +325,7 @@ export class OfficeScene extends Phaser.Scene {
     const to = this.decor.aside(me.x, me.y); if (!to) return;
     me.x = to.x + 0.5; me.y = to.y + 0.8; me.moving = false; this.bridge.store.act({ type: 'player.move', x: me.x, y: me.y, facing: me.facing, moving: false });
   }
-  private seatOf(i: number): Seat | undefined { return seatBy(i, this.bridge.store.state?.homes); }
+  private seatOf(i: number): Seat | undefined { return seatBy(i, this.bridge.store.homes); }
   /** Los asientos y las cosas de donde está alguien: los de siempre y, en una casa, los de sus muebles. */
   private seatsAt(x: number): (readonly [number, Seat])[] { const l = this.decor.layoutAt(x); return l ? [...l.seats] : SEAT_LIST; }
   private thingsAt(x: number): { index: number; own?: Thing; t: Thing }[] { const l = this.decor.layoutAt(x); return l ? [...THING_LIST, ...l.things.map((t) => ({ index: -1, own: t, t }))] : THING_LIST; }
@@ -572,7 +572,15 @@ export class OfficeScene extends Phaser.Scene {
       return along >= 0 && along <= 5 && up >= 0 && up <= 58;
     });
   }
-  private claimOf(id: HomeId) { return this.bridge.store.state?.homes.find((h) => h.home === id); }
+  /** La casa de ese modelo como se ve por dentro. */
+  private claimOf(id: HomeId) { return this.bridge.store.homes.find((h) => h.home === id); }
+  /** Por esa puerta hay un solo lugar adonde ir: se entra sin preguntar. Si no, se elige en el panel. */
+  private only(id: HomeId): HomeClaim | null { const { store } = this.bridge, all = store.homesAt(id); return all.length === 1 && store.myHome ? all[0] : null; }
+  /** Entra a la casa de alguien, o con null a la que está en venta. Si estás en una igual de otro dueño, primero sale. */
+  enterHome(home: HomeId, owner: string | null) {
+    const me = this.avatar; if (!me || this.ride) return; this.browsing = false; this.bridge.onFloor(floorAt(me.x).id); const h = homeOf(home);
+    if (homeAt(me.x)?.id === home && this.bridge.store.visit !== owner) this.go(h.door, { type: 'enter', home, owner, label: '' }); else this.go(h.inside, null, owner);
+  }
   /** La casa del barrio que se tocó: el frente, o el techo. */
   private houseAt(at: { x: number; y: number }, w: { x: number; y: number }): HomeId | null {
     if (this.shown !== 3) return null;
@@ -585,9 +593,9 @@ export class OfficeScene extends Phaser.Scene {
   }
   /** Lo que ofrece la puerta de una casa, o la mesita de la entrada si ya estás adentro. Vacío = nada. */
   private homeLabel(t: Thing): string {
-    const claim = this.claimOf(t.home!), mine = !!claim && claim.owner === this.bridge.store.owner;
-    if (isHome(floorAt(t.x).id)) return mine ? 'Opciones de tu casa' : claim ? '' : 'Comprar esta casa';
-    return mine ? 'Entrar a tu casa' : !claim ? `Ver la ${homeOf(t.home!).name}` : claim.locked ? `Casa de ${claim.name}, cerrada` : `Entrar a la casa de ${claim.name}`;
+    const { store } = this.bridge, inside = isHome(floorAt(t.x).id), all = store.homesAt(t.home!), claim = inside ? this.claimOf(t.home!) : all[0], mine = !!claim && claim.owner === store.owner;
+    if (inside) return mine ? 'Opciones de tu casa' : claim || store.myHome ? '' : 'Comprar esta casa';
+    return all.length > 1 ? 'Elegir a qué casa entrar' : mine ? 'Entrar a tu casa' : !claim ? `Ver la ${homeOf(t.home!).name}` : claim.locked ? `Casa de ${claim.name}, cerrada` : `Entrar a la casa de ${claim.name}`;
   }
   /** Un clic en el piso: manda a tu muñeco hasta ahí, o hasta la silla, el escritorio o la cosa que haya. */
   private walkAvatar(at: { x: number; y: number }, below: { x: number; y: number } | null, front: { x: number; y: number }) {
@@ -604,7 +612,7 @@ export class OfficeScene extends Phaser.Scene {
     const house = this.houseAt(at, front); if (house) { const i = THINGS.findIndex((t) => t.home === house); this.go(homeOf(house).door, { type: 'thing', index: i, label: THINGS[i].label }); return; }
     const desk = DESKS.find((d) => hit((p) => p.x >= d.x && p.x < d.x + 3 && p.y >= d.y && p.y < d.y + 1));
     // En una cama vale tocar cualquier parte: va al lado libre que quede más cerca.
-    const busy = new Set(this.bridge.store.players.map((p) => p.seat)), lanes = this.seatsAt(at.x).filter(([, { bed: b }]) => b && hit((p) => p.x >= b.x && p.x < b.x + b.w && p.y >= b.y && p.y < b.y + b.h)).sort(([a, p], [b, q]) => +busy.has(a) - +busy.has(b) || Math.hypot(p.tile.x + 0.5 - at.x, p.tile.y + 0.5 - at.y) - Math.hypot(q.tile.x + 0.5 - at.x, q.tile.y + 0.5 - at.y));
+    const busy = new Set(this.bridge.store.near.map((p) => p.seat)), lanes = this.seatsAt(at.x).filter(([, { bed: b }]) => b && hit((p) => p.x >= b.x && p.x < b.x + b.w && p.y >= b.y && p.y < b.y + b.h)).sort(([a, p], [b, q]) => +busy.has(a) - +busy.has(b) || Math.hypot(p.tile.x + 0.5 - at.x, p.tile.y + 0.5 - at.y) - Math.hypot(q.tile.x + 0.5 - at.x, q.tile.y + 0.5 - at.y));
     const chair = lanes[0] ?? this.seatsAt(at.x).find(([, s]) => (desk ? s.desk === desk.id : hit((p) => p.x >= s.tile.x && p.x < s.tile.x + 1 && p.y >= s.tile.y && p.y < s.tile.y + 1)));
     if (chair) {
       const [id, { tile: c }] = chair; if (id === this.seat || GUESTS.has(id)) return; if (!homeAt(c.x) && Number.isInteger(c.x) && Number.isInteger(c.y)) return this.go(c, this.seatTarget(id));
@@ -626,13 +634,13 @@ export class OfficeScene extends Phaser.Scene {
   walkTo(at: Tile) { if (!this.avatar || this.ride) return; const to = this.open(at.x, at.y) ? { x: Math.floor(at.x), y: Math.floor(at.y) } : this.beside(at); if (to) { this.go(to, null); this.browsing = false; this.bridge.onFloor(floorAt(this.avatar.x).id); } }
   /** Va a su lugar de la pista y, al llegar, baila en pareja. */
   duo({ x, y, facing }: Tile & { facing: Facing }) { if (!this.avatar || this.ride) return; this.browsing = false; this.go({ x: Math.floor(x), y: Math.floor(y) }, { type: 'duo', facing, label: '' }); }
-  private go(to: Tile, arrival: Target | null) {
+  private go(to: Tile, arrival: Target | null, host: string | null = null) {
     if (!TRIPS && floorAt(to.x).id === 4) return;
-    const into = homeAt(to.x), claim = into && this.claimOf(into.id);
+    const into = homeAt(to.x), claim = into && this.bridge.store.homesAt(into.id).find((h) => h.owner === host);
     if (into && into !== homeAt(this.avatar!.x) && claim?.locked && claim.owner !== this.bridge.store.owner) return this.bridge.store.notice(`La casa de ${claim.name} está cerrada con llave`);
     const me = this.avatar!, path = findPath(this.walk, { x: Math.floor(me.x), y: Math.floor(me.y) }, to);
     if (!path) return;
-    this.leaveSeat();
+    this.leaveSeat(); this.bridge.store.wish = host;
     // Hasta una silla se camina solo al costado; sentarse es el último paso.
     if (!this.open(to.x, to.y)) path.pop();
     this.route = path.slice(path.length > 1 ? 1 : 0); this.arrival = arrival;
@@ -674,7 +682,8 @@ export class OfficeScene extends Phaser.Scene {
     else if (thing?.kind === 'venue') this.go(venueOf(thing.room!).inside, null);
     else if (thing?.kind === 'exit') this.go(thing.room ? venueOf(thing.room).out : homeAt(thing.x)!.door, null);
     else if (thing?.kind === 'stairs') { const { x, y } = thing, to = [x + 1, x - 1].map((q) => portalFrom(q, y)).find((q) => q?.home === 'stairs'); if (to) this.go({ x: to.x, y: to.y }, null); }
-    else if (thing?.home && this.claimOf(thing.home) && !isHome(floorAt(this.avatar.x).id)) this.go(homeOf(thing.home).inside, null);
+    else if (t.type === 'enter') this.enterHome(t.home, t.owner);
+    else if (thing?.home && this.only(thing.home) && !isHome(floorAt(this.avatar.x).id)) this.enterHome(thing.home, this.only(thing.home)!.owner);
     else if (t.type === 'player') {
       this.picked = null; const a = this.players.get(t.id); if (!a) return;
       // Para chocar los cinco hay que estar al lado: si está lejos, primero va.
@@ -696,9 +705,9 @@ export class OfficeScene extends Phaser.Scene {
     this.bridge.onSit();
   }
   private updatePlayers(dt: number, v: ReturnType<SceneBridge['view']>) {
-    const { store } = this.bridge, ids = new Set(store.players.map((p) => p.id));
+    const { store } = this.bridge, near = store.near, ids = new Set(near.map((p) => p.id));
     for (const [id, a] of this.players) if (!ids.has(id)) { a.destroy(); this.players.delete(id); this.lastFloor.delete(id); }
-    for (const p of store.players) { const a = this.players.get(p.id); if (!a) this.players.set(p.id, new PlayerActor(this, p)); else if (a.data !== p) a.sync(p); }
+    for (const p of near) { const a = this.players.get(p.id); if (!a) this.players.set(p.id, new PlayerActor(this, p)); else if (a.data !== p) a.sync(p); }
     if (store.me !== this.meId) { this.meId = store.me; this.route = []; this.arrival = this.ride = this.seat = null; this.sent.moving = false; }
     const me = this.avatar;
     if (me && me.data.seat !== this.seat && performance.now() - this.seatAt > 900) {
@@ -863,7 +872,7 @@ export class OfficeScene extends Phaser.Scene {
     const { job } = me.data;
     if (job === 'fish' || job === 'bite') return this.setTarget({ type: 'pull', now: job === 'bite', label: job === 'bite' ? '¡Tirar de la caña!' : 'Esperando que pique' }, { x: me.sx, y: me.topY });
     let best: Target | null = null, near = 1.9, at = { x: 0, y: 0 };
-    const taken = new Set([...GUESTS, ...store.players.map((p) => p.seat)]);
+    const taken = new Set([...GUESTS, ...store.near.map((p) => p.seat)]);
     for (const { npc, actor } of this.folk) {
       if (!npc.does && !npc.says) continue; // A los que solo se saluda, con un clic.
       const d = Math.hypot(actor.x - me.x, actor.y - me.y) - 0.15;
@@ -911,8 +920,8 @@ export class OfficeScene extends Phaser.Scene {
     this.deeds = all;
     for (const i of this.plates) { const k = i.texture.key; i.destroy(); this.textures.remove(k); }
     this.plates = HOME_LIST.map((h) => {
-      const c = all.find((x) => x.home === h.id), key = `label-${h.id}-${this.signCount++}`, p = iso(h.door.x + 0.5, h.door.y, 40);
-      this.textures.addCanvas(key, c ? deskCanvas(`Casa de ${c.name}`, c.locked ? 'Con llave' : 'Abierta') : deskCanvas('En venta', `${h.price} monedas`));
+      const own = all.filter((x) => x.home === h.id), c = own[0], names = own.map((x) => x.name), key = `label-${h.id}-${this.signCount++}`, p = iso(h.door.x + 0.5, h.door.y, 40);
+      this.textures.addCanvas(key, own.length > 1 ? deskCanvas(h.name, names.length > 3 ? `${names.slice(0, 2).join(', ')} y ${names.length - 2} más` : `${names.slice(0, -1).join(', ')} y ${names.at(-1)}`) : c ? deskCanvas(`Casa de ${c.name}`, c.locked ? 'Con llave' : 'Abierta') : deskCanvas('En venta', `${h.price} monedas`));
       return this.add.image(Math.round(p.x), Math.round(p.y), key).setOrigin(0.5, 1).setDepth(8450);
     });
   }
@@ -935,7 +944,7 @@ export class OfficeScene extends Phaser.Scene {
     if (this.city && s && s.homes !== this.deeds && JSON.stringify(s.homes) !== JSON.stringify(this.deeds)) this.nameHomes(s.homes);
     const busy = new Set(store.players.map((p) => p.seat !== null && SEATS[p.seat]?.desk));
     DESKS.forEach((d, i) => this.show(this.desks.get(d.id)!, busy.has(d.id) ? 1 + ((Math.floor(now / 500) + i) % 3) : 0));
-    this.decor.update(performance.now(), s?.homes ?? NOBODY);
+    this.decor.update(performance.now(), store.homes);
     for (const a of this.animated) this.show(a, Math.floor((now / 1000) * a.fps) % a.n);
     this.updateLifts(dt);
     const clock = new Date(), minutes = v.light === 'day' ? 720 : v.light === 'night' ? 1380 : clock.getHours() * 60 + clock.getMinutes();

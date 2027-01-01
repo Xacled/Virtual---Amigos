@@ -16,7 +16,7 @@ type Scene = RefObject<OfficeScene | null>;
 const useItems = (): Placed[] => useFrom((s) => (s.myHome ? s.myHome.items ?? STOCK[s.myHome.home] : NONE));
 const NONE: Placed[] = [];
 /** Estás adentro de tu propia casa. */
-export const useAtHome = () => useFrom((s) => { const me = s.players.find((x) => x.id === s.me); return !!me && !!s.myHome && homeAt(me.x)?.id === s.myHome.home; });
+export const useAtHome = () => useFrom((s) => { const me = s.players.find((x) => x.id === s.me); return !!me && !!s.myHome && homeAt(me.x)?.id === s.myHome.home && s.visit === s.owner; });
 const coins = (n: number) => `${n} ${n === 1 ? 'moneda' : 'monedas'}`;
 
 let sheet: Promise<HTMLImageElement> | null = null;

@@ -6,6 +6,8 @@ Una oficina pixel art para pasar el rato con amigos. Cada uno entra con su muñe
 
 Hecho con React, TypeScript, Vite, Phaser 3, Node y WebSockets. Sin base de datos y con el arte dibujado con código (salvo unas pocas imágenes sueltas de `arte/gemini` y los modelos de Kenney de las casas y de la ciudad de prueba).
 
+**Casas.** Cada persona puede tener una, y es la misma en todas las salas: se guarda con su personaje (`Profile.house`), con sus muebles. Varias personas pueden comprar el mismo modelo; en la puerta se elige a la de quién entrar, y por dentro cada una es aparte (`Player.home`). Se puede visitar a quienes están en la sala, si no cerraron con llave.
+
 ¿Querés mejorarlo? Empezá por [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Jugar

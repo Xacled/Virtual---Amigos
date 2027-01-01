@@ -107,10 +107,11 @@ function Game() {
 
   const emote = (e: Emote) => scene.current?.emote(e);
   const go: PanelProps['go'] = (at) => { play('click'); ui.close(); scene.current?.walkTo(at); };
+  const enter: PanelProps['enter'] = (home, owner) => { play('click'); ui.close(); scene.current?.enterHome(home, owner); };
   const look: PanelProps['look'] = (at) => {
     if ('desk' in at) { const d = DESKS.find((x) => x.id === at.desk)!; scene.current?.goTo(d.x + 1.5, d.y + 0.5); return; }
     if ('spot' in at) { scene.current?.goTo(at.spot.x + 0.5, at.spot.y + 0.5); return; }
-    const p = store.players.find((x) => x.id === at.player); if (p) scene.current?.goTo(p.x, p.y);
+    const p = store.players.find((x) => x.id === at.player); if (p) { store.peek = p.home ?? null; scene.current?.goTo(p.x, p.y); }
   };
 
   useEffect(() => {
@@ -162,7 +163,7 @@ function Game() {
       <div className="hud skin">
       <Hud scene={scene} onEmote={emote} onUse={() => scene.current?.use()} />
       {u.panel === 'map' ? <CityMap scene={scene} go={go} /> : !u.building && <OrderCard onLook={lookOrder} />}
-      {PanelView && <PanelView key={`${u.panel}-${u.desk}-${u.stall}-${u.home}`} look={look} go={go} decorate={() => scene.current?.decor.start()} emote={emote} />}
+      {PanelView && <PanelView key={`${u.panel}-${u.desk}-${u.stall}-${u.home}`} look={look} go={go} enter={enter} decorate={() => scene.current?.decor.start()} emote={emote} />}
       {u.building && u.panel === 'build' && <BuildPanel scene={scene} />}
       {u.panel !== 'map' && u.place.room === 'cine' && !(cinema && u.music) && <section className="tv box" aria-label="Cine">
         <div className="bar-row"><b>{cinema ? 'Película en curso' : 'Cine Pixel'}</b><Button tone="main" onClick={() => (cinema ? ui.set({ music: true }) : ui.open('cine'))}>{cinema ? 'Ver' : 'Elegir película'}</Button></div>

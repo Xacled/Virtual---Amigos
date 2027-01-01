@@ -35,7 +35,7 @@ export class Decor {
   private floor: FloorId | null = null;
 
   constructor(private s: OfficeScene, private bridge: SceneBridge) {}
-  private get claims() { return this.bridge.store.state?.homes ?? []; }
+  private get claims() { return this.bridge.store.homes; }
   private items(home: HomeId) { return itemsOf(home, this.claims); }
   layout(home: HomeId) { return layoutOf(home, this.items(home)); }
   /** Cómo está amueblada la casa donde cae ese punto, o null si no es una casa. */

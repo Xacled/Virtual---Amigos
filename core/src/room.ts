@@ -3,13 +3,13 @@ import { PETS } from './mascotas';
 import { Ball } from './ball';
 import { DESKS, GRID_H, GUESTS, SEATS, THINGS, buildWalkable, inDisco, playsMusic, roomAt, seatBy, throughPortal } from './office';
 import { MAX, isDance } from './messages';
-import { BARE, MAX_PIECES, STOCK, cantPut, homeAt, homeOf, itemsOf, layoutOf, levelAt, nearest, refit } from './casas';
+import { BARE, MAX_PIECES, STOCK, apart, cantPut, homeAt, homeOf, itemsOf, layoutOf, levelAt, nearest, refit } from './casas';
 import { GROUNDS, PIECES, WALLS } from './muebles';
 import { ANCHOA, BAG, CATCHES, CLOTHES, COINS, DROPS, FISHING, INVITE, STALLS, TANO, TITO, TREATS, TREAT_MS, bagSize, dayOf, noWork, makeOrder, makeTray, nextPlate, pickCatch, wearable } from './life';
-import { People } from './people';
+import { People, slim } from './people';
 import { CITY, CITY_THINGS } from './city';
 import { DISCO_FLOOR, venueOpen } from './locales';
-import type { Work, ClientMessage, Facing, HomeClaim, HomeId, Task, Order, Placed, Player, Profile, Request, RoomCommand, RoomState, ServerMessage, WorkMessage } from './types';
+import type { Work, ClientMessage, Facing, HomeClaim, HomeId, House, Task, Order, Placed, Player, Profile, Request, RoomCommand, RoomState, ServerMessage, WorkMessage } from './types';
 import { youtubeId } from './youtube';
 import { hearing } from './voice';
 
@@ -30,7 +30,7 @@ const CHAT_BURST = 5, CHAT_MS = 1500;
 /** Un mensaje largo queda más tiempo a la vista. */
 const bubbleMs = (text: string) => 3500 + text.length * 60;
 type Live = Player & { bubbleUntil: number; emoteUntil: number; /** Cuándo pica, o hasta cuándo se puede tirar. */ biteAt: number; treatUntil: number; /** La tarea que tiene en la pantalla, y desde cuándo. */ task: (Task & { from: number }) | null; /** Tomó café: la próxima tarea dura más. */ fresh: boolean; /** Clave de su ficha: secreta. */ card: string; /** Hasta qué cambio de su ficha sabe. */ rev: number };
-/** Las salas guardadas antes de que existiera el cine no traen `films`. */
+/** Las salas guardadas antes de que existiera el cine no traen `films`. Las de antes traen `homes`: ahora la casa va con cada persona. */
 export type SavedRoom = Pick<RoomState, 'code' | 'name' | 'desks' | 'playlist'> & Partial<Pick<RoomState, 'open' | 'films' | 'record' | 'homes' | 'project'>>;
 const TOO_FAST = 'Espera un poco para volver a escribir';
 type Action = Exclude<ClientMessage, { type: 'player.join' | 'player.recall' | 'voice.signal' }>;
@@ -62,9 +62,9 @@ export class Room {
   /** Se cambia en las pruebas. */
   random = Math.random;
 
-  constructor(saved: SavedRoom, private people = new People()) { this.state = { films: [], homes: [], record: null, ...structuredClone(saved), lounge: { video: null, by: null, queue: [], votes: [], need: 1 }, cinema: null }; for (const h of this.state.homes) if (h.items) h.items = refit(h.home, h.items.filter((i) => PIECES[i.kind])); }
+  constructor(saved: SavedRoom, private people = new People()) { this.state = { films: [], record: null, ...structuredClone(saved), homes: [], lounge: { video: null, by: null, queue: [], votes: [], need: 1 }, cinema: null }; }
   static fresh(code: string, name: string, people?: People, open = false): Room { return new Room({ code, name, open, desks: [], playlist: [] }, people); }
-  save(): SavedRoom { const { code, name, open = false, desks, homes, playlist, films, record, project } = this.state; return structuredClone({ code, name, open, desks, homes, playlist, films, record, ...(project && { project }) }); }
+  save(): SavedRoom { const { code, name, open = false, desks, playlist, films, record, project } = this.state; return structuredClone({ code, name, open, desks, playlist, films, record, ...(project && { project }) }); }
 
   get size() { return this.players.size; }
   has(id: string) { return this.players.has(id); }
@@ -93,22 +93,44 @@ export class Room {
     for (const p of this.players.values()) if (p.rev !== this.people.rev(p.card)) { p.rev = this.people.rev(p.card); this.mail.push({ to: p.id, m: { type: 'profile', profile: this.profile(p.card)!, order: this.orders.get(p.owner) ?? null } }); }
     const all = this.mail; this.mail = []; return all;
   }
-  profile(card: string): Profile | null { const p = this.people.get(card); return p ? structuredClone(p) : null; }
+  profile(card: string): Profile | null { const p = this.people.get(card); return p ? slim(p) : null; }
   private tell(p: Live, text: string, coins?: number) { this.mail.push({ to: p.id, m: { type: 'news', text, ...(coins !== undefined && { coins }) } }); }
 
-  private free(x: number, y: number) { const l = levelAt(x); if (l) return layoutOf(l.home, itemsOf(l.home, this.state.homes)).open(x, y); const local = venueOpen(x, y); if (local !== null) return local; return y >= 0 && y < GRID_H && x >= 0 && !!this.walk[Math.floor(y)][Math.floor(x)]; }
+  /** Con los muebles de la casa de ese dueño, si cae adentro de una. */
+  private free(x: number, y: number, host: string | null = null) { const l = levelAt(x); if (l) return layoutOf(l.home, itemsOf(l.home, this.of(host))).open(x, y); const local = venueOpen(x, y); if (local !== null) return local; return y >= 0 && y < GRID_H && x >= 0 && !!this.walk[Math.floor(y)][Math.floor(x)]; }
   /** Una casa cerrada con llave es solo de su dueño. */
-  private shut(home: HomeId, owner: string) { return this.state.homes.some((h) => h.home === home && h.locked && h.owner !== owner); }
-  /** Cambia algo de su casa. Si con eso alguien se queda sin asiento, se para al lado. */
-  private remodel(mine: HomeClaim, change: Partial<HomeClaim>) {
-    this.state.homes = this.state.homes.map((x) => (x === mine ? { ...x, ...change } : x)); this.changed = true; if (change.items) this.reseat(mine.home);
+  private shut(home: HomeId, host: string | null, owner: string) { return host !== owner && this.of(host).some((h) => h.home === home && h.locked); }
+  private of(host: string | null) { return this.state.homes.filter((h) => h.owner === host); }
+  private hostIn(home: HomeId, host?: string | null) { return this.of(host ?? null).some((h) => h.home === home) ? host! : null; }
+  /** De quién es cada casa a la vista: su clave, y lo último que se supo de ella. */
+  private hosts = new Map<string, { card: string; house?: House; name?: string; claim?: HomeClaim }>();
+  private rehomed = false;
+  /** Las casas, si cambió alguna. */
+  drainHomes(): HomeClaim[] | null { this.sync(); if (!this.rehomed) return null; this.rehomed = false; return this.state.homes; }
+  /** Pone al día las casas de la sala: las de quienes están, y las de quienes se fueron mientras les quede una visita adentro. */
+  private sync() {
+    const all = [...this.players.values()]; for (const p of all) if (this.hosts.get(p.owner)?.card !== p.card) this.hosts.set(p.owner, { card: p.card });
+    const list: HomeClaim[] = [], redone: HomeClaim[] = [];
+    for (const [owner, h] of this.hosts) {
+      if (!all.some((p) => p.owner === owner || p.home === owner)) { this.hosts.delete(owner); continue; }
+      const me = this.people.get(h.card), house = me?.house; if (!me || !house) { delete h.claim; delete h.house; continue; }
+      if (!h.claim || h.house !== house || h.name !== me.name) { const { paid: _p, ...rest } = house, old = h.claim; h.claim = { ...rest, owner, name: me.name }; h.house = house; h.name = me.name; if (old && old.items !== house.items) redone.push(h.claim); }
+      list.push(h.claim);
+    }
+    if (list.length === this.state.homes.length && list.every((c, i) => c === this.state.homes[i])) return;
+    this.state.homes = list; this.rehomed = true;
+    for (const c of redone) this.reseat(c.home, c.owner);
+    // La vendieron con visitas adentro: se quedan en la casa vacía.
+    for (const p of all) { const at = p.home && homeAt(p.x); if (at && !this.hostIn(at.id, p.home)) { p.home = null; this.moved = true; this.reseat(at.id, null); } }
   }
-  private reseat(home: HomeId) {
-    const items = itemsOf(home, this.state.homes), { seats } = layoutOf(home, items);
+  /** Cambia algo de su casa. Si con eso alguien se queda sin asiento, se para al lado. */
+  private remodel(p: Live, change: Partial<House>) { const me = this.people.get(p.card)!; me.house = { ...me.house!, ...change }; this.people.touch(p.card); this.sync(); }
+  private reseat(home: HomeId, host: string | null) {
+    const items = itemsOf(home, this.of(host)), { seats } = layoutOf(home, items);
     for (const q of this.players.values()) {
-      if (homeAt(q.x)?.id !== home) continue; const s = q.seat === null ? undefined : seats.get(q.seat);
+      if (homeAt(q.x)?.id !== home || (q.home ?? null) !== host) continue; const s = q.seat === null ? undefined : seats.get(q.seat);
       if (s && Math.hypot(s.tile.x + 0.5 - q.x, s.tile.y + 0.8 - q.y) < 0.1) { if (q.facing !== s.facing) { q.facing = s.facing; this.moved = true; } continue; }
-      if (q.seat === null && this.free(q.x, q.y)) continue;
+      if (q.seat === null && this.free(q.x, q.y, host)) continue;
       const t = nearest(home, items, q.x, q.y); Object.assign(q, { seat: null, x: t.x + 0.5, y: t.y + 0.8, moving: false }); this.moved = true;
     }
   }
@@ -126,16 +148,16 @@ export class Room {
     if (old && old.card !== key) return 'Vuelve a entrar a la sala';
     if (old) Object.assign(old, { name: m.name, look });
     else {
-      this.people.enter(key);
-      const inside = homeAt(m.x ?? 0), at = m.x !== undefined && m.y !== undefined && this.free(m.x, m.y) && !(inside && this.shut(inside.id, owner)) ? { x: m.x, y: m.y } : START;
-      this.players.set(id, { id, name: m.name, look, owner, ...at, facing: 'down', moving: false, seat: null, emote: 'wave', bubble: null, voice: null, job: this.carried(owner), bubbleUntil: 0, emoteUntil: now + WAVE_MS, biteAt: 0, treat: null, treatUntil: 0, task: null, fresh: false, card: key, rev: -1 });
+      this.people.enter(key); if (card.house?.items) { const items = refit(card.house.home, card.house.items.filter((i) => PIECES[i.kind])); if (items.length !== card.house.items.length || items.some((i, n) => i !== card.house!.items![n])) card.house = { ...card.house, items }; }
+      // Primero entra, para que su propia casa ya cuente si tiene que volver a aparecer adentro.
+      this.players.set(id, { id, name: m.name, look, owner, ...START, home: null, facing: 'down', moving: false, seat: null, emote: 'wave', bubble: null, voice: null, job: this.carried(owner), bubbleUntil: 0, emoteUntil: now + WAVE_MS, biteAt: 0, treat: null, treatUntil: 0, task: null, fresh: false, card: key, rev: -1 });
+      this.sync(); const inside = homeAt(m.x ?? 0), host = inside ? this.hostIn(inside.id, m.home) : null;
+      if (m.x !== undefined && m.y !== undefined && this.free(m.x, m.y, host) && !(inside && this.shut(inside.id, host, owner))) Object.assign(this.players.get(id)!, { x: m.x, y: m.y, home: host });
     }
     if (this.newDay(card, date)) { if (!born) card.coins += COINS.daily; const p = this.players.get(id)!, all = born ? card.coins : COINS.daily; this.tell(p, born ? `Recibiste ${all} monedas para empezar` : `Premio del día: ${all} monedas`, all); }
     if (this.plan(date).done) this.prize(this.players.get(id)!);
-    // Si la sala perdió el registro de su casa, no pierde lo que pagó.
-    const { code } = this.state, home = this.state.homes.find((h) => h.owner === owner), paid = card.homes?.[code];
-    if (paid && !home) { delete card.homes![code]; card.coins += paid.paid; this.people.touch(key); }
-    for (const mine of [this.deskAt(owner), home]) if (mine && mine.name !== m.name) { mine.name = m.name; this.changed = true; }
+    const desk = this.deskAt(owner); if (desk && desk.name !== m.name) { desk.name = m.name; this.changed = true; }
+    this.sync();
     this.moved = true;
     return null;
   }
@@ -159,7 +181,7 @@ export class Room {
   canTalk(a: string, b: string) { return a !== b && !!this.players.get(a)?.voice && !!this.players.get(b)?.voice; }
   /** La voz que pasa por el servidor solo le llega a quien la escucharía. */
   hears(from: string, to: string) { return this.canTalk(from, to) && hearing(this.players.get(from)!, this.players.get(to)!) > 0; }
-  leave(id: string) { const p = this.players.get(id); if (!p) return; this.part(p); this.invites.delete(id); this.chatty.delete(id); this.players.delete(id); this.people.exit(p.card); this.moved = true; }
+  leave(id: string) { const p = this.players.get(id); if (!p) return; this.part(p); this.invites.delete(id); this.chatty.delete(id); this.players.delete(id); this.people.exit(p.card); this.moved = true; this.sync(); }
 
   /** Aplica lo que hace alguien que ya entró. now es un reloj parejo; date, la hora real. */
   handle(id: string, m: Action, now: number, date: number): string | null {
@@ -170,18 +192,18 @@ export class Room {
     switch (m.type) {
       case 'player.move': {
         // Un salto grande solo vale por el ascensor o la puerta de calle, y nunca a través de una pared.
-        if (!this.free(m.x, m.y) || (Math.hypot(m.x - p.x, m.y - p.y) > 4 && !throughPortal(p, m))) return null;
-        const into = homeAt(m.x);
-        if (into && into !== homeAt(p.x) && this.shut(into.id, p.owner)) return 'La casa está cerrada con llave';
+        const into = homeAt(m.x), was = homeAt(p.x), host = !into ? null : into === was ? p.home ?? null : this.hostIn(into.id, m.home);
+        if (!this.free(m.x, m.y, host) || (Math.hypot(m.x - p.x, m.y - p.y) > 4 && !throughPortal(p, m))) return null;
+        if (into && into !== was && this.shut(into.id, host, p.owner)) return 'La casa está cerrada con llave';
         if ((p.job === 'fish' || p.job === 'bite') && Math.hypot(m.x - p.x, m.y - p.y) > 0.05) p.job = null;
-        Object.assign(p, { x: m.x, y: m.y, facing: m.facing, moving: m.moving, run: m.moving && !!m.run && !carries(p.job), seat: null });
+        Object.assign(p, { x: m.x, y: m.y, home: host, facing: m.facing, moving: m.moving, run: m.moving && !!m.run && !carries(p.job), seat: null });
         if (m.moving) { if (isDance(p.emote)) this.part(p); p.emote = null; if (this.ball.near(p.x, p.y, 0.8)) { this.ball.kick(p.x, p.y, 7); this.ballMoved = true; } }
         break;
       }
       case 'player.sit': {
-        const s = seatBy(m.seat, this.state.homes); if (!s) return null;
+        const s = seatBy(m.seat, this.of(p.home ?? null)); if (!s) return null;
         if (Math.hypot(s.tile.x + 0.5 - p.x, s.tile.y + 0.8 - p.y) > 4) return null;
-        if (GUESTS.has(m.seat) || [...this.players.values()].some((q) => q !== p && q.seat === m.seat)) return 'Ese lugar está ocupado';
+        if (GUESTS.has(m.seat) || [...this.players.values()].some((q) => q !== p && q.seat === m.seat && !apart(p, q))) return 'Ese lugar está ocupado';
         const claim = s.desk && this.state.desks.find((d) => d.desk === s.desk);
         if (claim && claim.owner !== p.owner) return `Ese es el puesto de ${claim.name}`;
         if (!carries(p.job)) p.job = null;
@@ -206,7 +228,7 @@ export class Room {
       case 'player.five': {
         const q = this.players.get(m.id);
         if (!q || q === p) return null;
-        if (Math.hypot(q.x - p.x, q.y - p.y) > 3) return `${q.name} está lejos`;
+        if (apart(p, q) || Math.hypot(q.x - p.x, q.y - p.y) > 3) return `${q.name} está lejos`;
         const dx = q.x - p.x, dy = q.y - p.y, [mine, yours]: [Facing, Facing] = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? ['right', 'left'] : ['left', 'right']) : dy > 0 ? ['down', 'up'] : ['up', 'down'];
         // Al otro no se le corta lo que está haciendo: solo se entera.
         const busy = !!q.duo || isDance(q.emote) || q.emote === 'laptop' || q.moving || q.job === 'fish' || q.job === 'bite';
@@ -318,7 +340,7 @@ export class Room {
         const c = TREATS.find((x) => x.id === m.item)!, q = m.to && m.to !== p.id ? this.players.get(m.to) : p;
         if (!THINGS.some((t) => t.stall && STALLS[t.stall].items.includes(c.id) && near(t))) return 'Eso se compra en su puesto';
         if (!q) return 'Esa persona ya se fue';
-        if (q !== p && Math.hypot(q.x - p.x, q.y - p.y) > INVITE) return `${q.name} está lejos`;
+        if (q !== p && (apart(p, q) || Math.hypot(q.x - p.x, q.y - p.y) > INVITE)) return `${q.name} está lejos`;
         if (me.coins < c.price) return `Te faltan ${c.price - me.coins} ${c.price - me.coins === 1 ? 'moneda' : 'monedas'}`;
         me.coins -= c.price; this.people.touch(p.card); this.moved = true;
         if (c.id === 'ficha') {
@@ -337,7 +359,7 @@ export class Room {
       case 'work.gift': {
         const q = this.players.get(m.to), you = q && this.people.get(q.card); if (!q || !you) return 'Esa persona ya se fue';
         if (you === me) return null;
-        if (Math.hypot(q.x - p.x, q.y - p.y) > INVITE) return `${q.name} está lejos`;
+        if (apart(p, q) || Math.hypot(q.x - p.x, q.y - p.y) > INVITE) return `${q.name} está lejos`;
         if ('item' in m) {
           const c = CATCHES.find((x) => x.id === m.item)!; if (!me.items[c.id]) return 'Eso ya no lo tienes';
           if (bagSize(you) >= BAG) return `${q.name} tiene la mochila llena`;
@@ -354,55 +376,54 @@ export class Room {
         this.people.touch(p.card); this.people.touch(q.card); return null;
       }
       case 'work.home': {
-        const h = homeOf(m.home), { homes, code } = this.state, taken = homes.find((x) => x.home === h.id);
+        const h = homeOf(m.home);
         if (homeAt(p.x) !== h && !near(h.door)) return 'Para comprarla, acércate a la casa';
-        if (taken) return taken.owner === p.owner ? 'Esta casa ya es tuya' : `Esta casa es de ${taken.name}`;
-        if (homes.some((x) => x.owner === p.owner)) return 'Ya tienes una casa. Véndela para mudarte';
+        if (me.house) return me.house.home === h.id ? 'Esta casa ya es tuya' : 'Ya tienes una casa. Véndela para mudarte';
         if (me.coins < h.price) return `Te faltan ${h.price - me.coins} ${h.price - me.coins === 1 ? 'moneda' : 'monedas'}`;
-        me.coins -= h.price; me.homes = { ...me.homes, [code]: { home: h.id, paid: h.price } }; this.people.touch(p.card);
-        this.state.homes = [...homes, { home: h.id, owner: p.owner, name: p.name, locked: false, items: BARE[h.id] }]; this.changed = true; this.reseat(h.id);
+        me.coins -= h.price; me.house = { home: h.id, paid: h.price, locked: false, items: BARE[h.id] }; this.people.touch(p.card); this.sync();
+        // Si la estaba mirando por dentro, ya está en la suya: viene igual de vacía.
+        if (homeAt(p.x) === h && !p.home) { p.home = p.owner; this.moved = true; }
         for (const q of this.players.values()) this.tell(q, q.owner === p.owner ? `¡Es tuya! ${h.name}. Los muebles están en el baúl` : `${p.name} compró la ${h.name}`); return null;
       }
       case 'work.unhome': {
-        const { homes, code } = this.state, mine = homes.find((x) => x.owner === p.owner); if (!mine) return 'No tienes ninguna casa';
-        const back = me.homes?.[code]?.paid ?? 0; me.coins += back; if (me.homes) delete me.homes[code]; this.people.touch(p.card);
-        this.state.homes = homes.filter((x) => x !== mine); this.changed = true; this.reseat(mine.home); this.tell(p, `Vendiste la casa por ${back} monedas`, back); return null;
+        if (!me.house) return 'No tienes ninguna casa';
+        const back = me.house.paid; me.coins += back; delete me.house; this.people.touch(p.card); this.sync(); this.tell(p, `Vendiste la casa por ${back} monedas`, back); return null;
       }
       case 'work.put': case 'work.store': case 'work.resell': case 'work.paint': case 'work.tidy': {
-        const { homes, code } = this.state, mine = homes.find((x) => x.owner === p.owner), bill = me.homes?.[code]; if (!mine || !bill) return 'No tienes ninguna casa';
-        if (homeAt(p.x)?.id !== mine.home) return 'Para cambiar algo, entra a tu casa';
-        const items = itemsOf(mine.home, homes), short = (n: number) => (me.coins < n ? `Te faltan ${n - me.coins} ${n - me.coins === 1 ? 'moneda' : 'monedas'}` : null);
+        const mine = me.house; if (!mine) return 'No tienes ninguna casa';
+        if (homeAt(p.x)?.id !== mine.home || p.home !== p.owner) return 'Para cambiar algo, entra a tu casa';
+        const items = mine.items ?? STOCK[mine.home], short = (n: number) => (me.coins < n ? `Te faltan ${n - me.coins} ${n - me.coins === 1 ? 'moneda' : 'monedas'}` : null);
         // Lo que se gasta en la casa se anota junto con ella: vuelve al venderla.
-        const pay = (n: number) => { me.coins -= n; bill.paid += n; this.people.touch(p.card); };
+        const pay = (n: number) => { me.coins -= n; me.house = { ...me.house!, paid: me.house!.paid + n }; this.people.touch(p.card); };
         if (m.type === 'work.paint') {
           const key = m.part === 'wall' ? 'walls' : 'floors', f = (m.part === 'wall' ? WALLS : GROUNDS).find((x) => x.id === m.style), have = mine.have ?? [], now = [mine[key]?.[0] ?? null, mine[key]?.[1] ?? null];
           if (m.level > homeOf(mine.home).levels.length || now[m.level - 1] === m.style) return null;
           const fresh = !!f && !have.includes(f.id), no = fresh ? short(f.price) : null; if (no) return no; if (fresh) pay(f.price);
-          now[m.level - 1] = m.style; this.remodel(mine, { [key]: now, ...(fresh && { have: [...have, f.id] }) }); return null;
+          now[m.level - 1] = m.style; this.remodel(p, { [key]: now, ...(fresh && { have: [...have, f.id] }) }); return null;
         }
         if (m.type === 'work.tidy') {
           const bought = items.filter((i) => !i.free).map(({ at: _at, ...i }) => i as Placed);
-          if (m.how === 'empty') { this.remodel(mine, { items: items.map(({ at: _at, ...i }) => i as Placed) }); return null; }
+          if (m.how === 'empty') { this.remodel(p, { items: items.map(({ at: _at, ...i }) => i as Placed) }); return null; }
           // Los que vinieron con la casa vuelven a su lugar con su número; los comprados toman los que quedan.
-          const stock = STOCK[mine.home]; this.remodel(mine, { items: [...stock, ...bought.map((i, n) => ({ ...i, id: stock.length + 1 + n }))] }); return null;
+          const stock = STOCK[mine.home]; this.remodel(p, { items: [...stock, ...bought.map((i, n) => ({ ...i, id: stock.length + 1 + n }))] }); return null;
         }
         const old = m.id === undefined ? undefined : items.find((i) => i.id === m.id); if (!old && (m.type !== 'work.put' || m.kind === undefined)) return null;
-        if (m.type === 'work.store') { if (old!.at) this.remodel(mine, { items: items.map((i) => { if (i !== old) return i; const { at: _at, ...rest } = i; return rest; }) }); return null; }
+        if (m.type === 'work.store') { if (old!.at) this.remodel(p, { items: items.map((i) => { if (i !== old) return i; const { at: _at, ...rest } = i; return rest; }) }); return null; }
         if (m.type === 'work.resell') {
           if (old!.free) return 'Eso vino con la casa: se puede guardar, pero no vender';
-          const { price, name } = PIECES[old!.kind]; pay(-price); this.remodel(mine, { items: items.filter((i) => i !== old) }); this.tell(p, `Vendiste: ${name}`, price); return null;
+          const { price, name } = PIECES[old!.kind]; pay(-price); this.remodel(p, { items: items.filter((i) => i !== old) }); this.tell(p, `Vendiste: ${name}`, price); return null;
         }
         const kind = old?.kind ?? m.kind!, no = cantPut(mine.home, items, kind, m.at, old?.id); if (no) return no;
-        if (old) { this.remodel(mine, { items: items.map((i) => (i === old ? { ...i, at: m.at } : i)) }); return null; }
+        if (old) { this.remodel(p, { items: items.map((i) => (i === old ? { ...i, at: m.at } : i)) }); return null; }
         if (items.length >= MAX_PIECES) return `En una casa entran ${MAX_PIECES} muebles. Vende alguno`;
         const { price } = PIECES[kind], poor = short(price); if (poor) return poor; pay(price);
         let id = 1; while (items.some((i) => i.id === id)) id++;
-        this.remodel(mine, { items: [...items, { id, kind, at: m.at }] }); return null;
+        this.remodel(p, { items: [...items, { id, kind, at: m.at }] }); return null;
       }
       case 'work.lock': {
-        const { homes } = this.state, mine = homes.find((x) => x.owner === p.owner); if (!mine) return 'No tienes ninguna casa';
-        if (mine.locked === m.locked) return null;
-        this.state.homes = homes.map((x) => (x === mine ? { ...x, locked: m.locked } : x)); this.changed = true; this.tell(p, m.locked ? 'Cerraste con llave: solo entras tú' : 'Tu casa quedó abierta para todos'); return null;
+        if (!me.house) return 'No tienes ninguna casa';
+        if (me.house.locked === m.locked) return null;
+        this.remodel(p, { locked: m.locked }); this.tell(p, m.locked ? 'Cerraste con llave: solo entras tú' : 'Tu casa quedó abierta para todos'); return null;
       }
       case 'work.buy': {
         const c = CLOTHES.find((x) => x.id === m.item)!;

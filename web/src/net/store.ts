@@ -1,4 +1,4 @@
-import { type Card, type AvatarLook, type BallState, CODE_CHARS, type ChatLine, type ClientMessage, type Facing, type DoorId, type FloorId, type Me, type OpenRoom, type Order, type Task, type Player, type Profile, type RoomState, type ServerMessage, type VoiceMode, type VoiceSignal, cleanCode, floorAt } from '@la-ofi/core';
+import { type Card, type AvatarLook, type BallState, CODE_CHARS, type ChatLine, type ClientMessage, type Facing, type DoorId, type FloorId, type Me, type OpenRoom, type Order, type Task, type Player, type Profile, type RoomState, type ServerMessage, type VoiceMode, type VoiceSignal, type HomeClaim, cleanCode, floorAt, homeAt } from '@la-ofi/core';
 import { human, useCheck } from './humano';
 
 /** idle = todavía no elegiste sala. missing y full no se reintentan. */
@@ -129,6 +129,23 @@ export class RoomStore {
 
   /** La hora del servidor: los relojes de tus amigos pueden no coincidir. */
   now() { return Date.now() + this.skew; }
+  /** De quién es la casa donde estás, o null si es la que está en venta. Y de quién es la próxima en la que vas a entrar. */
+  visit: string | null = null; wish: string | null = null;
+  /** La casa que se está mirando desde afuera, con la cámara. */
+  peek: string | null = null;
+  /** Qué casa de ese modelo se ve por dentro: la que visitas, o la que miras de lejos. */
+  private shown(home: string) { return this.spot && homeAt(this.spot.x)?.id === home ? this.visit : this.peek; }
+  private seen: { from: unknown[]; homes: HomeClaim[]; near: Player[] } | null = null;
+  private get sight() {
+    const from = [this.state?.homes, this.players, this.visit, this.peek, this.spot && homeAt(this.spot.x)], old = this.seen; if (old && from.every((x, i) => x === old.from[i])) return old;
+    const homes = (this.state?.homes ?? []).filter((h) => h.owner === this.shown(h.home)), near = this.players.filter((p) => { const h = homeAt(p.x); return !h || p.id === this.me || (p.home ?? null) === this.shown(h.id); });
+    return (this.seen = { from, near, homes: old && old.homes.length === homes.length && homes.every((h, i) => h === old.homes[i]) ? old.homes : homes });
+  }
+  /** Las casas como se ven por dentro: a lo sumo una de cada modelo. */
+  get homes() { return this.sight.homes; }
+  /** Los que se pueden ver: no están quienes están adentro de la misma casa, pero de otro dueño. */
+  get near() { return this.sight.near; }
+  homesAt(home: string) { return this.state?.homes.filter((h) => h.home === home) ?? []; }
   get myHome() { return this.state?.homes.find((h) => h.owner === this.owner) ?? null; }
   get myDesk() { return this.state?.desks.find((d) => d.owner === this.owner) ?? null; }
 
@@ -145,7 +162,7 @@ export class RoomStore {
   close() {
     clearTimeout(this.timer);
     const ws = this.ws; this.ws = null; ws?.close();
-    Object.assign(this, { state: null, chat: [], connection: 'idle', code: null, players: [], people: [], me: null, owner: null, wanted: null, spot: null, seat: null, rejection: null, retry: 500, order: null, task: null, away: false, recoverError: '', gain: null, invite: null, card: null });
+    Object.assign(this, { state: null, chat: [], connection: 'idle', code: null, players: [], people: [], me: null, owner: null, wanted: null, spot: null, visit: null, wish: null, peek: null, seat: null, rejection: null, retry: 500, order: null, task: null, away: false, recoverError: '', gain: null, invite: null, card: null });
     history.replaceState(null, '', location.pathname); this.ping();
   }
   private dial() {
@@ -177,7 +194,9 @@ export class RoomStore {
   /** Lo que hace tu muñeco. Se recuerda dónde está para volver ahí tras un corte. */
   act(m: ClientMessage) {
     if (!this.me) return;
-    if (m.type === 'player.move') { this.spot = { x: m.x, y: m.y }; this.seat = null; } else if (m.type === 'player.sit') this.seat = m.seat;
+    if (m.type === 'player.move') {
+      const into = homeAt(m.x); if (into && into !== (this.spot && homeAt(this.spot.x))) this.visit = this.homesAt(into.id).some((h) => h.owner === this.wish) ? this.wish : null; if (into && this.visit) m = { ...m, home: this.visit };
+      this.spot = { x: m.x, y: m.y }; this.seat = null; } else if (m.type === 'player.sit') this.seat = m.seat;
     this.send(m);
   }
   answer(yes: boolean) { const i = this.invite; if (!i) return; this.invite = null; clearTimeout(this.inviteTimer); this.act({ type: 'player.answer', id: i.from, yes }); this.ping(); }
@@ -189,7 +208,7 @@ export class RoomStore {
     switch (m.type) {
       case 'hello':
         this.you = m.you; this.skew = m.now - Date.now(); this.state = m.state; this.me = null; this.connection = 'online'; this.retry = 500; this.setPlayers(m.players);
-        if (this.wanted) this.send({ type: 'player.join', ...this.wanted, token: this.token, ...this.spot });
+        if (this.wanted) this.send({ type: 'player.join', ...this.wanted, token: this.token, ...this.spot, ...(this.visit && { home: this.visit }) });
         break;
       case 'profile': this.recalled = true; this.profile = m.profile; this.order = m.order; break;
       case 'chat':
@@ -204,7 +223,14 @@ export class RoomStore {
         if (this.away) this.send({ type: 'player.away', away: true });
         break;
       }
-      case 'state': this.state = m.state; break;
+      // Las casas llegan aparte.
+      case 'state': this.state = { ...m.state, homes: this.state?.homes ?? [] }; break;
+      case 'homes': {
+        if (!this.state) return; const had = this.myHome; this.state = { ...this.state, homes: m.homes }; const mine = this.myHome, at = this.spot && homeAt(this.spot.x);
+        // La vendieron mientras estabas adentro, o compraste la que estabas mirando.
+        if (this.visit && at && !m.homes.some((h) => h.owner === this.visit && h.home === at.id)) this.visit = null; else if (!had && mine && !this.visit && at?.id === mine.home) this.visit = mine.owner;
+        break;
+      }
       case 'players': this.setPlayers(m.players); break;
       case 'some': { const by = new Map(m.players.map((p) => [p.id, p])); this.setPlayers(this.players.map((p) => by.get(p.id) ?? p)); break; }
       case 'moves': { const by = new Map(m.moves.map((s) => [s[0], s])); this.setPlayers(this.players.map((p) => { const s = by.get(p.id); return s ? { ...p, x: s[1], y: s[2], facing: s[3], moving: s[4] > 0, run: s[4] > 1 } : p; })); break; }

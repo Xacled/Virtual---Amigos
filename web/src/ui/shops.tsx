@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
-import { ANCHOA, type AvatarLook, CATCHES, CLOTHES, COINS, type Cloth, DESKS, DROPS, INVITE, NPCS, STALLS, TANO, TITO, TREATS, wearable } from '@la-ofi/core';
+import { ANCHOA, type AvatarLook, CATCHES, CLOTHES, COINS, type Cloth, DESKS, DROPS, INVITE, NPCS, STALLS, TANO, TITO, TREATS, apart, wearable } from '@la-ofi/core';
 import { avatarKey, coversLegs } from '../game/art/character';
 import { Doll, Glyph, Thing } from './creatorArt';
 import { useFrom, useStore, useUi } from './hooks';
@@ -53,7 +53,7 @@ export const Short = ({ n }: { n: number }) => <><p className="grow">{missing(n)
 function useBuy(stall: string) {
   const store = useStore(), p = useProfile(), [to, setTo] = useState(''), [id, setId] = useState(() => TREATS.find((x) => STALLS[stall].items.includes(x.id))!.id), [thanks, setThanks] = useState(false), coins = p?.coins ?? 0, before = useRef(coins);
   // Quiénes están cerca cambia al caminar: alcanza con la lista de ids para no redibujar a cada paso.
-  const ids = useFrom((s) => { const me = s.players.find((x) => x.id === s.me); return me ? s.players.filter((x) => x !== me && Math.hypot(x.x - me.x, x.y - me.y) <= INVITE).map((x) => x.id).join() : ''; });
+  const ids = useFrom((s) => { const me = s.players.find((x) => x.id === s.me); return me ? s.players.filter((x) => x !== me && !apart(x, me) && Math.hypot(x.x - me.x, x.y - me.y) <= INVITE).map((x) => x.id).join() : ''; });
   const near = ids ? store.people.filter((x) => ids.split(',').includes(x.id)) : [], friend = near.find((x) => x.id === to), treat = TREATS.find((x) => x.id === id)!;
   useEffect(() => { if (coins < before.current) setThanks(true); before.current = coins; }, [coins]);
   const body = <>
