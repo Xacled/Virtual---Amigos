@@ -56,7 +56,8 @@ export interface Treat { id: string; icon: string; name: string; /** Con su art�
 const eat = (id: string, icon: string, name: string, a: string, price: number): Treat => ({ id, icon, name, a, price, eat: true }), hold = (...x: Parameters<typeof eat>): Treat => ({ ...eat(...x), eat: false });
 export const TREATS: Treat[] = [
   eat('cafe', '☕', 'Café', 'un café', 4), eat('mila', '🍟', 'Milanesa con papas', 'una milanesa con papas', 14), eat('bife', '🥩', 'Filete a la parrilla', 'un filete a la parrilla', 18), eat('noquis', '🍝', 'Ñoquis', 'unos ñoquis', 12), eat('muzza', '🍕', 'Porción de pizza', 'una porción de pizza', 9), eat('flan', '🍮', 'Flan con crema', 'un flan con crema', 8),
-  eat('pochoclos', '🍿', 'Palomitas', 'unas palomitas', 8), eat('gaseosa', '🥤', 'Refresco', 'un refresco', 5), eat('trago', '🍹', 'Cóctel con sombrilla', 'una bebida', 10), eat('agua', '💧', 'Agua fresca', 'un agua', 3),
+  eat('pochoclos', '🍿', 'Palomitas', 'unas palomitas', 8), eat('trago', '🍹', 'Cóctel con sombrilla', 'una bebida', 10), eat('cerveza', '🍺', 'Cerveza', 'una cerveza', 7), eat('vino', '🍷', 'Copa de vino', 'una copa de vino', 9), eat('martini', '🍸', 'Martini', 'un martini', 12), eat('whisky', '🥃', 'Whisky con hielo', 'un whisky', 14), eat('champan', '🥂', 'Copa de champaña', 'una copa de champaña', 20),
+  eat('gaseosa', '🥤', 'Refresco', 'un refresco', 5), eat('agua', '💧', 'Agua fresca', 'un agua', 3),
   eat('caramelos', '🍬', 'Caramelos', 'unos caramelos', 3), eat('alfajor', '🍫', 'Chocolate', 'un chocolate', 5), eat('helado', '🍦', 'Helado de caramelo', 'un helado', 7), eat('granizado', '🍧', 'Helado de fresa', 'un helado de fresa', 7),
   eat('chori', '🌭', 'Hot dog', 'un hot dog', 10), eat('licuado', '🍓', 'Licuado de fresa', 'un licuado', 8), eat('coco', '🥥', 'Agua de coco', 'un coco', 9), eat('medialuna', '🥐', 'Croissant', 'un croissant', 4), eat('dona', '🍩', 'Dona glaseada', 'una dona', 6),
   eat('manzana', '🍎', 'Manzana', 'una manzana', 3), eat('jugo', '🧃', 'Jugo de naranja', 'un jugo', 5), eat('sandwich', '🥪', 'Sándwich', 'un sándwich', 9), eat('ramen', '🍜', 'Ramen', 'un ramen', 13), eat('sushi', '🍣', 'Sushi', 'un plato de sushi', 15), eat('te', '🍵', 'Té verde', 'un té verde', 4),
@@ -65,7 +66,7 @@ export const TREATS: Treat[] = [
   hold('rosa', '🌹', 'Rosa', 'una rosa', 10), hold('cactus', '🌵', 'Cactus', 'un cactus', 15), hold('ramo', '💐', 'Ramo de flores', 'un ramo de flores', 25), hold('ficha', '🎮', 'Ficha', 'una ficha', 5),
 ];
 export const STALLS: Record<string, { name: string; items: string[] }> = {
-  cafe: { name: 'Cafetería El Buen Sabor', items: ['cafe', 'medialuna'] }, resto: { name: 'Restaurante El Buen Sabor', items: ['mila', 'bife', 'muzza', 'noquis', 'flan', 'gaseosa'] }, cine: { name: 'Palomitas', items: ['pochoclos', 'gaseosa'] }, disco: { name: 'Barra de la disco', items: ['trago', 'gaseosa', 'agua'] },
+  cafe: { name: 'Cafetería El Buen Sabor', items: ['cafe', 'medialuna'] }, resto: { name: 'Restaurante El Buen Sabor', items: ['mila', 'bife', 'muzza', 'noquis', 'flan', 'gaseosa'] }, cine: { name: 'Palomitas', items: ['pochoclos', 'gaseosa'] }, disco: { name: 'Barra de la disco', items: ['trago', 'cerveza', 'vino', 'martini', 'whisky', 'champan', 'gaseosa', 'agua'] },
   kiosco: { name: 'Kiosco de Pocha', items: ['caramelos', 'alfajor', 'gaseosa'] }, helado: { name: 'Helados Chiche', items: ['helado', 'granizado'] }, chori: { name: 'Hot dogs de Toni', items: ['chori', 'gaseosa'] }, playa: { name: 'Bar de Marea', items: ['licuado', 'coco', 'agua'] },
   pan: { name: 'Panadería', items: ['medialuna', 'dona'] }, flores: { name: 'Flores', items: ['rosa', 'cactus', 'ramo'] }, juegos: { name: 'Juegos', items: ['ficha'] },
   // Ciudad nueva

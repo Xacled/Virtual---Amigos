@@ -25,7 +25,7 @@ import { FriendPanel } from './friend';
 
 const PANELS = { friends: FriendsPanel, desks: DesksPanel, desk: DeskPanel, music: MusicPanel, chat: ChatPanel, voice: VoicePanel, cine: CinePanel, settings: SettingsPanel, bag: BagPanel, dances: DancesPanel, delivery: DeliveryPanel, fish: FishPanel, jobs: JobsPanel, shop: ShopPanel, stall: StallPanel, home: HomePanel, friend: FriendPanel, task: TaskPanel };
 /** Quien atiende un puesto muestra lo que vende. */
-const SELLERS: Record<string, string> = { 'npc-helado': 'helado', 'npc-kiosco': 'kiosco', 'npc-barra': 'playa', 'npc-mozo': 'resto', ...Object.fromEntries(['mercado', 'ramen', 'regalos', 'burger', 'paletas'].map((id) => [`npc-${id}`, id])) };
+const SELLERS: Record<string, string> = { 'npc-helado': 'helado', 'npc-kiosco': 'kiosco', 'npc-barra': 'playa', 'npc-mozo': 'resto', 'npc-tragos': 'disco', ...Object.fromEntries(['mercado', 'ramen', 'regalos', 'burger', 'paletas'].map((id) => [`npc-${id}`, id])) };
 
 /** Lo que pasa al usar algo que no es sentarse; de eso se ocupa el mapa. */
 function onUse(store: RoomStore, t: Target) {

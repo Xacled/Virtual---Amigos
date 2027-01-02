@@ -22,12 +22,14 @@ export interface Venue extends Place<CityRoomId> {
   wide: boolean;
   /** Todo lo que se dibuja: muebles, sillas, alfombras y lo que va colgado. Ya en la grilla. */
   fittings: Fitting[]; dividers: Divider[];
+  /** Detrás de un mostrador: se ve, pero no se pasa. */
+  closed: Divider[];
   /** No tiene ventanas: adentro siempre es de noche. */
   dark: boolean;
 }
 type Item = [kind: string, x: number, y: number, turn?: Turn];
 type Who = [id: string, name: string, x: number, y: number, facing: Facing, look: number[], more?: { does?: string; says?: string[] }];
-interface Plan { w: number; h: number; wall: number; door: number; dark?: boolean; items: Item[]; dividers?: [number, number, number, number][]; folk: Who[]; things: [Thing['kind'], number, number, string, string?][] }
+interface Plan { w: number; h: number; wall: number; door: number; dark?: boolean; items: Item[]; dividers?: [number, number, number, number][]; /** Detrás de un mostrador: no se pasa. */ closed?: [number, number, number, number][]; folk: Who[]; things: [Thing['kind'], number, number, string, string?][] }
 
 /** Medidas de lo que no está en el catálogo de las casas. */
 const SIZES: Record<string, [w: number, h: number]> = { counter: [4, 1], stove: [3, 1], reception: [3, 1], receptionSide: [1, 3], djBooth: [4, 1], cineUp: [4, 1], buffet: [4, 1] };
@@ -66,15 +68,17 @@ const PLANS: Record<CityRoomId, Plan> = {
   disco: { w: 24, h: 18, wall: 96, door: 11, dark: true, dividers: [[17, 11, 7, 1], [16, 11, 1, 3]],
     items: [
       ['neonPalm', 0, 0], ['vendingB', 2, 0], ['vending', 3, 0], ['speaker', 8, 1], ['speaker', 9, 1], ['djBooth', 10, 1], ['speaker', 14, 1], ['speaker', 15, 1], ['neonPalm', 18, 0], ['jukebox', 20, 0],
-      ['barraLuz', 0, 4, 3], ['banquetaPista', 1, 4, 1], ['banquetaPista', 1, 6, 1], ['banquetaPista', 1, 8, 1],
+      // El hueco del medio queda libre, para pedir de pie.
+      ['barraLuz', 1, 4, 3], ...[4, 5, 7, 8].map((y): Item => ['banquetaPista', 2, y, 1]),
       // Lo alto va contra una pared o suelto: nunca pegado por delante de un asiento o una mesa, que quedarían tapados.
       ['sofaNoche', 23, 1, 1], ['mesaLuz', 21, 1, 3], ['tuboLuz', 23, 5], ['sofaPista', 23, 7, 1], ['mesaLuz', 21, 7, 3], ['tuboLuz', 5, 3], ['tuboLuz', 18, 3], ['tuboLuz', 5, 11],
       ['sofaPista', 0, 11, 3], ['mesaLuz', 2, 11, 3], ['cuboCeleste', 1, 15], ['mesaLuz', 3, 15], ['cuboRosa', 6, 15], ['sofaNoche', 3, 17, 2], ['tuboLuz', 0, 17], ['neonPalm', 9, 17], ['neonPalm', 14, 17],
       ['sofaPista', 18, 12], ['champanera', 22, 12], ['champanera', 23, 12], ['mesaVip', 18, 14], ['cuboRosa', 18, 16], ['cuboCeleste', 20, 16], ['sofaPista', 23, 14, 1],
       rug('4x3', 'violeta', 18, 13), rug('4x2', 'violeta', 1, 10, 3), rug('4x2', 'azul', 21, 1, 3), rug('4x2', 'azul', 21, 6, 3),
     ],
-    folk: [['dj', 'DJ Bitácora', 12, 0, 'down', [3, 6, 12, 1, 2, 1, 3], { does: 'Elegir la música' }]],
-    things: [['stall', 0, 5, 'Pedir una bebida', 'disco'], ['music', 11.5, 1, 'Elegir la música'], ['music', 20, 0, 'Elegir la música']] },
+    closed: [[0, 3, 1, 6]],
+    folk: [['tragos', 'Kai el barman', 0, 6, 'right', [3, 6, 0, 4, 9, 7], { does: 'Pedir una bebida' }], ['dj', 'DJ Bitácora', 12, 0, 'down', [3, 6, 12, 1, 2, 1, 3], { does: 'Elegir la música' }]],
+    things: [['stall', 1.6, 6, 'Pedir una bebida', 'disco'], ['music', 11.5, 1, 'Elegir la música'], ['music', 20, 0, 'Elegir la música']] },
   // Los pasillos de libros a la izquierda, la sala de estudio a la derecha, el hogar al fondo y el rincón infantil junto a la entrada.
   libros: { w: 22, h: 17, wall: 72, door: 10,
     items: [
@@ -97,8 +101,8 @@ export const VENUE_SEATS: Seat[] = [];
 export const VENUE_THINGS: Thing[] = [];
 export const VENUE_NPCS: Npc[] = [];
 FRONTS.forEach((f, n) => {
-  const plan = PLANS[f.id], x = HOMES_END + n * STEP, X = x + HOME_X, Y = HOME_Y, out = { x: Math.floor(CITY + f.x + f.door), y: f.y + f.h }, wide = (f.x + f.door) % 1 > 0, inside = { x: X + plan.door, y: Y + plan.h };
-  const v: Venue = { id: f.id, name: f.name, x, wall: plan.wall, floor: { x: X, y: Y, w: plan.w, h: plan.h }, door: inside, out, wide, inside, dark: !!plan.dark, fittings: [], dividers: (plan.dividers ?? []).map(([a, b, w, h]) => ({ x: X + a, y: Y + b, w, h })) };
+  const plan = PLANS[f.id], x = HOMES_END + n * STEP, X = x + HOME_X, Y = HOME_Y, out = { x: Math.floor(CITY + f.x + f.door), y: f.y + f.h }, wide = (f.x + f.door) % 1 > 0, inside = { x: X + plan.door, y: Y + plan.h }, boxes = (all: [number, number, number, number][] = []) => all.map(([a, b, w, h]) => ({ x: X + a, y: Y + b, w, h }));
+  const v: Venue = { id: f.id, name: f.name, x, wall: plan.wall, floor: { x: X, y: Y, w: plan.w, h: plan.h }, door: inside, out, wide, inside, dark: !!plan.dark, fittings: [], dividers: boxes(plan.dividers), closed: boxes(plan.closed) };
   for (const [kind, a, b, turn = 0] of plan.items) {
     const d = PIECES[kind], [w, h] = SIZES[kind] ?? (d ? [sizeOf(kind, d.turns.includes(turn) ? turn : 0).w, sizeOf(kind, d.turns.includes(turn) ? turn : 0).h] : [1, 1]), near = d?.pad ? snug(kind, d.turns.includes(turn) ? turn : 0, a, b, plan) : { x: a, y: b }, at = { kind, x: X + near.x, y: Y + near.y, w, h };
     // Los que se ven igual de todos lados se dibujan sin girar, aunque quien se sienta mire a otro lado.
@@ -126,7 +130,7 @@ const FULL = new Map<Venue, { x: number; y: number; w: number; h: number }[]>();
 /** Si ese punto de un local está libre, midiendo cada mueble por lo que ocupa y no por cuadros enteros. null = no es un local. */
 export function venueOpen(x: number, y: number): boolean | null {
   const v = venueAt(x); if (!v) return null; const f = v.floor, i = v.inside, on = (b: { x: number; y: number; w: number; h: number }) => x >= b.x && y >= b.y && x < b.x + b.w && y < b.y + b.h;
-  let all = FULL.get(v); if (!all) FULL.set(v, (all = [...VENUE_PROPS, ...VENUE_SEATS.map((s) => ({ ...s.tile, w: 1, h: 1 })), ...VENUE_NPCS.map((n) => ({ x: n.x, y: n.y, w: 1, h: 1 })), ...v.dividers].filter((b) => venueAt(b.x) === v)));
+  let all = FULL.get(v); if (!all) FULL.set(v, (all = [...VENUE_PROPS, ...VENUE_SEATS.map((s) => ({ ...s.tile, w: 1, h: 1 })), ...VENUE_NPCS.map((n) => ({ x: n.x, y: n.y, w: 1, h: 1 })), ...v.dividers, ...v.closed].filter((b) => venueAt(b.x) === v)));
   return (on(f) || on({ ...i, w: 2, h: 1 })) && !all.some(on);
 }
 
@@ -140,6 +144,6 @@ export const THEATRE = { ...cine, h: 12.5 };
 
 /** Lo que se pisa adentro, antes de poner los muebles. */
 export function walkVenues(fill: (x: number, y: number, w: number, h: number, v: boolean) => void) {
-  for (const { floor: f, inside, dividers } of VENUES) { fill(f.x, f.y, f.w, f.h, true); fill(inside.x, inside.y, 2, 1, true); for (const d of dividers) fill(d.x, d.y, d.w, d.h, false); }
+  for (const { floor: f, inside, dividers, closed } of VENUES) { fill(f.x, f.y, f.w, f.h, true); fill(inside.x, inside.y, 2, 1, true); for (const d of [...dividers, ...closed]) fill(d.x, d.y, d.w, d.h, false); }
   for (const n of VENUE_NPCS) fill(n.x, n.y, 1, 1, false);
 }

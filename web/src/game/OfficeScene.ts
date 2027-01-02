@@ -867,6 +867,8 @@ export class OfficeScene extends Phaser.Scene {
     const { store } = this.bridge;
     if (this.seat !== null) {
       const desk = this.seatOf(this.seat)?.desk, free = desk && !store.state?.desks.some((d) => d.desk === desk);
+      // En la barra de la disco se pide sin levantarse; para irse, alcanza con caminar.
+      if (this.seatOf(this.seat)?.on === 'banquetaPista') { const index = THINGS.findIndex((t) => t.stall === 'disco'); return this.setTarget({ type: 'thing', index, label: THINGS[index].label }); }
       return this.setTarget(desk ? { type: 'work', label: 'Trabajar', ...(free && { desk }) } : { type: 'stand', label: 'Levantarte' });
     }
     const { job } = me.data;

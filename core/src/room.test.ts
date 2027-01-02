@@ -12,6 +12,8 @@ const door = { x: CORRIDOR.x + 30, y: 16 };
 /** El cuadro donde cae el medio de algo, aunque esté a medio cuadro. */
 const cell = (t: { x: number; y: number }) => ({ x: Math.floor(t.x + 0.5), y: Math.floor(t.y + 0.8) });
 
+/** Atiende detrás de un mostrador cerrado: no se llega hasta él, pero su puesto está enfrente y ofrece lo mismo. */
+const overBar = (n: { x: number; y: number; does?: string }) => THINGS.some((t) => t.stall && t.label === n.does && Math.hypot(t.x - n.x, t.y - n.y) < 2);
 test('se puede llegar caminando a todas las sillas, salas y cosas', () => {
   const walk = buildWalkable();
   for (const r of ALL_ROOMS) assert.ok(findPath(walk, door, r.door), r.id);
@@ -19,7 +21,7 @@ test('se puede llegar caminando a todas las sillas, salas y cosas', () => {
   for (const t of THINGS) assert.ok([[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2]].some(([a, b]) => walk[Math.floor(t.y) + b]?.[Math.floor(t.x) + a]), t.label);
   assert.equal(new Set(SEATS.map((s) => `${s.tile.x},${s.tile.y}`)).size, SEATS.length);
   assert.equal(FLOORS.length, 4 + HOME_LEVELS.length + VENUES.length); FLOORS.forEach((f, i) => { assert.equal(f.id, i + 1); assert.equal(f.x % F2, 0); for (const d of [-24, 0, 60]) assert.equal(floorAt(f.x + d), f); }); for (const l of HOME_LEVELS) assert.equal(floorAt(l.floor.x).x, l.x); assert.equal(floorAt(CITY + CITY_W).id, 3);
-  for (const n of NPCS) assert.ok(!walk[cell(n).y][cell(n).x] && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => walk[cell(n).y + b]?.[cell(n).x + a] && findPath(walk, door, { x: cell(n).x + a, y: cell(n).y + b })), n.name);
+  for (const n of NPCS) assert.ok(!walk[cell(n).y][cell(n).x] && (overBar(n) || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => walk[cell(n).y + b]?.[cell(n).x + a] && findPath(walk, door, { x: cell(n).x + a, y: cell(n).y + b }))), n.name);
   for (const t of THINGS) assert.ok([[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2]].some(([a, b]) => { const x = Math.floor(t.x) + a, y = Math.floor(t.y) + b; return walk[y]?.[x] && findPath(walk, door, { x, y }); }), `llegar a ${t.label}`);
   // De a cuartos de cuadro. Los arbustos de un cerco se tocan entre ellos a propósito.
   const seen = new Map<string, string>(); for (const f of PROPS) for (let y = f.y * 2; y < (f.y + f.h) * 2; y++) for (let x = f.x * 2; x < (f.x + f.w) * 2; x++) { const k = `${x / 2},${y / 2}`; assert.ok(!seen.has(k) || (f.kind === 'bush' && seen.get(k) === 'bush'), `${f.kind} pisa a ${seen.get(k)} en ${k}`); seen.set(k, f.kind); }
@@ -214,7 +216,7 @@ test('cada cosa y cada personaje se puede usar desde algún lugar', () => {
     NPCS.forEach((n) => at(n.x + 0.5, n.y + 0.8, -0.15, n.name)); THINGS.forEach((q, i) => at(q.x + 0.5, q.y + 0.8, 0.2, `${i} ${q.label}`)); SEATS.forEach((s, i) => at(s.tile.x + 0.5, s.tile.y + 0.8, 0.3, `silla ${i}`));
     found.add(best);
   }
-  const missing = [...NPCS.map((n) => n.name), ...THINGS.map((q, i) => `${i} ${q.label}`), ...SEATS.map((_, i) => `silla ${i}`)].filter((id) => !found.has(id));
+  const missing = [...NPCS.map((n) => n.name), ...THINGS.map((q, i) => `${i} ${q.label}`), ...SEATS.map((_, i) => `silla ${i}`)].filter((id) => !found.has(id) && !NPCS.some((n) => n.name === id && overBar(n)));
   assert.deepEqual(missing, []);
 });
 

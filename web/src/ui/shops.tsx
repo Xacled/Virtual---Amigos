@@ -18,7 +18,7 @@ const STANDS: Record<string, Stand> = {
   cafe: { color: '#8a4b34', awning: '#c4643c', look: npc('mozo'), says: '¿Un café para empezar?' },
   resto: { color: '#8f2f38', awning: '#b8323f', look: npc('mozo'), says: '¿Qué te sirvo hoy?' },
   cine: { color: '#7d2433', awning: '#b8323f', look: npc('cine'), says: 'No hay película sin palomitas.' },
-  disco: { night: true, look: { skin: 3, hair: 6, style: 0, outfit: 4, color: 9, pants: 7, extra: 0 }, says: '¿Algo fresco para seguir bailando?' },
+  disco: { night: true, look: npc('tragos'), says: '¿Qué te sirvo para seguir bailando?' },
   kiosco: { color: '#2d7f5c', awning: '#e8685a', look: npc('kiosco'), says: '¿Qué te llevas?' },
   helado: { color: '#b0486f', awning: '#ee8fb1', look: npc('helado'), says: '¡Recién hechos! ¿De qué sabor?' },
   chori: { color: '#b8323f', awning: '#d9504f', look: npc('chori'), says: '¿Tienes hambre?' },

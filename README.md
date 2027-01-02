@@ -37,7 +37,7 @@ Con `localhost` solo entras tú. Para que entren tus amigos desde su casa, súbe
 - **Tu personaje:** se arma eligiendo silueta, complexión, estatura, expresión, piel, pelo, ropa, calzado, un accesorio y un extra. Se crea una sola vez y es el mismo en todas las salas, con sus monedas, su mochila y su ropa. Se empieza con 250 monedas y, desde el día siguiente, hay un premio de 40 la primera vez que entras cada día.
 - **Moverse y expresarse:** se corre con Shift o tocando dos veces el lugar. Hay ocho gestos con su cara, se puede bailar, saludar y sacar la computadora portátil (L).
 - **Trabajos:** repartir pedidos para Toni, servir mesas en el restaurante, pescar en el muelle para venderle a Don Anchoa y trabajar en la oficina. Cada uno paga hasta unas 250 monedas por día.
-- **Puestos:** comida, tragos, flores y juegos, de 3 a 25 monedas, para uno o para invitar a un amigo que esté al lado. En la oficina todo es gratis.
+- **Puestos:** comida, tragos en la barra de la disco, flores y juegos, de 3 a 30 monedas, para uno o para invitar a un amigo que esté al lado. En la oficina todo es gratis.
 - **La Moda:** la tienda de ropa del centro comercial, con ropa, calzado y accesorios que ven los demás.
 - **Locales:** al restaurante, el cine, la discoteca y la biblioteca se entra por la puerta, con `E` o tocando el edificio. Cada uno es un mapa aparte, que se arma recién la primera vez que entras.
 - **Música y cine:** la discoteca y el Salón de Fiestas comparten la música, y se escucha solo adentro. El cine tiene su propia lista de películas, que solo ven y escuchan los que están adentro (se eligen hablando con Rulo, en la boletería); con «Modo cine» se ve en grande.
